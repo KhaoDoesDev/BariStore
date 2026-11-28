@@ -1,0 +1,70 @@
+<p align="center"><img src="assets/baristore.svg" width="112" alt="BariStore"></p>
+
+<h1 align="center">BariStore</h1>
+
+<p align="center"><b>An app store for iPhone and iPad that needs no computer.</b><br>
+Install, refresh and update sideloaded apps with a free Apple ID.</p>
+
+<p align="center"><a href="https://barismd.github.io/BariStore/">Website</a> ·
+<a href="#install">Install</a> ·
+<a href="https://github.com/barismd/BariStore/releases/latest">Latest release</a></p>
+
+> [!NOTE]
+> Apple removed Open Minis, the app BariStore first ran in, from the App Store. BariStore goes on in
+> [rootshell](https://apps.apple.com/app/id6755794662). Still on Open Minis?
+> [About BariStore on Open Minis](https://github.com/barismd/BariStore/tree/minis#readme).
+
+<p align="center">
+<img src="docs/screens/featured.jpg" width="200" alt="Featured">&nbsp;
+<img src="docs/screens/app.jpg" width="200" alt="An app">&nbsp;
+<img src="docs/screens/my-apps.jpg" width="200" alt="My Apps">
+</p>
+
+## Install
+
+**Before you install**, once (iOS 27 or newer):
+
+1. Install [rootshell](https://apps.apple.com/app/id6755794662) and
+   [LocalDevVPN](https://apps.apple.com/app/id6755608044) from the App Store.
+2. **Developer Mode: On** (Settings › Privacy & Security › Developer Mode, then Restart). Not listed? It appears
+   once BariStore starts pairing.
+3. **LocalDevVPN:** on Wi-Fi, open it and tap **Connect**.
+4. **rootshell › Settings › General:** Location Diary Mode **On**, Terminal Notifications **On**.
+5. **rootshell › Settings › Terminal:** Open Links from Programs **On**.
+6. **Local Network:** tap **Allow** when rootshell asks.
+
+**Install:** paste this line into rootshell and press Return:
+
+```sh
+sh -c "$(curl -fsSL https://barismd.github.io/BariStore/install.sh)"
+```
+
+It shows the same list; press Return and the store opens in Safari. Pairing and sign-in follow there.
+
+## Use
+
+| Command | |
+|---|---|
+| `baristore` | Opens the store in Safari. |
+| `baristore update` | Updates BariStore. |
+| `baristore log` | Prints the log, to share when something goes wrong. |
+
+BariStore runs in its rootshell tab and quits after 3 minutes without use, or with **⏻** on its page.
+
+## What it does
+
+- **No computer, no second device:** pairing, signing and installing happen on the iPhone or iPad itself.
+- **None of your 3 app slots:** it runs inside rootshell, an App Store app.
+- **Refresh in seconds:** only the profiles are renewed, nothing is signed or uploaded again.
+- **JIT with one tap** for emulators and other JIT apps.
+- **Sources and updates:** app sources, any IPA from Files, one-tap updates, beta tracks per app.
+- **Your App IDs, your icons:** reuse or type App IDs, keep or drop extensions, Increased Memory Limit, any
+  picture as an app's icon.
+- **LiveContainer:** send an app or an IPA straight into it.
+- **iPhone and iPad with one Apple ID:** export the certificate on one, import it on the other.
+- **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
+  certificate.
+
+More: [BariStore on the Home Screen](docs/shortcut.md) · [How it works](docs/how-it-works.md)
+
+MIT licence ([LICENSE](LICENSE)). Not affiliated with Apple.
