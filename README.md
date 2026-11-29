@@ -74,6 +74,7 @@ BariStore runs in its rootshell tab and quits after 3 minutes without use, or wi
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
   certificate.
 
-More: [BariStore Shortcuts](docs/shortcut.md) · [How it works](docs/how-it-works.md)
+More: [BariStore Shortcuts](docs/shortcut.md) · [How it works](docs/how-it-works.md) ·
+[Test builds](https://github.com/barismd/BariStore/tree/test#readme) (fixes before their release)
 
 MIT licence ([LICENSE](LICENSE)). Not affiliated with Apple.
