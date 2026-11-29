@@ -143,6 +143,15 @@ applied nor shown for it (owner, 1.1.1).
   command (which a script cannot run), so settings written by the installer
   would apply only after rootshell left the front once; it would also pin
   them to this device.
+- Test builds (owner, 2026-11-29: "test branchı aç ve readme'ye linki
+  koy"): the `test` branch carries x.y.z-alpha.N, which CI publishes as
+  prereleases; main's README links to it ("Test builds"), and the test
+  branch's README starts with its own install line,
+  `sh -c "$(curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/test/docs/install-test.sh)"`
+  (`docs/install-test.sh`: the first build in GitHub's list, which is by
+  version, so the newest test build; the website's line always takes the
+  latest release). A test build updates to newer test builds; the
+  released line goes back.
 - One install line for testing too (owner: "tek curl | sh linki"):
   rootshell's `sh` runs no script piped to it (a bare `sh`, or `sh` with
   only flags, does nothing; LocalShellSession+Input.swift), so the line is
@@ -424,14 +433,15 @@ applied nor shown for it (owner, 1.1.1).
   (`note_wifi`; a file from an earlier start counts as unknown, never as no
   Wi-Fi). `ifconfig` cannot be run again while BariStore runs (a program's
   own multicast does not come back to a socket that joined no group, and
-  rootshell offers no setsockopt), so a store started off Wi-Fi looks again
-  at every check, every 5 s at most (owner, 2026-11-29: a refresh refused
-  on mobile data could not be retried on Wi-Fi, the error said to restart):
-  Bonjour (1.5 s, blocking) finding `_remotepairing._tcp` hosts, this
-  device's own among them, means Wi-Fi is joined (`mdns::wifi_now`); Try
-  again and Check again then go on. Still no: "join Wi-Fi and try again",
-  and only then quit and open BariStore again (the restart reads
-  `ifconfig` anew). Mobile data stays refused: installing and refreshing
+  rootshell offers no setsockopt), so a store started off Wi-Fi knocks on
+  the pairing service at every check, after LocalDevVPN's echo (owner,
+  2026-11-29: a refresh refused on mobile data could not be retried on
+  Wi-Fi, the error said to restart): it answers on Wi-Fi and refuses at
+  once on mobile data (5 ms, owner's 1.2.2-alpha.1 log), so Try again and
+  Check again go on once Wi-Fi is joined. 1.2.1 asked Bonjour instead,
+  which lists this device's own `_remotepairing._tcp` on mobile data too
+  (same log). Still no: "join Wi-Fi and try again", and only then quit and
+  open BariStore again (the restart reads `ifconfig` anew). Mobile data stays refused: installing and refreshing
   need Wi-Fi (owner's alpha.3 log; SideStore wants Wi-Fi with LocalDevVPN
   too, and cellular-only LocalDevVPN refresh is an open question there,
   NRG-Wardog/sidestore-auto-refresh#3, read 2026-11-29). Pairing's A
@@ -522,7 +532,21 @@ applied nor shown for it (owner, 1.1.1).
   (siboot 0.19.1): the saved port, 49152, the ports Bonjour lists for
   `_remotepairing._tcp` (rootshell may browse it; those at this device's own
   addresses first, as atelier-install does), then 49153–65535 except 62078,
-  one connect at a time.
+  one connect at a time (`session::find_port`). Owner, 2026-11-29 (1.2.1):
+  with Wi-Fi off and mobile data on, My Apps showed no App IDs and no icons
+  and the page said BariStore was closed while Location Diary Mode kept it
+  running: LocalDevVPN carries the connection there but the device refuses
+  it, so the search went on to knock on every dynamic port for 90 s, each
+  refused connect a call that holds the program and none of them letting
+  another task run (a ticker task got 0 ticks in 5 s in rootshell's
+  worker; the timeout around it could not end it either). 1.2.2-alpha.1
+  ran it only when Bonjour listed a service, but Bonjour lists this
+  device's own 49152 on mobile data too, and once LocalDevVPN was off each
+  knock went out unanswered and held the program (owner's log). So there is
+  no blind search any more (alpha.2): the saved port, 49152, the ports
+  Bonjour lists (where a moved service is), then "does not answer through
+  LocalDevVPN: needs Wi-Fi" (`NO_ANSWER`) at once, Wi-Fi marked off so the
+  next check knocks again (`route`).
 - iOS 27.2+: every RemoteXPC handshake on a tunnel must present the same host
   UUID (idevice); we keep one per install (`~/.baristore/host-uuid`).
 - SideStore nightlies read `Documents/PairingFile_RemoteRP.plist` only with
@@ -707,7 +731,7 @@ applied nor shown for it (owner, 1.1.1).
 ## Verified vs not
 
 Linux-verified for 1.2.1 (big IPAs, Reddit 2026-11-29): the unit tests
-natively (81) and in rootshell's worker (67); scripts/rootshell.mjs now
+natively (83 at 1.2.2) and in rootshell's worker (69); scripts/rootshell.mjs now
 holds back a connection's bytes past 4 MB until receives take them, as
 Network.framework does (it kept them all with Buffer.concat, and a 213 MB
 upload froze the runner). In that worker, a synthetic YouTube-like IPA
@@ -724,6 +748,10 @@ an app and no LocalDevVPN: the step, then the error, wrapped to 34
 columns, and its notification) and with a store running (`--join refresh`
 followed that store's task to its end). Untested on device: Open Local
 Shell and Connect LocalDevVPN in a Shortcut.
+1.2.2 (mobile data froze the page): `find_port` natively and in that
+worker: refused where Bonjour points gives `NO_ANSWER` at once; refused
+and then answered on the port Bonjour lists. Device (owner, alpha.1 log):
+49152 refused in 5 ms on mobile data, Bonjour listing [49152] there.
 A store started off Wi-Fi (ifconfig.txt without en0), in that worker: Check
 looked again (1.5 s, Bonjour found nothing there: "join Wi-Fi and try
 again"), at once again within 5 s, and looked again after 5 s; the page's

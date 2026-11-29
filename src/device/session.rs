@@ -63,8 +63,6 @@ pub fn host_uuid() -> [u8; 16] {
 /// rootshell cannot run it; None when that file is not from this start.
 /// "Not joined" is looked at again at every check (`route`).
 static WIFI: Mutex<Option<bool>> = Mutex::new(None);
-/// When `route` last looked whether Wi-Fi was joined since.
-static LOOKED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// Notes `WIFI`, at the store's start.
 pub fn note_wifi() {
@@ -82,47 +80,49 @@ pub const NO_WIFI: &str = "Not on Wi-Fi: join Wi-Fi and try again (installing an
                            BariStore (⏻) and open it again.";
 pub const NO_VPN: &str = "LocalDevVPN is not connected: open it and tap Connect.";
 
-/// Wi-Fi and LocalDevVPN, or which one is missing. BariStore started off
-/// Wi-Fi is looked at again each time (`mdns::wifi_now`): 1.2.0 kept the
-/// start's answer, and a Wi-Fi joined later needed a restart.
+/// Wi-Fi and LocalDevVPN, or which one is missing.
 /// LocalDevVPN hands every IPv4 packet for 10.7.0.1 back to the device with
 /// source and destination address swapped, ports unchanged (its
 /// PacketTunnelProvider, read 2026-11-28), so a datagram from a port P to
 /// 10.7.0.1:P comes back to the socket that sent it; without it nothing
-/// comes back. It does on mobile data too, which the device's services
-/// refuse, hence Wi-Fi first. A datagram, not a TCP connection: rootshell's
-/// connect has no time limit, and a SYN nobody answers would hold up the
-/// whole program.
+/// comes back. It does on mobile data too, where the device's pairing
+/// service refuses the connection (in 5 ms, the owner's 1.2.2-alpha.1 log),
+/// hence Wi-Fi first: as BariStore started (`note_wifi`), and when that
+/// said no, a knock on the pairing service now, after the datagram (so
+/// LocalDevVPN carries it and a refusal comes at once: rootshell's connect
+/// has no time limit, and a SYN nobody answers would hold up the whole
+/// program). 1.2.0 kept the start's answer, so Wi-Fi joined later needed a
+/// restart; 1.2.1 asked Bonjour, which lists this device's own service on
+/// mobile data too.
 pub async fn route() -> Result<(), &'static str> {
-    let off_wifi = *WIFI.lock().unwrap_or_else(|e| e.into_inner()) == Some(false);
-    if override_endpoint().is_none() && off_wifi {
-        // Setup checks every 4 s: the look (which blocks) at most every 5 s.
-        let lately = LOOKED.lock().unwrap_or_else(|e| e.into_inner())
-            .is_some_and(|t| t.elapsed() < Duration::from_secs(5));
-        if lately {
-            return Err(NO_WIFI);
-        }
-        let joined = rt::block_in_place(crate::mdns::wifi_now);
-        *LOOKED.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
-        if !joined {
-            return Err(NO_WIFI);
-        }
-        logf!("device: Wi-Fi joined since the start");
-        *WIFI.lock().unwrap_or_else(|e| e.into_inner()) = Some(true);
-    }
     let host = override_endpoint().map_or_else(|| LOOPBACK.to_string(), |(h, _)| h);
+    let mut echoed = false;
     // Two tries: back in the foreground, the first can go nowhere while
     // LocalDevVPN comes back (the owner's log, 1.1.0).
     for _ in 0..2 {
         let word = format!("BariStore {}", hex::encode(rand::random::<[u8; 8]>()));
         match crate::net::udp_echo(&host, word.as_bytes(), Duration::from_millis(600)).await {
-            Ok(true) => return Ok(()),
+            Ok(true) => {
+                echoed = true;
+                break;
+            }
             Ok(false) => logf!("device: nothing came back from {host}"),
             Err(e) => logf!("device: {host}: {e}"),
         }
         rt::time::sleep(Duration::from_millis(300)).await;
     }
-    Err(NO_VPN)
+    if !echoed {
+        return Err(NO_VPN);
+    }
+    let off_wifi = *WIFI.lock().unwrap_or_else(|e| e.into_inner()) == Some(false);
+    if override_endpoint().is_none() && off_wifi {
+        if knock(&host, saved_port().unwrap_or(PAIRING_PORT), Duration::from_secs(3)).await != Knock::Answered {
+            return Err(NO_WIFI);
+        }
+        logf!("device: Wi-Fi joined since the start");
+        *WIFI.lock().unwrap_or_else(|e| e.into_inner()) = Some(true);
+    }
+    Ok(())
 }
 
 /// BARISTORE_DEVICE=host:port points at a mock device in tests.
@@ -171,9 +171,10 @@ pub const NO_ROUTE: &str = "No connection to the device: turn on Wi-Fi and conne
 
 /// The ports Bonjour lists for `_remotepairing._tcp` (rootshell 1.0.16-177
 /// browses it): this device's RemotePairing service among them, the ports
-/// at one of this device's own addresses (ifconfig.txt) first.
+/// at one of this device's own addresses (ifconfig.txt) first. Nothing on
+/// mobile data. The look blocks the program for its whole time.
 fn bonjour_ports() -> Vec<u16> {
-    let Ok(found) = crate::rootshell::bonjour_lookup("_remotepairing._tcp", 3000) else { return Vec::new() };
+    let Ok(found) = crate::rootshell::bonjour_lookup("_remotepairing._tcp", 1500) else { return Vec::new() };
     let own: Vec<String> = crate::mdns::ifconfig_addresses(&std::fs::read_to_string(state::path("ifconfig.txt"))
         .unwrap_or_default()).iter().map(|a| std::net::Ipv4Addr::from(*a).to_string()).collect();
     let mut ports: Vec<(bool, u16)> = found.iter()
@@ -185,52 +186,57 @@ fn bonjour_ports() -> Vec<u16> {
     list
 }
 
+/// The device answers nothing through LocalDevVPN: on mobile data its
+/// services refuse it.
+pub const NO_ANSWER: &str = "The device does not answer through LocalDevVPN. Installing and refreshing need Wi-Fi: \
+                             join Wi-Fi and try again. Already on Wi-Fi? Restart the device.";
+
+/// The port the pairing service was last found on, when not 49152.
+fn saved_port() -> Option<u16> {
+    std::fs::read_to_string(state::path("device-port")).ok()
+        .and_then(|s| s.trim().parse::<u16>().ok()).filter(|p| *p != PAIRING_PORT)
+}
+
 /// Where the RemotePairing service answers. Usually 49152, but iOS takes
-/// the first free dynamic port at boot: then the ports Bonjour lists, and
-/// last the other dynamic ports one by one (as siboot 0.19.1 does, but
-/// rootshell connects one at a time); the port found is remembered.
+/// the first free dynamic port at boot: then the port Bonjour lists for
+/// this device's service (it does, on Wi-Fi and on mobile data alike); the
+/// port found is remembered.
 pub async fn endpoint() -> Result<(String, u16), OpenError> {
     if let Some(e) = override_endpoint() {
         return Ok(e);
     }
-    let saved = std::fs::read_to_string(state::path("device-port")).ok()
-        .and_then(|s| s.trim().parse::<u16>().ok()).filter(|p| *p != PAIRING_PORT);
-    for port in saved.into_iter().chain([PAIRING_PORT]) {
-        match knock(LOOPBACK, port, Duration::from_secs(5)).await {
-            Knock::Answered => return Ok((LOOPBACK.to_string(), port)),
-            // Silence is no route at all (siboot): knocking on 16 000 more
-            // ports would only wait longer.
-            Knock::Silent => return Err(OpenError::NoVpn(NO_ROUTE.into())),
-            Knock::Closed => {}
-        }
+    let first: Vec<u16> = saved_port().into_iter().chain([PAIRING_PORT]).collect();
+    let port = find_port(LOOPBACK, &first, &bonjour_ports).await?;
+    if port != PAIRING_PORT {
+        let _ = std::fs::write(state::path("device-port"), port.to_string());
     }
-    for port in bonjour_ports().into_iter().filter(|p| *p != PAIRING_PORT) {
-        if knock(LOOPBACK, port, Duration::from_secs(5)).await == Knock::Answered {
-            logf!("device: the pairing service answers on {port} (Bonjour)");
-            let _ = std::fs::write(state::path("device-port"), port.to_string());
-            return Ok((LOOPBACK.to_string(), port));
-        }
-    }
-    logf!("device: {PAIRING_PORT} is not the pairing service; knocking on the other dynamic ports");
+    Ok((LOOPBACK.to_string(), port))
+}
+
+/// `endpoint`'s search at `host`: the `first` ports, then those `bonjour`
+/// lists. No more: 1.2.0 and 1.2.1 went on to knock on every dynamic port
+/// for 90 s, and on mobile data (the service refuses LocalDevVPN there) the
+/// page got no answer meanwhile ("BariStore is closed", owner, 2026-11-29),
+/// and once LocalDevVPN was off each knock went out unanswered and held the
+/// program. Bonjour names the port the service moved to.
+async fn find_port(host: &str, first: &[u16], bonjour: &dyn Fn() -> Vec<u16>) -> Result<u16, OpenError> {
     let started = std::time::Instant::now();
-    let ports: Vec<u16> = (PAIRING_PORT + 1..=u16::MAX).filter(|p| *p != 62078).collect();
-    for chunk in ports.chunks(32) {
-        if started.elapsed() > Duration::from_secs(90) {
-            break;
-        }
-        let probes = chunk.iter().map(|&p| async move { (p, knock(LOOPBACK, p, Duration::from_millis(300)).await) });
-        let results = futures_util::future::join_all(probes).await;
-        if let Some((port, _)) = results.iter().find(|(_, k)| *k == Knock::Answered) {
-            logf!("device: the pairing service answers on {port}");
-            let _ = std::fs::write(state::path("device-port"), port.to_string());
-            return Ok((LOOPBACK.to_string(), *port));
-        }
-        if results.iter().all(|(_, k)| *k == Knock::Silent) {
-            return Err(OpenError::NoVpn(NO_ROUTE.into()));
+    for &port in first {
+        match knock(host, port, Duration::from_secs(5)).await {
+            Knock::Answered => return Ok(port),
+            Knock::Silent => return Err(OpenError::NoVpn(NO_ROUTE.into())),
+            Knock::Closed => logf!("device: port {port} refused ({} ms)", started.elapsed().as_millis()),
         }
     }
-    Err(OpenError::Failed("LocalDevVPN is connected, but the device does not answer. Restart the device and try \
-        again.".into()))
+    for port in rt::block_in_place(bonjour).into_iter().filter(|p| !first.contains(p)) {
+        if knock(host, port, Duration::from_secs(5)).await == Knock::Answered {
+            logf!("device: the pairing service answers on {port} (Bonjour)");
+            return Ok(port);
+        }
+    }
+    logf!("device: the pairing service refuses: not on Wi-Fi");
+    *WIFI.lock().unwrap_or_else(|e| e.into_inner()) = Some(false);
+    Err(OpenError::NoVpn(NO_ANSWER.into()))
 }
 
 pub struct Tunnel {
@@ -359,5 +365,53 @@ impl Session {
     pub async fn connect(&self, names: &[&str]) -> Result<TcpConn, String> {
         let port = self.port(names)?;
         self.stack.connect(port).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A port nothing listens on, and one a listener of this run takes.
+    fn free_port() -> u16 {
+        loop {
+            let p = 40000 + rand::random::<u16>() % 20000;
+            if !crate::net::in_use(p) {
+                return p;
+            }
+        }
+    }
+
+    /// Refused, and Bonjour lists only the port that refused (mobile data):
+    /// the answer comes at once, with no knocking on other ports.
+    #[test]
+    fn refused_where_bonjour_points_is_no_wifi() {
+        rt::block_on(async {
+            let started = std::time::Instant::now();
+            let port = free_port();
+            let found = find_port("127.0.0.1", &[port], &|| vec![port]).await;
+            assert!(matches!(found, Err(OpenError::NoVpn(ref m)) if m == NO_ANSWER), "{found:?}");
+            assert!(started.elapsed() < Duration::from_secs(3));
+            assert_eq!(*WIFI.lock().unwrap(), Some(false));
+        });
+    }
+
+    /// Refused on the first port, answered on the one Bonjour lists.
+    #[test]
+    fn the_port_bonjour_lists_answers() {
+        rt::block_on(async {
+            let port = free_port();
+            let listener = crate::net::TcpListener::bind(port).unwrap();
+            let device = rt::spawn(async move {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                let mut s = listener.accept().await.unwrap();
+                let mut head = [0u8; 9];
+                s.read_exact(&mut head).await.unwrap();
+                s.write_all(b"RPPairing").await.unwrap();
+            });
+            let found = find_port("127.0.0.1", &[free_port()], &|| vec![port]).await;
+            assert_eq!(found.ok(), Some(port));
+            device.await.unwrap();
+        });
     }
 }
