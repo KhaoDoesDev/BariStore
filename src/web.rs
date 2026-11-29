@@ -263,6 +263,9 @@ async fn upload(stream: &mut TcpStream, first: &[u8], length: usize) -> Json {
             if !saved {
                 break;
             }
+            // A big upload is use too: before, only its start counted, and
+            // one that took longer than `IDLE` quit the store under it.
+            used();
         }
     }
     if saved && filled > 0 {
@@ -353,7 +356,6 @@ impl Drop for Share {
 
 /// Answers a share's address with the file, read a mebibyte at a time.
 async fn send_share(stream: &mut TcpStream, rest: &str) -> std::io::Result<()> {
-    use std::io::Read;
     let id = rest.split('/').next().unwrap_or("");
     let found = SHARES.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned();
     let Some((path, size, sent)) = found else {
@@ -367,13 +369,14 @@ async fn send_share(stream: &mut TcpStream, rest: &str) -> std::io::Result<()> {
     let mut done = 0u64;
     sent.bytes.store(0, Ordering::Relaxed);
     while done < size {
-        let n = rt::block_in_place(|| file.read(&mut piece))?;
+        let n = rt::block_in_place(|| crate::rootshell::files::read_full(&mut file, &mut piece))?;
         if n == 0 {
             break;
         }
         stream.write_all(&piece[..n]).await?;
         done += n as u64;
         sent.bytes.store(done, Ordering::Relaxed);
+        used();
     }
     stream.flush().await?;
     if done == size {
@@ -462,6 +465,33 @@ mod tests {
         drop(share);
         assert!(fetch(format!("{id}/x.ipa")).starts_with(b"HTTP/1.1 404"));
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// An upload counts as use while its bytes come, not only at its start
+    /// (a slow big one let the store quit under it); one that is no IPA is
+    /// refused (sent from a thread of the test's own).
+    #[test]
+    fn a_big_upload_is_use_while_it_comes() {
+        let data: Vec<u8> = (0..(9 << 20) + 77).map(|i: u32| (i * 13 + i / 4093) as u8).collect();
+        let sent = data.clone();
+        *LAST_USE.lock().unwrap() = None;
+        let reply = rt::block_on(async move {
+            let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            let listener = TcpListener::bind(port).unwrap();
+            let client = std::thread::spawn(move || {
+                use std::io::Write;
+                let mut c = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+                c.write_all(&sent).unwrap();
+            });
+            let mut stream = listener.accept().await.unwrap();
+            let reply = upload(&mut stream, &[], data.len()).await;
+            client.join().unwrap();
+            reply
+        });
+        assert!(LAST_USE.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_secs(60)));
+        // Not an IPA: refused, and its file is gone.
+        assert_eq!(reply["ok"], false);
+        assert_eq!(reply["message"], "This file is not an IPA.");
     }
 
     #[test]

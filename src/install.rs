@@ -578,10 +578,11 @@ pub async fn prepare_and_sign(ctx: &Context<'_>, shared: &mut Option<Shared>, ip
     let started = std::time::Instant::now();
     let kind = kind_for(&main.id, has_sidestore_framework(&ipa));
     let out = crate::rt::block_in_place(|| {
-        bundle::sign(&mut ipa, &plan, &mut |n, t| progress(format!("Signing {n} of {t}"), (n * 100 / t.max(1)) as u32))?;
+        let packing = bundle::sign(&mut ipa, &plan, &signed_path(),
+            &mut |n, t| progress(format!("Signing {n} of {t}"), (n * 100 / t.max(1)) as u32))?;
         logf!("install: signed in {:.1} s", started.elapsed().as_secs_f64());
         status("Packing the app".into());
-        ipa.write(&signed_path())
+        ipa.write(packing)
     })?;
     logf!("install: signed and packed in {:.1} s", started.elapsed().as_secs_f64());
     Ok(Prepared { ipa: signed_path(), size: out, main_id: ids[&main.dir].clone(), expires: if expires == u64::MAX { 0 } else { expires },

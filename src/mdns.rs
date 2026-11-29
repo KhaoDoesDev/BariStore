@@ -190,14 +190,13 @@ pub fn wifi_joined(text: &str) -> bool {
     ifconfig_inets(text).iter().any(|(i, _)| i == "en0")
 }
 
-/// This device's own addresses for the A record, and where they came from.
+/// This device's own addresses for the A record, and where they came from:
+/// ifconfig.txt while it shows Wi-Fi (Wi-Fi joined after the start has an
+/// address it does not name).
 pub fn own_addresses() -> (Vec<[u8; 4]>, &'static str) {
     let path = state::path("ifconfig.txt");
-    if let Ok(text) = std::fs::read_to_string(&path) {
-        let found = ifconfig_addresses(&text);
-        if !found.is_empty() {
-            return (found, "ifconfig.txt");
-        }
+    if let Some(text) = std::fs::read_to_string(&path).ok().filter(|t| wifi_joined(t)) {
+        return (ifconfig_addresses(&text), "ifconfig.txt");
     }
     if let Some(ip) = echoed_address() {
         return (vec![ip], "its own announcement");
@@ -207,6 +206,15 @@ pub fn own_addresses() -> (Vec<[u8; 4]>, &'static str) {
         return (found, "Bonjour (RemotePairing)");
     }
     (Vec::new(), "nowhere")
+}
+
+/// Whether a Wi-Fi network is joined now (for a store started without
+/// one): Bonjour finds RemotePairing hosts, this device's own among them,
+/// which it does not on mobile data. (Its own multicast does not come back
+/// to a program in rootshell, see `echoed_address`.) The look blocks for
+/// its whole time.
+pub fn wifi_now() -> bool {
+    crate::rootshell::bonjour_lookup("_remotepairing._tcp", 1500).is_ok_and(|found| !found.is_empty())
 }
 
 /// A question only this run asks, sent to the mDNS group from a socket on

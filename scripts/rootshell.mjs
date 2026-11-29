@@ -270,9 +270,33 @@ function tcp(host, port) {
   });
 }
 
+// What came that no receive took yet. Network.framework hands bytes over
+// only when a receive asks for them: past a few MB the stand-in stops reading
+// the connection, so a fast sender waits on TCP's window as it does in
+// rootshell (keeping it all made a big upload copy itself over and over).
+const HELD = 4 << 20;
+function take(h, maxLen) {
+  const out = [];
+  let n = 0;
+  while (h.reads.length && n < maxLen) {
+    const part = h.reads[0].subarray(0, maxLen - n);
+    out.push(part);
+    n += part.length;
+    if (part.length === h.reads[0].length) h.reads.shift(); else h.reads[0] = h.reads[0].subarray(part.length);
+  }
+  h.held -= n;
+  if (h.held <= HELD / 2 && h.conn?.isPaused()) h.conn.resume();
+  return Buffer.concat(out, n);
+}
+
 function startReading(fd, h, conn) {
   h.conn = conn;
-  conn.on("data", (d) => { h.reads = Buffer.concat([h.reads, d]); flush(h); });
+  conn.on("data", (d) => {
+    h.reads.push(d);
+    h.held += d.length;
+    if (h.held > HELD) conn.pause();
+    flush(h);
+  });
   conn.on("end", () => { h.eof = true; flush(h); });
   conn.on("error", () => { h.failed = true; flush(h); });
   conn.on("close", () => { h.eof = true; flush(h); });
@@ -288,16 +312,14 @@ function flush(h) {
     }
     return;
   }
-  while (h.waiters.length && h.reads.length) {
+  while (h.waiters.length && h.held) {
     const w = h.waiters.shift();
     clearTimeout(w.timer);
-    const take = h.reads.subarray(0, w.maxLen);
-    h.reads = h.reads.subarray(take.length);
-    w.reply({ errno: 0, data: b64(take) });
+    w.reply({ errno: 0, data: b64(take(h, w.maxLen)) });
   }
   if (h.failed) {
     for (const w of h.waiters.splice(0)) { clearTimeout(w.timer); w.reply({ errno: E.EIO }); }
-  } else if (h.eof && !h.reads.length) {
+  } else if (h.eof && !h.held) {
     for (const w of h.waiters.splice(0)) { clearTimeout(w.timer); w.reply({ errno: 0, data: "" }); }
   }
 }
@@ -307,7 +329,7 @@ function socketCall(p, reply) {
   switch (p.op) {
     case "socket": {
       const fd = nextSocket++;
-      const s = { kind: p.type === 2 ? "udp" : "tcp", reads: Buffer.alloc(0), waiters: [], datagrams: [], accepts: [],
+      const s = { kind: p.type === 2 ? "udp" : "tcp", reads: [], held: 0, waiters: [], datagrams: [], accepts: [],
                   acceptWaiters: [], timeout: 0, port: 0 };
       if (s.kind === "udp") {
         s.udp = dgram.createSocket({ type: "udp4", reuseAddr: true });
@@ -350,7 +372,7 @@ function socketCall(p, reply) {
       if (!h || h.kind !== "listener") return reply({ errno: E.EBADF });
       const install = (conn) => {
         const fd = nextSocket++;
-        const s = { kind: "tcp", reads: Buffer.alloc(0), waiters: [], timeout: 0 };
+        const s = { kind: "tcp", reads: [], held: 0, waiters: [], timeout: 0 };
         sockets.set(fd, s);
         startReading(fd, s, conn);
         reply({ errno: 0, fd, peerHost: conn.remoteAddress, peerPort: conn.remotePort });
@@ -407,11 +429,7 @@ function socketCall(p, reply) {
         return reply({ errno: 0, data: b64(d.data.subarray(0, p.maxLen)), peerHost: d.host, peerPort: d.port });
       }
       if (h.kind !== "udp") {
-        if (h.reads.length) {
-          const take = h.reads.subarray(0, p.maxLen);
-          h.reads = h.reads.subarray(take.length);
-          return reply({ errno: 0, data: b64(take) });
-        }
+        if (h.held) return reply({ errno: 0, data: b64(take(h, p.maxLen)) });
         if (h.failed) return reply({ errno: E.EIO });
         if (h.eof) return reply({ errno: 0, data: "" });
       }

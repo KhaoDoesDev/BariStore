@@ -1,11 +1,13 @@
 //! An IPA: find the bundles, rewrite identifiers, embed profiles, sign
 //! deepest-first, seal CodeResources, check the result, write the IPA. The
-//! archive stays in its file: only what signing changes is in memory.
+//! archive stays in its file: only what signing changes is in memory, and
+//! the binaries not even that: each one is read from the archive as it is
+//! signed, into the signed IPA (`Packing`).
 
 use plist::{Dictionary, Value};
 use sha2::Digest;
 use std::collections::{BTreeMap, HashMap};
-use std::io::{BufReader, Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
@@ -24,11 +26,22 @@ pub struct Entry {
     /// SHA-1 and SHA-256 of `data`, computed once (when it was signed, if it
     /// is new): a parent bundle seals the files of its nested bundles too.
     digests: OnceLock<(Vec<u8>, Vec<u8>)>,
+    /// A thin Mach-O read from the archive only as it is signed: its size
+    /// (`data` holds its first bytes, its load commands).
+    streamed: Option<u64>,
+    /// Signed into the signed IPA already, with this signature (SuperBlob).
+    written: bool,
+    signature: Vec<u8>,
 }
 
 impl Entry {
     fn new(data: Vec<u8>, mode: u32, symlink: bool, raw: Option<usize>) -> Entry {
-        Entry { data, mode, symlink, raw, digests: OnceLock::new() }
+        Entry { data, mode, symlink, raw, digests: OnceLock::new(), streamed: None, written: false, signature: Vec::new() }
+    }
+
+    /// A thin Mach-O left in the archive until it is signed (`sign_entry`).
+    fn streamed(head: Vec<u8>, mode: u32, raw: usize, len: u64) -> Entry {
+        Entry { streamed: Some(len), ..Entry::new(head, mode, false, Some(raw)) }
     }
 
     /// New bytes, hashed now.
@@ -41,7 +54,7 @@ impl Entry {
     /// An unchanged file whose bytes are not kept: only its digests (for
     /// CodeResources) and its place in the original archive.
     fn hashed(mode: u32, raw: usize, digests: (Vec<u8>, Vec<u8>)) -> Entry {
-        Entry { data: Vec::new(), mode, symlink: false, raw: Some(raw), digests: OnceLock::from(digests) }
+        Entry { digests: OnceLock::from(digests), ..Entry::new(Vec::new(), mode, false, Some(raw)) }
     }
 
     fn digests(&self) -> &(Vec<u8>, Vec<u8>) {
@@ -82,8 +95,10 @@ impl Source {
         Ok(Source { path: Arc::new(path.to_path_buf()), len, pos: 0, file: Some(file), file_pos: 0, buf: Vec::new(), at: 0 })
     }
 
-    /// Reads at `self.pos` straight from the file.
+    /// Reads at `self.pos` straight from the file. Every read is a call to
+    /// rootshell; reading a big app takes many: the page answers in between.
     fn read_file(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        crate::rt::check_in();
         let file = match &mut self.file {
             Some(f) => f,
             None => {
@@ -208,17 +223,30 @@ pub struct Peek {
     pub removable: usize,
 }
 
-/// An IPA file for reading its zip directory: buffered, since the directory
-/// is read a few bytes at a time and each read is a call to rootshell (a big
-/// app has thousands of entries).
-fn open(path: &std::path::Path) -> Result<BufReader<std::fs::File>, String> {
-    Ok(BufReader::with_capacity(crate::rootshell::MOST_RECEIVED, std::fs::File::open(path).map_err(|e| e.to_string())?))
+/// An IPA file opened as a zip, read through `Source`: zip reads its
+/// directory a few bytes at a time, asking where it is twice an entry and
+/// moving once, and std's BufReader made each of those a call to rootshell
+/// and dropped its buffer (four calls an entry, minutes for a big app with
+/// the page not answering). zip looks for the directory's end from the
+/// file's end back to its start: a file that is no zip would be read whole,
+/// so its last 64 KB must hold it.
+fn archive(path: &Path) -> Result<zip::ZipArchive<Source>, String> {
+    let not_ipa = || "This file is not an IPA.".to_string();
+    let mut source = Source::open(path)?;
+    let tail = source.len.min(22 + 65535);
+    source.seek(SeekFrom::Start(source.len - tail)).map_err(|e| e.to_string())?;
+    let mut last = vec![0u8; tail as usize];
+    source.read_exact(&mut last).map_err(|_| not_ipa())?;
+    if !last.windows(4).any(|w| w == b"PK\x05\x06") {
+        return Err(not_ipa());
+    }
+    source.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+    zip::ZipArchive::new(source).map_err(|_| not_ipa())
 }
 
 /// The file names inside an IPA (its zip directory only).
 pub fn names(path: &std::path::Path) -> Result<Vec<String>, String> {
-    let zip = zip::ZipArchive::new(open(path)?).map_err(|_| "This file is not an IPA.".to_string())?;
-    Ok(zip.file_names().map(str::to_string).collect())
+    Ok(archive(path)?.file_names().map(str::to_string).collect())
 }
 
 /// From an IPA's file names: how many bundles besides the app need an App
@@ -236,7 +264,7 @@ pub fn extension_counts<'a>(names: impl IntoIterator<Item = &'a str>) -> (usize,
 }
 
 pub fn peek(path: &std::path::Path) -> Result<Peek, String> {
-    let mut zip = zip::ZipArchive::new(open(path)?).map_err(|_| "This file is not an IPA.".to_string())?;
+    let mut zip = archive(path)?;
     let (extensions, removable) = extension_counts(zip.file_names());
     let name = (0..zip.len()).filter_map(|i| zip.name_for_index(i).map(str::to_string))
         .find(|n| n.starts_with("Payload/") && n.ends_with(".app/Info.plist") && n.matches('/').count() == 2)
@@ -261,7 +289,7 @@ pub fn peek(path: &std::path::Path) -> Result<Peek, String> {
 /// CFBundleIconFiles, CFBundleIconFile), else one called AppIcon… or Icon….
 /// Apps whose icon is only in Assets.car have none here.
 pub fn icon(path: &std::path::Path) -> Result<Vec<u8>, String> {
-    let mut zip = zip::ZipArchive::new(open(path)?).map_err(|_| "This file is not an IPA.".to_string())?;
+    let mut zip = archive(path)?;
     let info_name = zip.file_names()
         .find(|n| n.starts_with("Payload/") && n.ends_with(".app/Info.plist") && n.matches('/').count() == 2)
         .ok_or("This IPA has no app in Payload/.")?.to_string();
@@ -303,15 +331,17 @@ pub fn icon(path: &std::path::Path) -> Result<Vec<u8>, String> {
 
 impl Ipa {
     /// Reads the IPA at `path`. Only what signing changes or reads is kept in
-    /// memory (Mach-O files, plists, profiles, symlinks); every other file is
+    /// memory (plists, profiles, symlinks, fat binaries); a thin binary only
+    /// by its first bytes, read whole as it is signed; every other file is
     /// hashed as it is read and later copied from the file as it was, so a
-    /// big app needs neither its size nor its unpacked size in memory.
-    /// `progress` gets the compressed bytes done and their total. The file
-    /// must stay as it is until the IPA is written.
+    /// big app needs neither its size nor its unpacked size in memory (1.2.0
+    /// kept its binaries: a YouTube-sized app took 1 GB). `progress` gets
+    /// the compressed bytes done and their total. The file must stay as it
+    /// is until the IPA is written.
     pub fn read(path: &Path, progress: &dyn Fn(u64, u64)) -> Result<Ipa, String> {
         let mut files = BTreeMap::new();
         let mut order = Vec::new();
-        let source = zip::ZipArchive::new(Source::open(path)?).map_err(|e| format!("not an IPA (zip): {e}"))?;
+        let source = archive(path)?;
         {
             let mut zip = source.clone();
             let mut entries = Vec::new();
@@ -409,11 +439,6 @@ impl Ipa {
         self.files.insert(path.to_string(), entry);
     }
 
-    /// The mode of a file (an executable's when it is new).
-    fn mode(&self, path: &str) -> u32 {
-        self.files.get(path).map(|e| e.mode).unwrap_or(0o755)
-    }
-
     fn write_info(&mut self, dir: &str, info: &Dictionary) -> Result<(), String> {
         let path = format!("{dir}/Info.plist");
         let binary = self.files.get(&path).map(|e| e.data.starts_with(b"bplist00")).unwrap_or(false);
@@ -429,7 +454,7 @@ impl Ipa {
         Ok(())
     }
 
-    fn code_resources(&self, dir: &str, executable: &str) -> Vec<u8> {
+    fn code_resources(&self, dir: &str, executable: &str) -> Result<Vec<u8>, String> {
         let prefix = format!("{dir}/");
         let mut files = Dictionary::new();
         let mut files2 = Dictionary::new();
@@ -448,6 +473,9 @@ impl Ipa {
                     files2.insert(rel.to_string(), Value::Dictionary(d));
                 }
                 continue;
+            }
+            if entry.streamed.is_some() && !entry.written {
+                return Err(format!("{path} is sealed before it is signed"));
             }
             let (sha1, sha256) = entry.digests();
             if !omit_both {
@@ -490,60 +518,169 @@ impl Ipa {
         top.insert("files2".into(), Value::Dictionary(files2));
         top.insert("rules".into(), Value::Dictionary(rules));
         top.insert("rules2".into(), Value::Dictionary(rules2));
-        codesign::plist_xml(&Value::Dictionary(codesign::sorted(&top)))
+        Ok(codesign::plist_xml(&Value::Dictionary(codesign::sorted(&top))))
     }
 
-    /// Writes the signed IPA to `out`; its size. Unchanged entries are copied
-    /// over compressed as they were; the new ones are compressed side by
-    /// side, each into a zip of its own, and copied in from there.
-    pub fn write(&self, out: &Path) -> Result<u64, String> {
-        let mut new: Vec<(&String, &Entry)> = self.order.iter()
-            .filter_map(|p| self.files.get(p).map(|e| (p, e)))
-            .filter(|(_, e)| e.raw.is_none() && !e.symlink).collect();
-        new.sort_by_key(|(_, e)| std::cmp::Reverse(e.data.len()));
-        let packed: HashMap<&String, Vec<u8>> = new.iter().map(|(p, _)| *p)
-            .zip(each(&new, |(path, entry)| pack(path, entry))?).collect();
-        let mut source = self.source.clone();
-        let file = std::fs::File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
-        let mut out = zip::ZipWriter::new(std::io::BufWriter::with_capacity(1 << 20, file));
+    /// Ends the signed IPA `sign` started: every entry not in it yet, in
+    /// the archive's order; its size. Unchanged entries are copied over
+    /// compressed as they were, new ones compressed (deflate, level 1).
+    pub fn write(&self, mut packing: Packing) -> Result<u64, String> {
+        let zip_err = |e: zip::result::ZipError| e.to_string();
         for path in &self.order {
-            let Some(entry) = self.files.get(path) else { continue };
+            let Some(entry) = self.files.get(path).filter(|e| !e.written) else { continue };
             if let Some(index) = entry.raw {
-                let file = source.by_index_raw(index).map_err(|e| e.to_string())?;
-                out.raw_copy_file(file).map_err(|e| e.to_string())?;
+                let file = packing.source.by_index_raw(index).map_err(zip_err)?;
+                packing.zip.raw_copy_file(file).map_err(zip_err)?;
             } else if entry.symlink {
                 let target = String::from_utf8_lossy(&entry.data).into_owned();
-                out.add_symlink(path, target, zip::write::SimpleFileOptions::default())
-                    .map_err(|e| e.to_string())?;
+                packing.zip.add_symlink(path, target, zip::write::SimpleFileOptions::default()).map_err(zip_err)?;
             } else {
-                let mut one = zip::ZipArchive::new(Cursor::new(&packed[path][..])).map_err(|e| e.to_string())?;
-                out.raw_copy_file(one.by_index_raw(0).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                packing.zip.start_file(path, new_file(entry.mode)).map_err(zip_err)?;
+                packing.zip.write_all(&entry.data).map_err(|e| e.to_string())?;
             }
         }
-        let file = out.finish().map_err(|e| e.to_string())?.into_inner().map_err(|e| e.error().to_string())?;
-        file.metadata().map(|m| m.len()).map_err(|e| e.to_string())
+        packing.zip.finish().map_err(zip_err)?.finish().map_err(|e| e.to_string())
     }
 }
 
-/// One new entry as a zip of its own (deflated, level 1).
-fn pack(path: &str, entry: &Entry) -> Result<Vec<u8>, String> {
-    let options = zip::write::SimpleFileOptions::default()
+/// How a new entry is stored: deflated at level 1, its mode kept.
+fn new_file(mode: u32) -> zip::write::SimpleFileOptions {
+    zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .compression_level(Some(1))
-        .unix_permissions(entry.mode & 0o7777);
-    let mut one = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(entry.data.len() / 2 + 512)));
-    one.start_file(path, options).map_err(|e| e.to_string())?;
-    one.write_all(&entry.data).map_err(|e| e.to_string())?;
-    Ok(one.finish().map_err(|e| e.to_string())?.into_inner())
+        .unix_permissions(mode & 0o7777)
 }
 
-/// `f` over `items` in turn, the page answering in between; the first
-/// error ends it.
-fn each<T, R>(items: &[T], f: impl Fn(&T) -> Result<R, String>) -> Result<Vec<R>, String> {
-    items.iter().map(|item| {
-        crate::rt::check_in();
-        f(item)
-    }).collect()
+/// A signed IPA being written: its binaries as they are signed (`sign`),
+/// then the rest (`Ipa::write`).
+pub struct Packing {
+    zip: zip::ZipWriter<Out>,
+    /// The original archive, read again for what goes over.
+    source: zip::ZipArchive<Source>,
+}
+
+impl Packing {
+    fn create(path: &Path, source: zip::ZipArchive<Source>) -> Result<Packing, String> {
+        let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Packing { zip: zip::ZipWriter::new(Out { file, buf: Vec::with_capacity(OUT_BUFFER), pos: 0 }), source })
+    }
+}
+
+const OUT_BUFFER: usize = 1 << 20;
+
+/// The signed IPA's file, written a mebibyte at a time, knowing where it
+/// is: zip asks before and after every entry, and std's BufWriter answered
+/// by writing its buffer out and asking the file, two calls to rootshell
+/// an entry (thousands for a big app).
+struct Out {
+    file: std::fs::File,
+    buf: Vec<u8>,
+    pos: u64,
+}
+
+impl Out {
+    fn drain(&mut self) -> std::io::Result<()> {
+        if !self.buf.is_empty() {
+            self.file.write_all(&self.buf)?;
+            self.buf.clear();
+        }
+        Ok(())
+    }
+
+    /// Everything written out; the file's size.
+    fn finish(mut self) -> std::io::Result<u64> {
+        self.drain()?;
+        self.file.flush()?;
+        Ok(self.file.metadata()?.len())
+    }
+}
+
+impl Write for Out {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        if self.buf.len() + data.len() > OUT_BUFFER {
+            self.drain()?;
+        }
+        if data.len() >= OUT_BUFFER {
+            self.file.write_all(data)?;
+        } else {
+            self.buf.extend_from_slice(data);
+        }
+        self.pos += data.len() as u64;
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.drain()?;
+        self.file.flush()
+    }
+}
+
+impl Seek for Out {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        if to == SeekFrom::Current(0) {
+            return Ok(self.pos);
+        }
+        self.drain()?;
+        self.pos = self.file.seek(to)?;
+        Ok(self.pos)
+    }
+}
+
+/// What is written into the signed IPA, hashed on its way when a parent
+/// bundle seals it.
+struct Sealing<'a, W: Write> {
+    out: &'a mut W,
+    hashes: Option<(Sha1, Sha256)>,
+}
+
+impl<W: Write> Write for Sealing<'_, W> {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        let n = self.out.write(data)?;
+        if let Some((sha1, sha256)) = &mut self.hashes {
+            sha1.update(&data[..n]);
+            sha256.update(&data[..n]);
+        }
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.out.flush()
+    }
+}
+
+/// Signs the Mach-O at `path`: a thin one straight from the archive into
+/// the signed IPA (inflated, hashed and compressed on its way, never whole
+/// in memory), a fat one in memory. `sealed`: a parent bundle seals it, so
+/// its digests are kept.
+fn sign_entry(ipa: &mut Ipa, packing: &mut Packing, path: &str, target: &Target, id: &Identity, sealed: bool)
+    -> Result<(), String>
+{
+    let entry = &ipa.files[path];
+    let mode = entry.mode;
+    if entry.written {
+        return Err("signed twice".into());
+    }
+    let Some((index, len)) = entry.raw.zip(entry.streamed) else {
+        let signed = codesign::sign_macho(&entry.data, target, id)?;
+        ipa.set(path, if sealed { Entry::hashed_now(signed, mode) } else { Entry::new(signed, mode, false, None) });
+        return Ok(());
+    };
+    let mut from = packing.source.by_index(index).map_err(|e| e.to_string())?;
+    packing.zip.start_file(path, new_file(mode)).map_err(|e| e.to_string())?;
+    let mut to = Sealing { out: &mut packing.zip, hashes: sealed.then(|| (Sha1::new(), Sha256::new())) };
+    let signature = codesign::sign_thin(&mut from, len, target, id, &mut to)?;
+    let digests = to.hashes.take().map(|(a, b)| (a.finalize().to_vec(), b.finalize().to_vec()));
+    // What is left (an old signature) is read too: the archive's checksum
+    // is checked at the end.
+    std::io::copy(&mut from, &mut std::io::sink()).map_err(|e| e.to_string())?;
+    let entry = ipa.files.get_mut(path).expect("the entry just signed");
+    entry.raw = None;
+    entry.written = true;
+    entry.signature = signature;
+    if let Some(d) = digests {
+        entry.digests = OnceLock::from(d);
+    }
+    Ok(())
 }
 
 /// One entry of the archive: kept whole when signing needs its bytes, else
@@ -554,13 +691,11 @@ fn read_entry(zip: &mut zip::ZipArchive<Source>, i: usize) -> Result<(String, En
     let mode = f.unix_mode().unwrap_or(0o644);
     let symlink = mode & 0o170000 == 0o120000;
     let mut head = [0u8; 4];
-    let mut got = 0;
-    while got < 4 {
-        let n = f.read(&mut head[got..]).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        got += n;
+    let got = crate::rootshell::files::read_full(&mut f, &mut head).map_err(|e| e.to_string())?;
+    if !symlink && codesign::is_thin(&head[..got]) {
+        let size = f.size();
+        let first = codesign::read_head(&mut (&head[..got]).chain(&mut f), size)?;
+        return Ok((name, Entry::streamed(first, mode, i, size)));
     }
     let keep = symlink || codesign::is_macho(&head[..got]) || name.ends_with(".plist") || name.ends_with(".mobileprovision");
     if keep {
@@ -634,8 +769,13 @@ pub fn profile_plist(profile: &[u8]) -> Result<Dictionary, String> {
         .into_dictionary().ok_or_else(|| "profile plist is not a dictionary".into())
 }
 
-/// Signs every bundle in `ipa` according to `plan`, then self-checks.
-pub fn sign(ipa: &mut Ipa, plan: &Plan, progress: &mut dyn FnMut(usize, usize)) -> Result<(), String> {
+/// Signs every bundle in `ipa` according to `plan`, then self-checks. The
+/// signed IPA is started at `out` with the binaries, written as they are
+/// signed; `Ipa::write` ends it.
+pub fn sign(ipa: &mut Ipa, plan: &Plan, out: &Path, progress: &mut dyn FnMut(usize, usize))
+    -> Result<Packing, String>
+{
+    let mut packing = Packing::create(out, ipa.source.clone())?;
     for (path, data) in &plan.add_files {
         ipa.put(path, data.clone(), 0o644);
     }
@@ -680,8 +820,7 @@ pub fn sign(ipa: &mut Ipa, plan: &Plan, progress: &mut dyn FnMut(usize, usize)) 
     depths.dedup();
     let (total, mut done) = (bundles.len(), 0);
     // Deepest first (parents seal their children), a depth at a time: the
-    // bundles of one depth never contain one another, so their binaries are
-    // signed side by side, and hashed for their parents' seal right there.
+    // bundles of one depth never contain one another.
     for depth in depths.into_iter().rev() {
         let level: Vec<&Bundle> = bundles.iter().filter(|b| b.depth() == depth).collect();
         for b in &level {
@@ -689,53 +828,44 @@ pub fn sign(ipa: &mut Ipa, plan: &Plan, progress: &mut dyn FnMut(usize, usize)) 
                 ipa.put(&format!("{}/embedded.mobileprovision", b.dir), s.profile.clone(), 0o644);
             }
         }
-        // Loose Mach-O files (dylibs, helpers) of these bundles, biggest first.
-        let mut loose: Vec<(&String, &Entry)> = level.iter().flat_map(|b| {
+        // Loose Mach-O files (dylibs, helpers) of these bundles.
+        let loose: Vec<String> = level.iter().flat_map(|b| {
             let prefix = format!("{}/", b.dir);
             let main = format!("{}/{}", b.dir, b.executable);
             let nested: Vec<String> = dirs.iter().filter(|d| d.starts_with(&prefix)).map(|d| format!("{d}/")).collect();
             ipa.files.range(prefix.clone()..).take_while(move |(p, _)| p.starts_with(&prefix))
                 .filter(move |(p, e)| **p != main && !e.symlink && !nested.iter().any(|d| p.starts_with(d))
                         && codesign::is_macho(&e.data))
-                .collect::<Vec<_>>()
+                .map(|(p, _)| p.clone()).collect::<Vec<_>>()
         }).collect();
-        loose.sort_by_key(|(_, e)| std::cmp::Reverse(e.data.len()));
-        let signed = each(&loose, |(path, entry)| {
+        for path in loose {
             let name = path.rsplit('/').next().unwrap_or("");
-            let identifier = match codesign::macho_uuid(&entry.data) {
+            let identifier = match codesign::macho_uuid(&ipa.files[&path].data) {
                 Some(u) => format!("{name}-{u}"),
                 None => name.to_string(),
             };
             let target = Target { identifier: &identifier, entitlements: None, info_plist: None, code_resources: None };
-            let signed = codesign::sign_macho(&entry.data, &target, &plan.identity).map_err(|e| format!("{path}: {e}"))?;
-            Ok(((*path).clone(), Entry::hashed_now(signed, entry.mode)))
-        })?;
-        for (path, entry) in signed {
-            ipa.set(&path, entry);
+            sign_entry(ipa, &mut packing, &path, &target, &plan.identity, true).map_err(|e| format!("{path}: {e}"))?;
         }
-        // Each bundle's seal, then its executable.
-        let sealed = each(&level, |b| {
-            let resources = ipa.code_resources(&b.dir, &b.executable);
-            let info = ipa.files.get(&format!("{}/Info.plist", b.dir)).map(|e| e.data.as_slice());
+        // Each bundle's seal, then its executable (the app's own is sealed
+        // by no one: not hashed).
+        for b in &level {
+            let resources = ipa.code_resources(&b.dir, &b.executable)?;
+            let info = ipa.files.get(&format!("{}/Info.plist", b.dir)).map(|e| e.data.clone());
             let target = Target { identifier: &b.id, entitlements: plan.bundles.get(&b.dir).map(|s| &s.entitlements),
-                                  info_plist: info, code_resources: Some(&resources) };
+                                  info_plist: info.as_deref(), code_resources: Some(&resources) };
             let main = format!("{}/{}", b.dir, b.executable);
-            let signed = codesign::sign_macho(&ipa.files[&main].data, &target, &plan.identity)
+            sign_entry(ipa, &mut packing, &main, &target, &plan.identity, depth > 1)
                 .map_err(|e| format!("{main}: {e}"))?;
-            Ok((b.dir.clone(), resources, main, signed))
-        })?;
-        for (dir, resources, main, signed) in sealed {
-            let path = format!("{dir}/_CodeSignature/CodeResources");
+            let path = format!("{}/_CodeSignature/CodeResources", b.dir);
             let mode = ipa.files.get(&path).map(|e| e.mode).unwrap_or(0o644);
             ipa.set(&path, Entry::hashed_now(resources, mode));
-            // The app's own executable is sealed by no one: not hashed.
-            let mode = ipa.mode(&main);
-            ipa.set(&main, if depth > 1 { Entry::hashed_now(signed, mode) } else { Entry::new(signed, mode, false, None) });
         }
         done += level.len();
         progress(done, total);
     }
-    verify(ipa)
+    verify(ipa)?;
+    Ok(packing)
 }
 
 /// Checks the Info.plist and CodeResources slots of each main executable
@@ -745,9 +875,12 @@ pub fn sign(ipa: &mut Ipa, plan: &Plan, progress: &mut dyn FnMut(usize, usize)) 
 pub fn verify(ipa: &Ipa) -> Result<(), String> {
     for b in ipa.bundles()? {
         let main = format!("{}/{}", b.dir, b.executable);
-        let data = &ipa.files[&main].data;
-        let slice = thin_arm64(data).ok_or_else(|| format!("{main}: no arm64 slice"))?;
-        let cd = code_directory_of(slice).ok_or_else(|| format!("{main}: no CodeDirectory"))?;
+        let entry = &ipa.files[&main];
+        let cd = if entry.written {
+            code_directory_in(&entry.signature)
+        } else {
+            code_directory_of(thin_arm64(&entry.data).ok_or_else(|| format!("{main}: no arm64 slice"))?)
+        }.ok_or_else(|| format!("{main}: no CodeDirectory"))?;
         let be = |o: usize| u32::from_be_bytes(cd[o..o + 4].try_into().unwrap()) as usize;
         let (hash_off, special) = (be(16), be(24));
         let slot = |n: usize| (n <= special).then(|| &cd[hash_off - n * 32..hash_off - n * 32 + 32]);
@@ -789,17 +922,21 @@ fn code_directory_of(m: &[u8]) -> Option<&[u8]> {
     for _ in 0..ncmds {
         if le(off) == 0x1D {
             let (dataoff, size) = (le(off + 8) as usize, le(off + 12) as usize);
-            let sb = m.get(dataoff..dataoff + size)?;
-            let be = |o: usize| u32::from_be_bytes(sb[o..o + 4].try_into().unwrap());
-            for i in 0..be(8) as usize {
-                if be(12 + i * 8) == 0 {
-                    let at = be(16 + i * 8) as usize;
-                    let len = u32::from_be_bytes(sb[at + 4..at + 8].try_into().unwrap()) as usize;
-                    return sb.get(at..at + len);
-                }
-            }
+            return code_directory_in(m.get(dataoff..dataoff + size)?);
         }
         off += le(off + 4) as usize;
+    }
+    None
+}
+
+/// The CodeDirectory in a signature (SuperBlob).
+fn code_directory_in(sb: &[u8]) -> Option<&[u8]> {
+    let be = |o: usize| sb.get(o..o + 4).map(|b| u32::from_be_bytes(b.try_into().unwrap()) as usize);
+    for i in 0..be(8)? {
+        if be(12 + i * 8)? == 0 {
+            let at = be(16 + i * 8)?;
+            return sb.get(at..at + be(at + 4)?);
+        }
     }
     None
 }
@@ -851,9 +988,41 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// An app with a framework, a loose dylib and a resource, signed (the
-    /// binaries of a depth side by side), a picture made its icon, packed
-    /// (new entries compressed side by side) and read back.
+    /// A fat binary of one arm64 slice (signed in memory).
+    fn fat(slice: Vec<u8>) -> Vec<u8> {
+        let mut d = Vec::new();
+        for v in [0xCAFE_BABEu32, 1, 0x0100_000C, 0, 0x4000, slice.len() as u32, 14] {
+            d.extend_from_slice(&v.to_be_bytes());
+        }
+        d.resize(0x4000, 0);
+        d.extend(slice);
+        d
+    }
+
+    /// Every page hash of each slice of a signed binary is its bytes'.
+    fn assert_pages(signed: &[u8], name: &str) {
+        let slices: Vec<&[u8]> = if signed.starts_with(&[0xCA, 0xFE, 0xBA, 0xBE]) {
+            let be = |o: usize| u32::from_be_bytes(signed[o..o + 4].try_into().unwrap()) as usize;
+            (0..be(4)).map(|i| &signed[be(8 + i * 20 + 8)..be(8 + i * 20 + 8) + be(8 + i * 20 + 12)]).collect()
+        } else {
+            vec![signed]
+        };
+        for m in slices {
+            let cd = blob_at(m, 0).unwrap_or_else(|| panic!("{name} is not signed"));
+            let be = |o: usize| u32::from_be_bytes(cd[o..o + 4].try_into().unwrap()) as usize;
+            let (hashes, pages, limit) = (be(16), be(28), be(32));
+            assert_eq!(pages, limit.div_ceil(codesign::PAGE), "{name}");
+            for i in 0..pages {
+                let page = &m[i * codesign::PAGE..((i + 1) * codesign::PAGE).min(limit)];
+                assert_eq!(&cd[hashes + i * 32..hashes + i * 32 + 32], &Sha256::digest(page)[..], "{name} page {i}");
+            }
+        }
+    }
+
+    /// An app with a framework, loose dylibs (one fat) and a resource,
+    /// signed (thin binaries straight from the archive into the signed IPA),
+    /// a picture made its icon, packed and read back; then the signed IPA
+    /// signed again (its binaries carry a signature to replace).
     #[test]
     fn signs_and_packs_an_app() {
         let mut primary = Dictionary::new();
@@ -865,6 +1034,7 @@ mod tests {
             ("Payload/A.app/A", macho(0x8000), 0o755),
             ("Payload/A.app/res.txt", b"resource".repeat(5000), 0o644),
             ("Payload/A.app/Frameworks/libx.dylib", macho(0xC000), 0o755),
+            ("Payload/A.app/Frameworks/libfat.dylib", fat(macho(0x8000)), 0o755),
             ("Payload/A.app/Frameworks/F.framework/Info.plist", info("com.f", "F", &[]), 0o644),
             ("Payload/A.app/Frameworks/F.framework/F", macho(0x8000), 0o755),
         ];
@@ -896,12 +1066,27 @@ mod tests {
             add_files: vec![],
         };
         let mut steps = Vec::new();
-        sign(&mut ipa, &plan, &mut |n, t| steps.push((n, t))).unwrap();
+        let packing = sign(&mut ipa, &plan, &output, &mut |n, t| steps.push((n, t))).unwrap();
         assert_eq!(steps.last(), Some(&(2, 2)));
-        let size = ipa.write(&output).unwrap();
+        let size = ipa.write(packing).unwrap();
         let out = std::fs::read(&output).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(size, out.len() as u64);
+        let mut again = Ipa::read(&output, &|_, _| {}).unwrap();
+        let twice = dir.join("twice.ipa");
+        let packing = sign(&mut again, &plan, &twice, &mut |_, _| {}).unwrap();
+        again.write(packing).unwrap();
+        let resigned = std::fs::read(&twice).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        for archive in [&out, &resigned] {
+            let mut back = zip::ZipArchive::new(Cursor::new(&archive[..])).unwrap();
+            assert_eq!(back.len(), files.len() + 7, "the files, the 4 icons, the profile and CodeResources ×2");
+            for name in ["Payload/A.app/A", "Payload/A.app/Frameworks/libx.dylib", "Payload/A.app/Frameworks/libfat.dylib",
+                         "Payload/A.app/Frameworks/F.framework/F"] {
+                let mut data = Vec::new();
+                back.by_name(name).unwrap().read_to_end(&mut data).unwrap();
+                assert_pages(&data, name);
+            }
+        }
         let mut back = zip::ZipArchive::new(Cursor::new(&out[..])).unwrap();
         let mut read = |name: &str| {
             let mut f = back.by_name(name).unwrap_or_else(|_| panic!("{name} missing"));

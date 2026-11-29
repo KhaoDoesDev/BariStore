@@ -7,6 +7,7 @@
 use plist::{Dictionary, Value};
 use rsa::{Pkcs1v15Sign, RsaPrivateKey};
 use sha2::Digest;
+use std::io::{Read, Write};
 
 use crate::der;
 use sha2::Sha256;
@@ -52,6 +53,12 @@ pub struct Target<'a> {
     pub code_resources: Option<&'a [u8]>,
 }
 
+/// A thin little-endian 64-bit Mach-O: signed as its bytes stream past
+/// (`sign_thin`); other kinds are signed in memory.
+pub fn is_thin(data: &[u8]) -> bool {
+    data.get(..4) == Some(&[0xCF, 0xFA, 0xED, 0xFE])
+}
+
 pub fn is_macho(data: &[u8]) -> bool {
     matches!(data.get(..4), Some([0xCF, 0xFA, 0xED, 0xFE]) | Some([0xFE, 0xED, 0xFA, 0xCF])
         | Some([0xCE, 0xFA, 0xED, 0xFE]) | Some([0xFE, 0xED, 0xFA, 0xCE])
@@ -66,8 +73,10 @@ struct Segment {
     cmd_offset: usize,
 }
 
+/// A thin Mach-O's header: its first bytes (`read_head`) and its size.
 struct Thin<'a> {
-    data: &'a [u8],
+    head: &'a [u8],
+    len: u64,
     filetype: u32,
     ncmds: u32,
     sizeofcmds: u32,
@@ -87,7 +96,7 @@ fn le64(d: &[u8], o: usize) -> u64 {
 }
 
 impl<'a> Thin<'a> {
-    fn parse(data: &'a [u8]) -> Result<Thin<'a>, String> {
+    fn parse(data: &'a [u8], len: u64) -> Result<Thin<'a>, String> {
         if data.len() < 32 {
             return Err("truncated Mach-O".into());
         }
@@ -143,32 +152,34 @@ impl<'a> Thin<'a> {
             off += size;
         }
         Ok(Thin {
-            data, filetype, ncmds, sizeofcmds,
+            head: data, len, filetype, ncmds, sizeofcmds,
             text: text.ok_or("no __TEXT segment")?,
             linkedit: linkedit.ok_or("no __LINKEDIT segment")?,
             last_fileoff: last, first_section, signature, uuid,
         })
     }
 
-    fn code_end(&self) -> Result<usize, String> {
+    fn code_end(&self) -> Result<u64, String> {
         if self.linkedit.fileoff != self.last_fileoff {
             return Err("__LINKEDIT is not the last segment; this binary cannot be re-signed safely".into());
         }
-        let linkedit_end = (self.linkedit.fileoff + self.linkedit.filesize) as usize;
+        let linkedit_end = self.linkedit.fileoff + self.linkedit.filesize;
         if let Some((_, dataoff, datasize)) = self.signature {
-            if (dataoff + datasize) as usize != self.data.len() || linkedit_end != self.data.len() {
+            if u64::from(dataoff) + u64::from(datasize) != self.len || linkedit_end != self.len {
                 return Err("the existing signature is not at the end of the binary".into());
             }
-            return Ok(dataoff as usize);
+            return Ok(dataoff.into());
         }
-        if linkedit_end != self.data.len() {
+        if linkedit_end != self.len {
             return Err("the binary has data after __LINKEDIT".into());
         }
-        Ok(self.data.len())
+        Ok(self.len)
     }
 
-    fn patched(&self, dataoff: usize, datasize: usize) -> Result<Vec<u8>, String> {
-        let mut d = self.data.to_vec();
+    /// The head with the load commands announcing a signature of
+    /// `datasize` bytes at `dataoff`.
+    fn patched(&self, dataoff: u64, datasize: usize) -> Result<Vec<u8>, String> {
+        let mut d = self.head.to_vec();
         match self.signature {
             Some((off, _, _)) => {
                 d[off + 8..off + 12].copy_from_slice(&(dataoff as u32).to_le_bytes());
@@ -176,7 +187,7 @@ impl<'a> Thin<'a> {
             }
             None => {
                 let at = 32 + self.sizeofcmds as usize;
-                if self.first_section.map_or(true, |f| (f as usize) < at + 16) {
+                if self.first_section.map_or(true, |f| (f as usize) < at + 16) || d.len() < at + 16 {
                     return Err("no room for a signature load command".into());
                 }
                 d[16..20].copy_from_slice(&(self.ncmds + 1).to_le_bytes());
@@ -186,7 +197,7 @@ impl<'a> Thin<'a> {
                 }
             }
         }
-        let size = (dataoff as u64 - self.linkedit.fileoff) + datasize as u64;
+        let size = (dataoff - self.linkedit.fileoff) + datasize as u64;
         let vmsize = self.linkedit.vmsize.max((size + 16383) & !16383);
         let c = self.linkedit.cmd_offset;
         d[c + 32..c + 40].copy_from_slice(&vmsize.to_le_bytes());
@@ -195,8 +206,34 @@ impl<'a> Thin<'a> {
     }
 }
 
+/// The UUID of a thin Mach-O (its first bytes are enough: `read_head`).
 pub fn macho_uuid(data: &[u8]) -> Option<String> {
-    Thin::parse(data).ok().and_then(|t| t.uuid)
+    Thin::parse(data, data.len() as u64).ok().and_then(|t| t.uuid)
+}
+
+/// The most of a Mach-O's load commands BariStore reads.
+const MOST_COMMANDS: u64 = 4 << 20;
+
+/// A thin Mach-O's first bytes, from `from` (at its start, `len` bytes in
+/// all): a page at least, and its load commands with room for one more.
+pub fn read_head(from: &mut dyn Read, len: u64) -> Result<Vec<u8>, String> {
+    let read = |from: &mut dyn Read, buf: &mut Vec<u8>, to: usize| -> Result<(), String> {
+        let have = buf.len();
+        if to <= have {
+            return Ok(());
+        }
+        buf.resize(to, 0);
+        let n = crate::rootshell::files::read_full(from, &mut buf[have..]).map_err(|e| e.to_string())?;
+        buf.truncate(have + n);
+        Ok(())
+    };
+    let mut head = Vec::new();
+    read(from, &mut head, len.min(PAGE as u64) as usize)?;
+    if head.len() >= 24 {
+        let commands = 32 + u64::from(le32(&head, 20)) + 16;
+        read(from, &mut head, commands.min(len).min(MOST_COMMANDS) as usize)?;
+    }
+    Ok(head)
 }
 
 fn blob(magic: u32, payload: &[u8]) -> Vec<u8> {
@@ -397,12 +434,18 @@ pub fn cms(code_directory: &[u8], id: &Identity, sign: bool) -> Result<Vec<u8>, 
     Ok(der::seq(&[der::oid("1.2.840.113549.1.7.2"), der::ctx(0, &signed_data)]))
 }
 
-/// Signs one architecture in one pass. The signature's size is known before
-/// any page is hashed (the CMS has the same size whatever it signs), so the
-/// header that announces it is written first, every page hashed once, and
-/// one RSA signature made (it took up to four rounds, each signed).
-fn sign_thin(data: &[u8], t: &Target, id: &Identity) -> Result<Vec<u8>, String> {
-    let mach = Thin::parse(data)?;
+/// Signs one architecture in one pass, as its `len` bytes come from
+/// `from`, writing the signed file to `to` as it goes; the signature (its
+/// SuperBlob). The signature's size is known before any page is hashed (the
+/// CMS has the same size whatever it signs), so the header that announces
+/// it is written first, every page hashed once on its way out, and one RSA
+/// signature made. Only the header and the page hashes are kept: a big
+/// binary is never whole in memory.
+pub fn sign_thin(from: &mut dyn Read, len: u64, t: &Target, id: &Identity, to: &mut dyn Write)
+    -> Result<Vec<u8>, String>
+{
+    let head = read_head(from, len)?;
+    let mach = Thin::parse(&head, len)?;
     let code_end = mach.code_end()?;
     let dataoff = (code_end + 15) & !15;
     let sha = |b: &[u8]| -> [u8; 32] { Sha256::digest(b).into() };
@@ -433,16 +476,41 @@ fn sign_thin(data: &[u8], t: &Target, id: &Identity) -> Result<Vec<u8>, String> 
         }
     }
     let (exec_base, exec_limit) = (mach.text.fileoff, mach.text.fileoff + mach.text.filesize);
-    let directory = |pages: &[[u8; 32]]| code_directory(t.identifier, &id.team, dataoff, &specials, pages, exec_base,
+    let limit = u32::try_from(dataoff).map_err(|_| "the binary is too big to sign".to_string())? as usize;
+    let directory = |pages: &[[u8; 32]]| code_directory(t.identifier, &id.team, limit, &specials, pages, exec_base,
                                                         exec_limit, flags);
-    let blank = directory(&vec![[0; 32]; dataoff.div_ceil(PAGE)]);
+    let pages = dataoff.div_ceil(PAGE as u64) as usize;
+    let blank = directory(&vec![[0; 32]; pages]);
     let wrapper_len = 8 + cms(&blank, id, false)?.len();
     let size = (12 + 8 * (blobs.len() + 2) + blank.len() + wrapper_len
         + blobs.iter().map(|(_, b)| b.len()).sum::<usize>() + 15) & !15;
-    let mut out = mach.patched(dataoff, size)?;
-    out.truncate(code_end);
-    out.resize(dataoff, 0);
-    let cd = directory(&page_hashes(&out));
+    let patched = mach.patched(dataoff, size)?;
+    // The signed file up to its signature, a page at a time: the patched
+    // head, the original's bytes after it up to `code_end`, zeros.
+    let write = |to: &mut dyn Write, bytes: &[u8]| to.write_all(bytes).map_err(|e| e.to_string());
+    let mut head = &patched[..patched.len().min(code_end as usize)];
+    let mut body = code_end.saturating_sub(patched.len() as u64);
+    let mut page = vec![0u8; PAGE];
+    let mut hashes = Vec::with_capacity(pages);
+    for i in 0..pages {
+        let want = (dataoff - (i * PAGE) as u64).min(PAGE as u64) as usize;
+        let mut n = want.min(head.len());
+        page[..n].copy_from_slice(&head[..n]);
+        head = &head[n..];
+        if n < want && body > 0 {
+            let more = ((want - n) as u64).min(body) as usize;
+            from.read_exact(&mut page[n..n + more]).map_err(|e| format!("the binary ends early: {e}"))?;
+            body -= more as u64;
+            n += more;
+        }
+        page[n..want].fill(0);
+        hashes.push(sha(&page[..want]));
+        write(to, &page[..want])?;
+        if i % 64 == 63 {
+            crate::rt::check_in();
+        }
+    }
+    let cd = directory(&hashes);
     blobs.push((SLOT_SIGNATURE, blob(CSMAGIC_BLOBWRAPPER, &cms(&cd, id, true)?)));
     blobs.push((SLOT_CODEDIRECTORY, cd));
     let mut sb = superblob(blobs);
@@ -450,18 +518,15 @@ fn sign_thin(data: &[u8], t: &Target, id: &Identity) -> Result<Vec<u8>, String> 
     if sb.len() != size {
         return Err(format!("the signature of {} came out at {} bytes, not {size}", t.identifier, sb.len()));
     }
-    out.extend(sb);
-    Ok(out)
+    write(to, &sb)?;
+    Ok(sb)
 }
 
-/// SHA-256 of each page of `body`, the page answering every 64 pages.
-fn page_hashes(body: &[u8]) -> Vec<[u8; 32]> {
-    (0..body.len().div_ceil(PAGE)).map(|i| {
-        if i % 64 == 0 {
-            crate::rt::check_in();
-        }
-        Sha256::digest(&body[i * PAGE..((i + 1) * PAGE).min(body.len())]).into()
-    }).collect()
+/// `sign_thin` from bytes in memory, the signed file in memory.
+fn sign_thin_in_memory(data: &[u8], t: &Target, id: &Identity) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(data.len() + data.len() / 256 + 64 * 1024);
+    sign_thin(&mut &data[..], data.len() as u64, t, id, &mut out)?;
+    Ok(out)
 }
 
 /// Signs a thin or fat (32-bit header) Mach-O.
@@ -471,7 +536,7 @@ pub fn sign_macho(data: &[u8], t: &Target, id: &Identity) -> Result<Vec<u8>, Str
         return Err("64-bit fat binaries are not supported".into());
     }
     if magic != 0xCAFEBABE {
-        return sign_thin(data, t, id);
+        return sign_thin_in_memory(data, t, id);
     }
     let be = |o: usize| u32::from_be_bytes(data[o..o + 4].try_into().unwrap());
     let count = be(4) as usize;
@@ -483,7 +548,7 @@ pub fn sign_macho(data: &[u8], t: &Target, id: &Identity) -> Result<Vec<u8>, Str
         let b = 8 + i * 20;
         let (cpu, sub, off, size, align) = (be(b), be(b + 4), be(b + 8) as usize, be(b + 12) as usize, be(b + 16).max(4));
         let slice = data.get(off..off + size).ok_or("fat slice runs past the file")?;
-        slices.push((cpu, sub, align, sign_thin(slice, t, id)?));
+        slices.push((cpu, sub, align, sign_thin_in_memory(slice, t, id)?));
     }
     let mut out = (0xCAFEBABEu32).to_be_bytes().to_vec();
     out.extend_from_slice(&(count as u32).to_be_bytes());
@@ -564,7 +629,7 @@ pub mod tests {
 
     /// The blob at `slot` of a signed binary's superblob.
     pub fn blob_at(signed: &[u8], slot: u32) -> Option<Vec<u8>> {
-        let (_, dataoff, _) = Thin::parse(signed).ok()?.signature?;
+        let (_, dataoff, _) = Thin::parse(signed, signed.len() as u64).ok()?.signature?;
         let sb = &signed[dataoff as usize..];
         let be = |o: usize| u32::from_be_bytes(sb[o..o + 4].try_into().unwrap()) as usize;
         (0..be(8)).find(|i| be(12 + i * 8) == slot as usize).map(|i| {
@@ -584,7 +649,7 @@ pub mod tests {
                               code_resources: Some(b"resources") };
         let macho = macho(0x4_8000);
         let signed = sign_macho(&macho, &target, &id).unwrap();
-        let thin = Thin::parse(&signed).unwrap();
+        let thin = Thin::parse(&signed, signed.len() as u64).unwrap();
         let (_, dataoff, datasize) = thin.signature.unwrap();
         assert_eq!(dataoff as usize, macho.len());
         assert_eq!(dataoff as usize + datasize as usize, signed.len());

@@ -185,7 +185,7 @@ input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
 const T = location.pathname.replace(/\/$/, "");
 let S = null, C = { apps: [], sources: [], suggested: [], refreshing: false };
 /** What to do when BariStore does not answer (it quit, or rootshell stopped it). */
-const START_AGAIN = "Type <b>baristore</b> in rootshell to start it again. This page comes back by itself.";
+const START_AGAIN = "Open BariStore again. This page comes back by itself.";
 let tab = "featured", query = "", detail = null, sheet = null;
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -331,7 +331,7 @@ function needsSetup() { return S && (!S.setup.paired || !S.setup.signed_in || !S
 function pairingHow() {
   return `<ol class="how small">
     <li>Open <b>Settings › Privacy & Security › Developer Mode</b>. It is there now, even if it was not before.</li>
-    <li>Developer Mode off? Turn it on first: the device restarts. Then type <b>baristore</b> in rootshell and tap Start pairing again.</li>
+    <li>Developer Mode off? Turn it on first: the device restarts. Then open BariStore again and tap Start pairing again.</li>
     <li>At the bottom of that page, tap <b>Pair with BariStore</b> and enter your passcode.</li>
     <li>A notification brings the 6-digit code (it shows here too): type it in Settings.</li>
     <li>Then come back to Safari: setup goes on by itself.</li></ol>`;
@@ -708,7 +708,7 @@ function detailSheet() {
   const versions = a.versions.map((x, i) => `<div class="choice ${i === pickVersion ? "on" : ""}" data-i="${i}" onclick="pickDetailVersion(+this.dataset.i)">
       <div class="radio"></div><div class="grow"><div style="font-weight:600">${esc(channelName(a, x))}
       <span class="muted" style="font-weight:400">${esc(x.version)}</span></div>
-      <div class="muted small">${esc(x.source)}${x.date ? " · " + esc(x.date) : ""}${x.size ? " · " + Math.round(x.size / 1e6) + " MB" : ""}</div>
+      <div class="muted small">${esc(x.source)}${x.date ? " · " + esc(String(x.date).slice(0, 10)) : ""}${x.size ? " · " + Math.round(x.size / 1e6) + " MB" : ""}</div>
       ${x.warning ? `<div class="note">${esc(x.warning)}</div>` : ""}</div></div>`).join("");
   return {
     title: "",
@@ -1009,6 +1009,7 @@ function optionsView() {
     <h2>About</h2>
     <div class="card">
       <div class="row"><div class="grow">BariStore</div><div class="muted">${esc(S.version)}</div></div>
+      <div class="row"><button class="link" onclick="openSheet({kind:'shortcuts'})">Shortcuts</button></div>
       <div class="row"><button class="link" onclick="act('update')">Update BariStore</button></div>
       <div class="row"><button class="link" onclick="showLog()">Log</button></div>
       <div class="row"><button class="link" onclick="confirmClearCache()">Clear cache${mbText(cacheBytes)}</button></div>
@@ -1017,6 +1018,26 @@ function optionsView() {
     </div>
     <p class="small muted" style="text-align:center">MIT licence. No accounts, no analytics: BariStore talks only to Apple, the anisette server and the sources you add.</p>
   </div>`;
+}
+/** Options › About › Shortcuts: the two Shortcuts (docs/shortcut.md), made with rootshell's Open Local Shell. */
+function shortcutsSheet() {
+  const step = (n, what, more) => `<div class="row"><b style="color:var(--accent);width:14px">${n}</b><div class="grow">${what}
+    ${more ? `<div class="muted small">${more}</div>` : ""}</div></div>`;
+  const shell = (cmd) => step(3, "<b>Open Local Shell</b> (rootshell)", `Directory: leave it empty. Command: <code style="white-space:nowrap">${cmd}</code>`);
+  return {
+    title: "Shortcuts",
+    body: `<p class="muted small">Make them once in the Shortcuts app (+, then Add Action).</p>
+      <h3 style="margin:14px 0 6px">BariStore on the Home Screen</h3>
+      <div class="card">${step(1, "Connect LocalDevVPN", "Optional: LocalDevVPN then needs no tap.")}
+        ${step(2, "Wait: 1 second", "Optional, with step 1.")}${shell("baristore")}</div>
+      <p class="muted small">Name it BariStore, then ⓘ › Add to Home Screen. One tap opens the store in Safari.</p>
+      <h3 style="margin:14px 0 6px">Refresh all</h3>
+      <div class="card">${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 1 second", "LocalDevVPN needs a moment to connect.")}
+        ${shell("baristore refresh")}</div>
+      <p class="muted small">Refreshes every app without opening the store, on Wi-Fi; a notification says how it went.</p>`,
+    foot: `<a class="btn" href="shortcuts://">Open Shortcuts</a>
+      <a class="btn secondary" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md" target="_blank" rel="noopener">Full guide</a>`,
+  };
 }
 /** Options › Anisette server (also the gear on setup's Apple ID step): Automatic, or one server kept, picked
  *  from BariStore's or added by the user. A pick is checked and saved at once. */
@@ -1181,14 +1202,14 @@ function revokeCert(serial, name) {
 }
 async function reset() { await act("reset"); tab = "featured"; sheet = null; render(); toast("BariStore is reset."); }
 function confirmQuit() {
-  ask({ title: "Quit BariStore?", message: "BariStore stops running in rootshell. To open it again, type baristore in rootshell.",
+  ask({ title: "Quit BariStore?", message: "BariStore stops running. Open it again when you need it.",
     ok: "Quit", danger: true, run: quit });
 }
 async function quit() {
   await act("quit");
   document.body.classList.remove("locked");
   $("#tabs").hidden = true;
-  $("#root").innerHTML = `<div class="wrap"><div class="empty" style="padding-top:30vh"><img src="logo.svg" alt="" width="56"><p>BariStore is closed.<br>To open it again, type <b>baristore</b> in rootshell.</p></div></div>`;
+  $("#root").innerHTML = `<div class="wrap"><div class="empty" style="padding-top:30vh"><img src="logo.svg" alt="" width="56"><p>BariStore is closed.<br>Open BariStore again when you need it.</p></div></div>`;
   S = null;
 }
 let cacheBytes = null, ipaBytes = null;
@@ -1277,6 +1298,7 @@ function sheetParts() {
     case "upload": return { key: "upload", ...uploadSheet() };
     case "local": return { key: "local", closable: true, ...localSheet(sheet.ipa) };
     case "certs": return { key: "certs", closable: true, ...certsSheet() };
+    case "shortcuts": return { key: "shortcuts", closable: true, ...shortcutsSheet() };
     case "p12": return { key: "p12", closable: true, ...p12Sheet() };
     case "share": return { key: "share", closable: true, title: sheet.title, body: `<p class="muted">${esc(sheet.note)}</p>`,
       foot: `<button class="btn" onclick="shareFile(sheet.file)">Share</button>` };
