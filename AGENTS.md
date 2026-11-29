@@ -289,7 +289,13 @@ applied nor shown for it (owner, 1.1.1).
   (owner too, sometimes), and issue #8 (1.2.0: the same IPA read in 3.3 s
   and 18 s, the tunnel dead after it: "did not answer the TCP
   connection"). An update's restart was such a start behind Safari: the
-  old build's end stops the location updates. So README, site and the
+  old build's end stops the location updates (owner's 1.2.2 → 1.2.3 update
+  from the page, 2026-11-29: the new build held 26, 42 and 105 s,
+  LocalDevVPN "not connected" meanwhile; opened again from rootshell, all
+  worked). 1.2.2's function still restarts on 75, so a build started by it
+  (the log's last line, under 30 s old, "update: restarting into the new
+  build") ends at once and says to open BariStore again
+  (`restarted_by_an_older_build`). So README, site and the
   checklist say Allow While Using App, and BariStore notices a stop
   afterwards (`rt::waited`: a wait with a limit that ended 5 s or more past
   it; Date.now() is the worker's clock, so it counts the suspension): the
