@@ -35,10 +35,6 @@ baristore update    update it
 baristore log       print the log
 baristore --version";
 
-/// The exit code after the store installed a new build: the `baristore`
-/// command (install.rs `ROOTSHELLRC`) starts the new file at once.
-pub const UPDATED: i32 = 75;
-
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let _ = crate::rootshell::files::make_dirs(&state::home());
@@ -128,6 +124,10 @@ async fn join(args: Vec<String>) -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
+            // `live` without a store: it ended without quitting (Ctrl-C, or
+            // iOS ended a suspended rootshell: a log that stops with no
+            // "quit" after it, 1.2.2 user's log 2026-11-29).
+            logf!("the last store ended without quitting (Ctrl-C, or iOS ended rootshell)");
             let _ = std::fs::remove_file(state::live_path());
             ExitCode::from(1)
         }
@@ -308,6 +308,7 @@ const CHECKLIST: &[&str] = &[
     "3. rootshell › Settings › General",
     "   Location Diary Mode: On",
     "   Terminal Notifications: On",
+    "   Location: Allow While Using App",
     "4. rootshell › Settings › Terminal",
     "   Open Links from Programs: On",
     "5. Local Network: Allow",
@@ -329,6 +330,49 @@ fn first_start() {
     let mut line = String::new();
     let _ = std::io::stdin().read_line(&mut line);
     let _ = state::write_private(&seen, b"");
+    say("");
+}
+
+/// Before the first pairing: pairing announces BariStore on the local
+/// network, which iOS lets rootshell do only once the user allowed it, and
+/// asks that only while rootshell is in front. Pairing runs behind Safari,
+/// where the announcement then failed with "no route" (issue #10). So,
+/// with rootshell in front and the device on Wi-Fi, a question to the mDNS
+/// group makes iOS ask now; refused, the tab says where to allow it and
+/// waits for Return. Untested on device.
+fn local_network_first() {
+    if pairing::flow::load_record().is_some() || device::session::wifi_at_start() != Some(true) {
+        return;
+    }
+    match mdns::local_network() {
+        Ok(()) => return,
+        Err(e) if mdns::refused(&e) => logf!("pair: no Local Network access yet ({e})"),
+        Err(e) => {
+            logf!("pair: the local network check failed ({e})");
+            return;
+        }
+    }
+    say(&style(&format!("{BOLD};{CYAN}"), "Local Network"));
+    for line in [
+        "Pairing needs it: tap Allow when",
+        "rootshell asks. Not asked? Turn",
+        "it on: Settings › Privacy &",
+        "Security › Local Network ›",
+        "rootshell.",
+    ] {
+        say(line);
+    }
+    say("");
+    say(&style(BOLD, "Then press Return."));
+    let mut line = String::new();
+    let _ = std::io::stdin().read_line(&mut line);
+    match mdns::local_network() {
+        Ok(()) => logf!("pair: Local Network allowed"),
+        Err(e) => {
+            logf!("pair: still no Local Network access ({e})");
+            say(&style(RED, "✗ Still off: pairing cannot work."));
+        }
+    }
     say("");
 }
 
@@ -362,7 +406,9 @@ async fn serve() -> Result<(), String> {
     }
     say(&style(BOLD, &format!("BariStore {}", env!("CARGO_PKG_VERSION"))));
     say("");
+    device::session::note_wifi();
     first_start();
+    local_network_first();
     let running = Running {
         port: free_port(saved.as_ref().map(|r| r.port)),
         token: saved.map(|r| r.token).filter(|t| t.len() == 32).unwrap_or_else(|| hex::encode(rand::random::<[u8; 16]>())),
@@ -371,7 +417,6 @@ async fn serve() -> Result<(), String> {
     running.save();
     let _ = state::write_private(&state::live_path(), app::boot_id().as_bytes());
     web::set_key(&running.token);
-    device::session::note_wifi();
     logf!("baristore {} starting on port {}", env!("CARGO_PKG_VERSION"), running.port);
     open_page(&running.url());
     say("");

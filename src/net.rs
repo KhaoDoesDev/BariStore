@@ -19,7 +19,14 @@ pub struct TcpStream {
     sock: Arc<Sock>,
 }
 
-fn opened(fd: i32, connected: rs::Result<()>) -> io::Result<TcpStream> {
+/// A connect is one call that holds the whole program until
+/// Network.framework answers (rootshell gives it no time limit): a slow
+/// one is logged, as the page gets no answer meanwhile.
+fn opened(fd: i32, host: &str, port: u16, asked: std::time::Instant, connected: rs::Result<()>) -> io::Result<TcpStream> {
+    if asked.elapsed() > std::time::Duration::from_secs(3) {
+        crate::logf!("net: connecting to {host}:{port} held BariStore for {:.1} s ({})", asked.elapsed().as_secs_f64(),
+                     connected.as_ref().map_or_else(|e| e.to_string(), |()| "connected".into()));
+    }
     match connected {
         Ok(()) => Ok(TcpStream { sock: Sock::new(fd) }),
         Err(e) => {
@@ -33,14 +40,16 @@ impl TcpStream {
     /// To a host name or an address literal.
     pub async fn connect(host: &str, port: u16) -> io::Result<TcpStream> {
         let fd = rs::socket(rs::SOCK_STREAM).map_err(Errno::io)?;
-        opened(fd, rs::connect(fd, host, port))
+        let asked = std::time::Instant::now();
+        opened(fd, host, port, asked, rs::connect(fd, host, port))
     }
 
     /// TLS to `host`, rootshell's: SNI and the certificate checked with
     /// Apple's trust store. Reads and writes are then the plain bytes.
     pub async fn connect_tls(host: &str, port: u16) -> io::Result<TcpStream> {
         let fd = rs::socket(rs::SOCK_STREAM).map_err(Errno::io)?;
-        opened(fd, rs::connect_tls(fd, host, port))
+        let asked = std::time::Instant::now();
+        opened(fd, host, port, asked, rs::connect_tls(fd, host, port))
     }
 
     pub fn into_split(self) -> (OwnedReadHalf, OwnedWriteHalf) {
@@ -267,6 +276,36 @@ mod tests {
             assert!(udp_echo("127.0.0.1", b"BariStore 42", Duration::from_secs(2)).await.unwrap());
             // TEST-NET-1 (RFC 5737): nothing sends it back from there.
             assert!(!udp_echo("192.0.2.1", b"BariStore 43", Duration::from_millis(600)).await.unwrap_or(false));
+        });
+    }
+
+    /// The echo came back while the program was held (a connect or a
+    /// computation of another task: owner's 1.2.2 log, "LocalDevVPN is not
+    /// connected" while the catalog and its icons were fetched, and the same
+    /// install going through 10 s later), with other sockets waiting to be
+    /// read as the page's are: it counts, though the time ran out unread.
+    #[test]
+    fn an_echo_that_came_while_the_program_was_held_counts() {
+        rt::block_on(async {
+            let listener = TcpListener::bind(port()).unwrap();
+            let p = listener.port();
+            let mut idle = Vec::new();
+            for _ in 0..6 {
+                let c = TcpStream::connect("127.0.0.1", p).await.unwrap();
+                let s = listener.accept().await.unwrap();
+                idle.push(rt::spawn(async move {
+                    let (mut c, _s) = (c, s);
+                    let mut b = [0u8; 1];
+                    let _ = c.read(&mut b).await;
+                }));
+            }
+            // Runs once the echo is sent, before anything reads it.
+            let held = rt::spawn(async { rt::block_in_place(|| std::thread::sleep(Duration::from_millis(1200))) });
+            assert!(udp_echo("127.0.0.1", b"BariStore 44", Duration::from_millis(600)).await.unwrap());
+            held.await.unwrap();
+            for t in idle {
+                t.abort();
+            }
         });
     }
 

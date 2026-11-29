@@ -29,9 +29,12 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 2. **Developer Mode: On** (Settings › Privacy & Security › Developer Mode, then Restart). Not listed? It appears
    once BariStore starts pairing.
 3. **LocalDevVPN:** on Wi-Fi, open it and tap **Connect**.
-4. **rootshell › Settings › General:** Location Diary Mode **On**, Terminal Notifications **On**.
+4. **rootshell › Settings › General:** Location Diary Mode **On**, Terminal Notifications **On**. When rootshell
+   asks for your location, tap **Allow While Using App**: without it iOS stops rootshell, and BariStore in it,
+   seconds after Safari opens (Settings › Privacy & Security › Location Services › rootshell).
 5. **rootshell › Settings › Terminal:** Open Links from Programs **On**.
-6. **Local Network:** tap **Allow** when rootshell asks.
+6. **Local Network:** tap **Allow** when rootshell asks (before pairing; turned down: Settings › Privacy & Security ›
+   Local Network › rootshell).
 
 **Install:** paste this line into rootshell and press Return:
 

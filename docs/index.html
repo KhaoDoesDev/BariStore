@@ -202,11 +202,13 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
             Not listed there? It appears once BariStore starts pairing: turn it on then.</li>
           <li><b>LocalDevVPN:</b> on Wi-Fi, open it and tap Connect.</li>
           <li><b>rootshell › Settings › General:</b> Location Diary Mode on, so BariStore keeps running while you are
-            in Safari or Settings; Terminal Notifications on, for the pairing code.</li>
+            in Safari or Settings, and when rootshell asks for your location, Allow While Using App (without it iOS
+            stops rootshell seconds after Safari opens); Terminal Notifications on, for the pairing code.</li>
           <li><b>rootshell › Settings › Terminal:</b> Open Links from Programs on, so BariStore opens its store in
             Safari by itself.</li>
-          <li><b>Local Network:</b> when rootshell asks to find devices on your local network, tap Allow (Settings ›
-            Privacy &amp; Security › Local Network › rootshell, if you turned it down).</li>
+          <li><b>Local Network:</b> when rootshell asks to find devices on your local network (BariStore makes it
+            ask before pairing), tap Allow (Settings › Privacy &amp; Security › Local Network › rootshell, if you
+            turned it down).</li>
         </ul></div></div>
       <div class="step"><div><h3>Paste one line into a rootshell tab</h3>
         <div class="cmd"><code id="cmd">sh -c "$(curl -fsSL https://barismd.github.io/BariStore/install.sh)"</code><button class="copy" id="copy" type="button">Copy</button></div>

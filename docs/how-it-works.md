@@ -48,8 +48,10 @@ Safari (rootshell › Settings › Terminal › Open Links from Programs), and p
 - rootshell's accept waits until a connection comes, which would stop the whole program. So BariStore knocks on its
   own port, a few times a second: it connects to itself with a word only this run knows, and the waiting
   connections come before its knock.
-- Safari only shows the page; BariStore does the work. With rootshell's Location Diary Mode on, rootshell keeps
-  BariStore running while you are in Safari or Settings. So that it does not run for nothing, BariStore quits after
+- Safari only shows the page; BariStore does the work. With rootshell's Location Diary Mode on (and rootshell
+  allowed your location), rootshell keeps BariStore running while you are in Safari or Settings; without it iOS
+  stops rootshell seconds later and closes its connections. BariStore notices such a stop afterwards (a wait with a
+  limit that ended far past it) and says so in its tab, on the page and with a task that failed meanwhile. So that it does not run for nothing, BariStore quits after
   3 minutes without a tap on the page, an upload or a task, and **⏻** on the page quits it at once.
 - Typed again (or a Shortcut) while BariStore runs, `baristore` only opens the running store's page. A file
   `~/.baristore/live` says one runs; its `running` file says where.
