@@ -322,6 +322,58 @@ pub fn block_in_place<R>(work: impl FnOnce() -> R) -> R {
     work()
 }
 
+/// A time rootshell held the whole program: a wait it was given a limit
+/// for ended long after that limit. iOS suspends rootshell behind Safari
+/// when its Location Diary Mode does not keep it running (then only the
+/// few seconds iOS gives an app in the background), and closes a suspended
+/// app's connections; the program goes on once rootshell runs again.
+#[derive(Clone, Copy, Debug)]
+pub struct Hold {
+    /// Counts the holds of this run.
+    pub number: u64,
+    pub secs: u64,
+    pub ended: Instant,
+    /// When it ended, for the page.
+    pub at: std::time::SystemTime,
+}
+
+/// Longer than any answer of rootshell's to a wait with a limit.
+const HELD: Duration = Duration::from_secs(5);
+
+thread_local! {
+    static LAST_HOLD: Cell<Option<Hold>> = const { Cell::new(None) };
+}
+
+/// What a wait with a limit of `limit_ms` took: past the limit by more
+/// than `HELD`, rootshell held the program (logged, and said in its tab,
+/// where the user sees it on going back to rootshell).
+pub(crate) fn waited(limit_ms: u32, took: Duration) {
+    let Some(late) = took.checked_sub(Duration::from_millis(limit_ms.into())) else { return };
+    if late < HELD {
+        return;
+    }
+    let number = LAST_HOLD.with(Cell::get).map_or(1, |h| h.number + 1);
+    let hold = Hold { number, secs: took.as_secs(), ended: Instant::now(), at: std::time::SystemTime::now() };
+    LAST_HOLD.with(|h| h.set(Some(hold)));
+    crate::logf!("rt: rootshell held BariStore for {} s (in the background without Location Diary Mode?)", hold.secs);
+    use crate::rootshell::osc::{say, style, wrap, BOLD};
+    say("");
+    say(&style(BOLD, &format!("! Stopped for {} s", hold.secs)));
+    for line in wrap(HELD_WHY, 34) {
+        say(&line);
+    }
+}
+
+/// Why BariStore stops behind Safari, and what keeps it running.
+pub const HELD_WHY: &str = "iOS stopped rootshell in the background. It keeps running behind Safari only with \
+    rootshell › Settings › General › Location Diary Mode on and Location access for rootshell: Settings › \
+    Privacy & Security › Location Services › rootshell › While Using the App.";
+
+/// The last time rootshell held the program, if it did.
+pub fn last_hold() -> Option<Hold> {
+    LAST_HOLD.with(Cell::get)
+}
+
 /// From inside a long computation, every 50 ms at most: due timers, a
 /// short look at the sockets, and up to 32 woken tasks (never the one
 /// computing: it is the one being polled). This keeps WebKit going too.
@@ -366,6 +418,21 @@ mod tests {
             assert!(r.is_err() && started.elapsed() < Duration::from_secs(2));
             assert_eq!(time::timeout(Duration::from_secs(5), async { 7 }).await.unwrap(), 7);
         });
+    }
+
+    /// A wait that ended far past its limit is a hold, counted; one that
+    /// came back within it, or a little late, is not.
+    #[test]
+    fn a_wait_far_past_its_limit_is_a_hold() {
+        let before = last_hold().map_or(0, |h| h.number);
+        waited(400, Duration::from_millis(5300));
+        waited(60_000, Duration::from_secs(60));
+        assert_eq!(last_hold().map(|h| h.number), (before > 0).then_some(before));
+        waited(400, Duration::from_secs(42));
+        let hold = last_hold().unwrap();
+        assert_eq!((hold.number, hold.secs), (before + 1, 42));
+        waited(1, Duration::from_secs(9));
+        assert_eq!(last_hold().unwrap().number, before + 2);
     }
 
     #[test]

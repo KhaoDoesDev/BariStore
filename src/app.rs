@@ -69,6 +69,11 @@ struct Inner {
     app_ids: Json,
     /// Whether a newer BariStore build is published (None until checked).
     self_update: Option<bool>,
+    /// The hold (rt::Hold) a task's error already explained: the page
+    /// does not tell it again.
+    told_hold: u64,
+    /// The build an update installed: BariStore ends, to be opened again.
+    updated: Option<String>,
 }
 
 #[derive(Clone)]
@@ -142,6 +147,12 @@ impl App {
             "device_apps": i.device_apps,
             "app_ids": i.app_ids,
             "self_update": i.self_update,
+            "updated": i.updated,
+            // The last time rootshell held BariStore (stopped behind
+            // Safari): the page says why once it answers again.
+            "held": rt::last_hold().filter(|h| h.number != i.told_hold).map(|h| json!({
+                "number": h.number, "secs": h.secs,
+                "at": h.at.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)})),
             "anisette_defaults": anisette::SERVERS,
             "log": crate::log::recent().iter().rev().take(80).rev().collect::<Vec<_>>(),
         })
@@ -210,17 +221,31 @@ impl App {
             }
             mark_task(Some((&title, &retry)));
             logf!("task: start {title}");
+            let started = std::time::Instant::now();
             let result = job(app.clone()).await;
             mark_task(None);
             // Before the next task can start: IPAs this one left unneeded.
             prune_files();
+            // Held meanwhile, iOS closed its connections (to the device
+            // too): that is what to fix, said with the error.
+            let held = rt::last_hold().filter(|h| h.ended > started);
             let mut i = app.inner.lock().unwrap();
+            if let (Some(h), Err(_)) = (held, &result) {
+                i.told_hold = h.number;
+            }
             let t = i.task.get_or_insert_with(Task::default);
             t.done = true;
             t.progress = None;
             match result {
                 Ok(msg) => { logf!("task: done {title}: {msg}"); t.step = msg; }
-                Err(e) => { logf!("task: failed {title}: {e}"); t.error = e; t.retry = retry; }
+                Err(e) => {
+                    logf!("task: failed {title}: {e}");
+                    t.error = match held {
+                        Some(h) => format!("{e}\n\nBariStore was stopped for {} s meanwhile. {}", h.secs, rt::HELD_WHY),
+                        None => e,
+                    };
+                    t.retry = retry;
+                }
             }
         });
     }
@@ -1389,19 +1414,33 @@ impl App {
         (cache, ipas)
     }
 
-    /// Options › Update BariStore: the newest build, then a restart into it.
+    /// Options › Update BariStore: the newest build, then BariStore ends,
+    /// for the user to open it again (owner, 2026-11-29: 1.2.2 said it
+    /// restarts, and for him it did not; a user's log shows it did there).
+    /// rootshell is behind Safari then: as the old build ends, its Location
+    /// Diary Mode stops following location, and a new build started there
+    /// may not have it start again (iOS lets an app with Location access
+    /// "While Using the App" start location updates only while it is in
+    /// front; rootshell's LocationDiaryManager, read 2026-11-29). Opened
+    /// from rootshell in front, it is kept running.
     pub async fn update(&self) -> Result<String, String> {
         let app = self.clone();
         match crate::update::download_and_replace(&move |s| app.step(s)).await? {
             crate::update::Outcome::UpToDate => Ok(format!("BariStore {} is the newest build.", env!("CARGO_PKG_VERSION"))),
             crate::update::Outcome::Updated(version) => {
-                // `baristore` starts the new build at the same address.
-                rt::spawn(async {
+                self.inner.lock().unwrap().updated = Some(version.clone());
+                let shown = version.clone();
+                rt::spawn(async move {
+                    // Time for the page to see the task's end.
                     rt::time::sleep(std::time::Duration::from_millis(1500)).await;
-                    logf!("update: restarting into the new build");
-                    crate::state::end(crate::UPDATED);
+                    logf!("update: {shown} is installed; ends, to be opened again");
+                    use crate::rootshell::osc::{say, style, BOLD, GREEN};
+                    say("");
+                    say(&format!("{} {}", style(GREEN, "✓"), style(BOLD, &format!("Updated to {shown}."))));
+                    say("Open BariStore again.");
+                    crate::state::end(0);
                 });
-                Ok(format!("Updated to {version}. BariStore restarts; this page reloads by itself."))
+                Ok(format!("Updated to {version}. Open BariStore again: this page comes back by itself."))
             }
         }
     }

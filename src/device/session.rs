@@ -75,6 +75,11 @@ pub fn note_wifi() {
     *WIFI.lock().unwrap_or_else(|e| e.into_inner()) = joined;
 }
 
+/// Whether the device was on Wi-Fi as this store started (`note_wifi`).
+pub fn wifi_at_start() -> Option<bool> {
+    *WIFI.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub const NO_WIFI: &str = "Not on Wi-Fi: join Wi-Fi and try again (installing and refreshing need it: on mobile data \
                            the device's services do not answer through LocalDevVPN). Still says so on Wi-Fi? Quit \
                            BariStore (⏻) and open it again.";

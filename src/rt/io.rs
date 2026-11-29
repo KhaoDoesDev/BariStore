@@ -88,7 +88,9 @@ impl Sock {
     /// One receive, waiting `ms` at most. Whether anything happened.
     fn fill(&self, ms: u32) -> bool {
         let mut chunk = [0u8; rs::MOST_RECEIVED];
+        let asked = Instant::now();
         let got = self.set_limit(ms.max(1)).and_then(|()| rs::recv(self.fd, &mut chunk));
+        super::waited(*lock(&self.limit_ms), asked.elapsed());
         let waker = {
             let mut i = lock(&self.incoming);
             match got {
@@ -320,8 +322,33 @@ fn idle(wait: Duration) {
     } else {
         rs::set_recv_timeout(fd, ms).map(|()| SLEEPER_LIMIT.with(|c| c.set(ms)))
     };
+    let asked = Instant::now();
     if set.and_then(|()| rs::recv(fd, &mut buf)).is_err_and(|e| e.0 != errno::EAGAIN) {
         std::thread::sleep(wait);
+    }
+    super::waited(SLEEPER_LIMIT.with(Cell::get).max(ms), asked.elapsed());
+}
+
+/// The sockets a task waits to read.
+fn waiting_readers() -> Vec<Arc<Sock>> {
+    READERS.with(|r| {
+        let mut r = r.borrow_mut();
+        let mut live: Vec<Arc<Sock>> = r.iter().filter_map(Weak::upgrade)
+            .filter(|s| s.wanted.load(Ordering::SeqCst)).collect();
+        live.sort_by_key(|s| Arc::as_ptr(s) as usize);
+        live.dedup_by_key(|s| Arc::as_ptr(s) as usize);
+        *r = live.iter().map(Arc::downgrade).collect();
+        live
+    })
+}
+
+/// One short look at every socket a task waits to read, before a time
+/// limit is called run out (`time::timeout`): while the program was held
+/// (a connect, a computation), what came was left in rootshell, and a
+/// look at once (`turn`) reads only one of several sockets.
+pub(crate) fn look() {
+    for s in waiting_readers() {
+        s.fill(1);
     }
 }
 
@@ -347,15 +374,7 @@ pub fn turn(deadline: Option<Instant>) {
         }
         limit = limit.min(door.next_knock());
     }
-    let readers: Vec<Arc<Sock>> = READERS.with(|r| {
-        let mut r = r.borrow_mut();
-        let mut live: Vec<Arc<Sock>> = r.iter().filter_map(Weak::upgrade)
-            .filter(|s| s.wanted.load(Ordering::SeqCst)).collect();
-        live.sort_by_key(|s| Arc::as_ptr(s) as usize);
-        live.dedup_by_key(|s| Arc::as_ptr(s) as usize);
-        *r = live.iter().map(Arc::downgrade).collect();
-        live
-    });
+    let readers = waiting_readers();
     let now = Instant::now();
     if readers.is_empty() {
         if !quick && limit > now {

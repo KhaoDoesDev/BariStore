@@ -275,6 +275,28 @@ applied nor shown for it (owner, 1.1.1).
   the page's power button (top right everywhere, with a confirmation)
   quits it at once; Options has no Quit any more. No keep-alive of
   BariStore's own (Minis's silent speech is gone).
+- Location Diary Mode, read in rootshell (2026-11-29): its toggle sets
+  "Auto During Active Sessions", which follows location only while a tab
+  runs a long task (`.wasmRunning`, also for a `.wasm` in a function:
+  `routeAppCommand` → `handleWasmCommand`), with `requestWhenInUse`
+  Location access. iOS lets a "While Using the App" app start location
+  updates only in front, so rootshell is kept running behind Safari only
+  when the program started with rootshell in front and rootshell may use
+  location; otherwise iOS gives it a background task's ~30 s at most
+  (`BackgroundExecutionCoordinator`, often less) and then suspends it, and
+  closes its sockets (the tunnel to the device too). Users saw it as the
+  page saying BariStore is not running ~10 s after opening it, every time
+  (owner too, sometimes), and issue #8 (1.2.0: the same IPA read in 3.3 s
+  and 18 s, the tunnel dead after it: "did not answer the TCP
+  connection"). An update's restart was such a start behind Safari: the
+  old build's end stops the location updates. So README, site and the
+  checklist say Allow While Using App, and BariStore notices a stop
+  afterwards (`rt::waited`: a wait with a limit that ended 5 s or more past
+  it; Date.now() is the worker's clock, so it counts the suspension): the
+  log ("rt: rootshell held BariStore"), its tab, the page once ("BariStore
+  was stopped", `held` in the state) and the error of a task that failed
+  meanwhile say why. A connect that holds the program over 3 s is logged
+  too (rootshell gives connect no time limit). Untested on device.
 - Versions: 1.0.0 is the first stable release (history squashed). CI builds
   every push to `main` (and `test`) that touches the code into
   `v<version>` with `baristore.wasm` and its `.sha256`: the latest release when
@@ -370,6 +392,18 @@ applied nor shown for it (owner, 1.1.1).
   program; failing that, its own query echoed by the mDNS group, or the only
   address Bonjour lists for `_remotepairing._tcp`. Untested on device for
   BariStore (siboot's rootshell pairing is device-proven).
+- Local Network (issue #10, 2026-11-29: "cannot announce the pairing host
+  on the network: no route (rootshell errno 50)", everything else set):
+  rootshell's UDP sockets are BSD sockets (WasmUDPSocket.swift), and iOS
+  refuses a send to the mDNS group from an app without Local Network access
+  with EHOSTUNREACH, which rootshell answers as its 50. iOS asks the user
+  only while the app is in front, and the announcement is BariStore's first
+  local-network send, made behind Safari: the question never showed. So
+  `baristore` (main.rs `local_network_first`), unpaired and on Wi-Fi, sends
+  one mDNS question with rootshell in front; refused, the tab says where to
+  allow it and waits for Return. A refused announcement says the same.
+  (siboot's sendto opened an NWConnection, in an older rootshell.)
+  Untested on device.
 - The code goes out as rootshell's notification (OSC 777 `notify`, posted in
   the background with Settings › Notifications › Terminal Notifications on);
   the page is opened with OSC 1337 `OpenURL` (http(s) only, Settings ›
@@ -399,8 +433,10 @@ applied nor shown for it (owner, 1.1.1).
   leaves it, and --join then removes it): --join opens the running
   store's page (and, from the install line, sets up the command), runs
   log/update/version itself, and ends with 1 when no store answers. Then the function
-  saves ifconfig.txt, runs `baristore.wasm` from ~/bin and starts it again
-  while it ends with 75 (an update). In a script or function a `.wasm` runs
+  saves ifconfig.txt and runs `baristore.wasm` from ~/bin. After an update
+  BariStore ends and says "Open BariStore again" in its tab and on the page
+  (owner, 2026-11-29: 1.2.2's function started the new build itself, which
+  "could not" in rootshell; see Location Diary below). In a script or function a `.wasm` runs
   in rootshell's WASM runtime (`routeAppCommand`), not ios_system; a
   top-level line with `&&` goes to ios_system unless it starts with one of
   the shell's own commands (`true &&`). `sh -c "$(…)"` runs its script in
@@ -446,7 +482,19 @@ applied nor shown for it (owner, 1.1.1).
   too, and cellular-only LocalDevVPN refresh is an open question there,
   NRG-Wardog/sidestore-auto-refresh#3, read 2026-11-29). Pairing's A
   record takes ifconfig.txt's addresses only while it shows Wi-Fi.
-  Untested on device.
+  Untested on device. A user's 1.2.2 log (2026-11-29): "nothing came back
+  from 10.7.0.1" twice, "LocalDevVPN is not connected", and the same
+  install going through 10 s later, again and again while the catalog and
+  its icons were fetched (each connect holds the program): the echo had
+  come back, but the time ran out while it waited unread in rootshell, and
+  the look at once after a hold reads only one of several sockets. So
+  `rt::time::timeout`, before it says the time ran out, gives every socket a
+  task waits for one look (`io::look`) and its future one more poll (the
+  test reproduced it, held 1.2 s with six other sockets waiting). The same
+  log: a store whose tunnel failed (errno 29) 6 s after its start and then
+  wrote nothing more until the next start (iOS stopped rootshell behind
+  Safari and ended it): `--join` now logs a store that ended without
+  quitting.
 - The "Pair with …" entry asks for the passcode, then sends pair-setup M1.
   The code is made then, at M1, as Open Minis did (owner, 2026-11-28: not
   ahead of time), posted as a notification and shown on the page; a wrong
@@ -558,7 +606,8 @@ applied nor shown for it (owner, 1.1.1).
   say noTrustedDevices; the code goes to the devices or a number, by text
   ("sms") or a call ("voice", the same PUT /auth/verify/phone), and the page
   offers every other way and the same again. `repair` means no second
-  factor is set up: signed in. The log names what Apple asked for (au, hsc
+  factor is set up: signed in, even with hsc 409 beside it (PR #9, as
+  isideload; 1.2.2 read the 409 and waited for a code). The log names what Apple asked for (au, hsc
   409) and how many numbers the account has.
 - Apple sign-in, checked live 2026-11-27 with a made-up account (Options ›
   Run checks repeats the check): through the macOS-library servers Apple
@@ -729,6 +778,17 @@ applied nor shown for it (owner, 1.1.1).
 - Each app extension needs its own App ID/profile, identifier under the app's.
 
 ## Verified vs not
+
+Linux-verified for 1.2.3: the unit tests natively (85) and in rootshell's
+worker (71), with the echo that came while the program was held (it
+failed before the fix, natively); in that worker, the store stopped (SIGSTOP) for 8 s: "rt:
+rootshell held BariStore for 8 s" logged, the tab's lines (34 columns),
+`held` in the state and the page's "BariStore was stopped" sheet in
+Playwright; with the mDNS group refused (the worker changed for the test),
+the Local Network lines, Return, then "allowed" (refusal lifted) or "Still
+off". PR #9 (id7392x): `au=repair` signs in before hsc 409 is read, as
+isideload does (it asked for a code no account without a second factor
+gets). Untested on device: all of it, the update's end.
 
 Linux-verified for 1.2.1 (big IPAs, Reddit 2026-11-29): the unit tests
 natively (83 at 1.2.2) and in rootshell's worker (69); scripts/rootshell.mjs now

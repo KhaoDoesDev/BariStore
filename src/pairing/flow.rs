@@ -23,6 +23,13 @@ const WAIT_FOR_DEVICE: Duration = Duration::from_secs(10 * 60);
 const WAIT_FOR_CODE: Duration = Duration::from_secs(5 * 60);
 /// How often the announcement goes out again while pairing waits.
 const ANNOUNCE_EVERY: Duration = Duration::from_secs(20);
+/// The announcement refused: rootshell has no Local Network access. iOS
+/// asks for it only while rootshell is in front, which pairing is not
+/// (issue #10: "no route", rootshell errno 50); `baristore` makes iOS ask
+/// at its start (main.rs `local_network_first`).
+const LOCAL_NETWORK: &str = "rootshell may not use the local network, so Settings cannot find BariStore. Turn on \
+    Settings › Privacy & Security › Local Network › rootshell, then try again. rootshell not listed there? Quit \
+    BariStore (⏻) and open it again: rootshell asks then, tap Allow.";
 
 #[derive(Clone, Debug)]
 pub enum Event {
@@ -68,7 +75,12 @@ pub async fn run(events: mpsc::UnboundedSender<Event>) -> Result<PairingRecord, 
     let advert = mdns::Advert::start(mdns::Announcement {
         service: format!("{}.local", host::SERVICE_TYPE), instance: identity.identifier.clone(),
         host: format!("{label}.local"), addresses, port, txt: host::txt_records(&identity, DISPLAY_NAME),
-    }).map_err(|e| format!("cannot announce the pairing host on the network: {e}"))?;
+    }).map_err(|e| if mdns::refused(&e) {
+        logf!("pair: the announcement was refused ({e}): no Local Network access");
+        LOCAL_NETWORK.to_string()
+    } else {
+        format!("cannot announce the pairing host on the network: {e}")
+    })?;
     logf!("pair: announced {} on port {port}", identity.identifier);
     let _ = events.send(Event::Waiting);
 

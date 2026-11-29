@@ -95,6 +95,10 @@ impl std::fmt::Display for Elapsed {
 
 impl std::error::Error for Elapsed {}
 
+/// `future`, or Elapsed once `d` ran out. Before that is said, every socket
+/// a task waits for gets a look and `future` one more poll: the program
+/// may have been held past the limit while its answer waited unread (1.2.2
+/// said "LocalDevVPN is not connected" so, its echo come back meanwhile).
 pub async fn timeout<F: Future>(d: Duration, future: F) -> Result<F::Output, Elapsed> {
     let mut future = std::pin::pin!(future);
     let mut timer = std::pin::pin!(sleep(d));
@@ -102,7 +106,14 @@ pub async fn timeout<F: Future>(d: Duration, future: F) -> Result<F::Output, Ela
         if let Poll::Ready(out) = future.as_mut().poll(cx) {
             return Poll::Ready(Ok(out));
         }
-        timer.as_mut().poll(cx).map(|()| Err(Elapsed))
+        if timer.as_mut().poll(cx).is_pending() {
+            return Poll::Pending;
+        }
+        super::io::look();
+        match future.as_mut().poll(cx) {
+            Poll::Ready(out) => Poll::Ready(Ok(out)),
+            Poll::Pending => Poll::Ready(Err(Elapsed)),
+        }
     }).await
 }
 

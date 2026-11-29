@@ -186,6 +186,9 @@ const T = location.pathname.replace(/\/$/, "");
 let S = null, C = { apps: [], sources: [], suggested: [], refreshing: false };
 /** What to do when BariStore does not answer (it quit, or rootshell stopped it). */
 const START_AGAIN = "Open BariStore again. This page comes back by itself.";
+/** What keeps rootshell, and BariStore in it, running behind Safari. */
+const KEEP_RUNNING = "<b>rootshell › Settings › General › Location Diary Mode</b> is on and rootshell has Location access: "
+  + "<b>Settings › Privacy &amp; Security › Location Services › rootshell › While Using the App</b>";
 let tab = "featured", query = "", detail = null, sheet = null;
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1300,6 +1303,11 @@ function sheetParts() {
     case "certs": return { key: "certs", closable: true, ...certsSheet() };
     case "shortcuts": return { key: "shortcuts", closable: true, ...shortcutsSheet() };
     case "p12": return { key: "p12", closable: true, ...p12Sheet() };
+    case "held": return { key: "held", closable: true, title: "BariStore was stopped",
+      body: `<p class="muted">iOS stopped rootshell in the background for ${esc(sheet.secs)} s, and BariStore with it: this page
+        got no answer meanwhile, and a task that ran then may have failed. rootshell keeps running behind Safari only when
+        ${KEEP_RUNNING}.</p>`,
+      foot: `<button class="btn" onclick="closeSheet()">OK</button>` };
     case "share": return { key: "share", closable: true, title: sheet.title, body: `<p class="muted">${esc(sheet.note)}</p>`,
       foot: `<button class="btn" onclick="shareFile(sheet.file)">Share</button>` };
   }
@@ -1377,7 +1385,7 @@ async function loadAppIds(forSheet) {
   appIdsLoading = false;
   if (!r.ok) { appIdsError = r.message || "Could not load the App IDs."; render(); }
 }
-let lastState = "", failures = 0, boot = null, polling = false;
+let lastState = "", failures = 0, boot = null, polling = false, heldShown = 0;
 async function poll() {
   if (polling) return;
   polling = true;
@@ -1389,6 +1397,11 @@ async function poll() {
     if (failures) { failures = 0; stopped(false); }
     const text = JSON.stringify({ ...s, log: null });
     S = s;
+    // rootshell held BariStore (iOS stopped it behind Safari): why, once, when nothing else is shown.
+    if (s.held && s.held.number !== heldShown && !s.task && !s.question && !sheet) {
+      heldShown = s.held.number;
+      if (Date.now() - s.held.at < 600000) { sheet = { kind: "held", secs: s.held.secs }; renderSheet(); }
+    }
     if (text !== lastState) { lastState = text; render(); }
   } catch (e) {
     // Restarting (after an update), quit, or stopped by rootshell.
@@ -1403,9 +1416,12 @@ function stopped(on) {
   if (!el) { el = document.createElement("div"); el.id = "stopped"; document.body.appendChild(el); }
   el.className = "sheet-bg";
   el.style.alignItems = "center";
+  // After an update BariStore ends, to be opened again (the new build starts only from rootshell in front).
+  const updated = S?.updated;
   el.innerHTML = `<div class="card pad" style="max-width:340px;margin:16px;text-align:center">
-    <img src="logo.svg" alt="" width="56"><h2 style="margin:10px 0 6px">BariStore is not running</h2>
-    <p class="muted small">${START_AGAIN}</p></div>`;
+    <img src="logo.svg" alt="" width="56"><h2 style="margin:10px 0 6px">${updated ? `Updated to ${esc(updated)}` : "BariStore is not running"}</h2>
+    <p class="muted small">${START_AGAIN}</p>
+    ${updated ? "" : `<p class="muted small">Stops soon after you open it? iOS stops rootshell behind Safari unless ${KEEP_RUNNING}.</p>`}</div>`;
 }
 /** A tap or a key on the page keeps BariStore running (it quits after 3 idle minutes): told at most every 20 s. */
 let lastUse = 0;

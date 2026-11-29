@@ -810,11 +810,11 @@ pub async fn place_pairing_file(session: &Session, installed_id: &str, kind: &st
 /// opens the running store's page (main.rs). Otherwise it saves
 /// `ifconfig`'s output: whether the device is on Wi-Fi, and its address for
 /// pairing's announcement, which a WebAssembly program cannot ask for
-/// (mdns.rs, session.rs `on_wifi`). An update ends
-/// BariStore with `crate::UPDATED`: the new build starts at once, without
-/// the arguments.
+/// (mdns.rs, session.rs `note_wifi`). After an update BariStore ends and is
+/// opened again (app.rs `update`): 1.2.2's function started the new build
+/// itself, behind Safari, where iOS stopped it.
 pub const ROOTSHELLRC: &str = "# >>> BariStore >>> (https://barismd.github.io/BariStore/)
-baristore() { cd ~ || return 1; if [ -f .baristore/live ] && baristore.wasm --join \"$@\"; then return 0; fi; [ -d .baristore ] || mkdir .baristore; ifconfig > .baristore/ifconfig.txt 2>/dev/null; while baristore.wasm \"$@\"; [ $? -eq 75 ]; do set --; done; }
+baristore() { cd ~ || return 1; if [ -f .baristore/live ] && baristore.wasm --join \"$@\"; then return 0; fi; [ -d .baristore ] || mkdir .baristore; ifconfig > .baristore/ifconfig.txt 2>/dev/null; baristore.wasm \"$@\"; }
 # <<< BariStore <<<
 ";
 
