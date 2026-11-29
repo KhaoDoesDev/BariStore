@@ -24,6 +24,7 @@ pub fn style(code: &str, text: &str) -> String {
 
 pub const BOLD: &str = "1";
 pub const DIM: &str = "2";
+pub const RED: &str = "31";
 pub const GREEN: &str = "32";
 pub const CYAN: &str = "36";
 
@@ -32,6 +33,26 @@ pub fn say(text: &str) {
     let mut out = std::io::stdout();
     let _ = out.write_all(format!("{text}\n").as_bytes());
     let _ = out.flush();
+}
+
+/// `text` in lines of `width` columns at most, broken between words (a
+/// word longer than a line gets one of its own).
+pub fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+    }
+    lines
 }
 
 /// Text that cannot end or split a sequence: no control characters, and
@@ -64,5 +85,13 @@ mod tests {
     fn sequences() {
         assert_eq!(super::plain("a;b\x07c\x1bd"), "a,bcd");
         assert_eq!(super::link("http://x/", "x"), "\x1b]8;;http://x/\x1b\\x\x1b]8;;\x1b\\");
+    }
+
+    #[test]
+    fn wraps_between_words() {
+        assert_eq!(super::wrap("Checking the certificate, App IDs and apps", 20),
+                   ["Checking the", "certificate, App IDs", "and apps"]);
+        assert_eq!(super::wrap("a\nb", 34), ["a", "b"]);
+        assert_eq!(super::wrap("averyveryverylongword x", 8), ["averyveryverylongword", "x"]);
     }
 }

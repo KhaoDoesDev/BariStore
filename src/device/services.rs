@@ -186,10 +186,12 @@ impl Afc {
                             progress: &mut dyn FnMut(u64, u64)) -> Result<(), String> {
         let handle = self.fopen(path, WRITE_TRUNCATE).await?;
         let mut sent = 0;
-        // 1 MiB per write, as libimobiledevice's afcclient and idevice use.
+        // 1 MiB per write, as libimobiledevice's afcclient and idevice use:
+        // a whole one (a read of rootshell's brings 32 KB, and each write is
+        // a round trip to the device: 1.2.0 sent 32 KB writes).
         let mut chunk = vec![0u8; 1 << 20];
         loop {
-            let n = match data.read(&mut chunk) {
+            let n = match crate::rootshell::files::read_full(data, &mut chunk) {
                 Ok(0) => break,
                 Ok(n) => n,
                 Err(e) => {

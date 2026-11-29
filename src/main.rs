@@ -22,13 +22,15 @@ mod web;
 
 use std::process::ExitCode;
 
-use rootshell::osc::{say, style, BOLD, CYAN, DIM, GREEN};
+use rootshell::osc::{say, style, BOLD, CYAN, DIM, GREEN, RED};
+use serde_json::{json, Value as Json};
 
 #[cfg(target_arch = "wasm32")]
 #[global_allocator]
 static ALLOCATOR: rootshell::Nudging = rootshell::Nudging;
 
 const USAGE: &str = "baristore           open the store
+baristore refresh   refresh apps
 baristore update    update it
 baristore log       print the log
 baristore --version";
@@ -67,6 +69,7 @@ async fn run(args: Vec<String>) -> Result<(), String> {
             install::set_up_command().await;
             Ok(())
         }
+        Some("refresh") => refresh().await,
         Some("update") => {
             let outcome = update::download_and_replace(&|step: String| say(&step)).await?;
             match outcome {
@@ -105,7 +108,7 @@ async fn run(args: Vec<String>) -> Result<(), String> {
 /// answers, and the command then starts one.
 async fn join(args: Vec<String>) -> ExitCode {
     let first = args.first().map(String::as_str);
-    if !matches!(first, None | Some("install")) {
+    if !matches!(first, None | Some("install") | Some("refresh")) {
         if let Err(message) = run(args).await {
             eprintln!("baristore: {message}");
         }
@@ -113,6 +116,10 @@ async fn join(args: Vec<String>) -> ExitCode {
     }
     match Running::load() {
         Some(r) if answers(&r).await => {
+            if first == Some("refresh") {
+                refresh_there(&r).await;
+                return ExitCode::SUCCESS;
+            }
             if first == Some("install") {
                 install::set_up_command().await;
             }
@@ -159,6 +166,126 @@ async fn answers(r: &Running) -> bool {
         reply.status().is_success().then_some(())
     };
     ask.await.is_some()
+}
+
+/// `baristore refresh`: Refresh all, without the page (the Refresh all
+/// Shortcut, docs/shortcut.md), when no store runs (a running one is asked
+/// to, `refresh_there`). Its steps show in the tab and its end as a
+/// notification too. A question it asks (a certificate to revoke, an App ID
+/// to reuse) needs the page: it is answered with Cancel.
+async fn refresh() -> Result<(), String> {
+    if !rootshell::has_recv_timeouts() {
+        return Err("update rootshell first".into());
+    }
+    device::session::note_wifi();
+    logf!("baristore {} refreshing all apps, without the page", env!("CARGO_PKG_VERSION"));
+    say(&style(BOLD, "BariStore: Refresh all"));
+    let store = app::App::new();
+    store.spawn("Refreshing all apps", None, |a| async move { a.refresh_all().await });
+    let mut shown = Shown::default();
+    loop {
+        rt::time::sleep(std::time::Duration::from_millis(300)).await;
+        let state = store.snapshot();
+        if let Some(id) = state["question"]["id"].as_u64() {
+            shown.lines(&style(BOLD, state["question"]["title"].as_str().unwrap_or("A question")));
+            shown.lines("It needs BariStore's page: open BariStore and refresh there.");
+            store.answer(id, None);
+        }
+        if shown.task(&state["task"]) {
+            return Ok(());
+        }
+    }
+}
+
+/// `baristore refresh` while a store runs: that store refreshes, and its
+/// steps show here as they come.
+async fn refresh_there(r: &Running) {
+    let http = http::Client::builder().timeout(std::time::Duration::from_secs(8)).fresh_connections().build();
+    let ping: Json = match http.get(format!("{}api/ping", r.url())).send().await {
+        Ok(reply) => reply.json().await.unwrap_or_default(),
+        Err(_) => Json::Null,
+    };
+    if ping["busy"] == true {
+        say(&style(BOLD, "BariStore is busy with a task."));
+        say("Refresh once it ends.");
+        open_page(&r.url());
+        return;
+    }
+    say(&style(BOLD, "BariStore: Refresh all"));
+    let started = http.post(format!("{}api/action", r.url())).json(&json!({"action": "refresh_all"})).send().await;
+    if started.is_err() {
+        say("BariStore did not answer.");
+        return;
+    }
+    let (mut shown, mut lost, mut asked) = (Shown::default(), 0, false);
+    loop {
+        rt::time::sleep(std::time::Duration::from_millis(500)).await;
+        let state: Json = match http.get(format!("{}api/state", r.url())).send().await {
+            Ok(reply) => reply.json().await.unwrap_or_default(),
+            Err(_) => Json::Null,
+        };
+        if state.is_null() {
+            lost += 1;
+            if lost == 10 {
+                say("BariStore stopped answering.");
+                return;
+            }
+            continue;
+        }
+        lost = 0;
+        if state["question"].is_object() && !std::mem::replace(&mut asked, true) {
+            shown.lines(&style(BOLD, state["question"]["title"].as_str().unwrap_or("A question")));
+            shown.lines("Answer it on BariStore's page.");
+            open_page(&r.url());
+        }
+        if shown.task(&state["task"]) {
+            return;
+        }
+    }
+}
+
+/// What a task the terminal follows has shown: a line per step (a step
+/// with a percentage again only past another quarter), and its end.
+#[derive(Default)]
+struct Shown {
+    step: String,
+    pct: Option<u64>,
+}
+
+impl Shown {
+    fn lines(&self, text: &str) {
+        for line in rootshell::osc::wrap(text, 34) {
+            say(&line);
+        }
+    }
+
+    /// Shows what is new in `task` (the state's); whether it ended.
+    fn task(&mut self, task: &Json) -> bool {
+        if task["done"] == true {
+            let error = task["error"].as_str().unwrap_or("");
+            let (mark, text) = if error.is_empty() {
+                (style(GREEN, "✓"), task["step"].as_str().unwrap_or("Done."))
+            } else {
+                (style(RED, "✗"), error)
+            };
+            say(&format!("{mark} {}", style(BOLD, "Refresh all")));
+            self.lines(text);
+            rootshell::osc::notify("BariStore", text);
+            return true;
+        }
+        let step = task["step"].as_str().unwrap_or("");
+        let key: String = step.chars().filter(|c| !c.is_ascii_digit()).collect();
+        let pct = task["progress"].as_u64();
+        let quarter = |p: Option<u64>| p.map(|p| p / 25);
+        if !step.is_empty() && (key != self.step || quarter(pct) > quarter(self.pct)) {
+            for line in rootshell::osc::wrap(step, 34) {
+                say(&style(DIM, &line));
+            }
+            self.step = key;
+            self.pct = pct;
+        }
+        false
+    }
 }
 
 /// Opens the page in Safari: rootshell does it with its Settings ›
@@ -314,8 +441,9 @@ async fn dev(args: &[String]) -> Result<(), String> {
                 plan.bundles.insert(b.dir.clone(), sign::bundle::Signing { new_id, profile: b"profile".to_vec(), entitlements: ent });
             }
             let started = std::time::Instant::now();
-            sign::bundle::sign(&mut ipa, &plan, &mut |n, t| say(&format!("signed {n}/{t}")))?;
-            ipa.write(std::path::Path::new(&a(2)?))?;
+            let out = std::path::PathBuf::from(a(2)?);
+            let packing = sign::bundle::sign(&mut ipa, &plan, &out, &mut |n, t| say(&format!("signed {n}/{t}")))?;
+            ipa.write(packing)?;
             say(&format!("ok in {:?}", started.elapsed()));
             Ok(())
         }

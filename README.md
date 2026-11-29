@@ -43,9 +43,18 @@ It shows the same list; press Return and the store opens in Safari. Pairing and 
 
 ## Use
 
+> [!TIP]
+> **Two Shortcuts make it one tap** ([how to make them](docs/shortcut.md), a minute each):
+>
+> - **BariStore** on the Home Screen: **Open Local Shell** (rootshell), Command `baristore`. Opens the store in
+>   Safari. Optionally **Connect LocalDevVPN** first, so LocalDevVPN needs no tap.
+> - **Refresh all**: **Connect LocalDevVPN**, **Wait** 1 second, **Open Local Shell**, Command
+>   `baristore refresh`. Renews every app without opening the store.
+
 | Command | |
 |---|---|
 | `baristore` | Opens the store in Safari. |
+| `baristore refresh` | Refreshes all apps, without opening the store. |
 | `baristore update` | Updates BariStore. |
 | `baristore log` | Prints the log, to share when something goes wrong. |
 
@@ -65,6 +74,6 @@ BariStore runs in its rootshell tab and quits after 3 minutes without use, or wi
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
   certificate.
 
-More: [BariStore on the Home Screen](docs/shortcut.md) · [How it works](docs/how-it-works.md)
+More: [BariStore Shortcuts](docs/shortcut.md) · [How it works](docs/how-it-works.md)
 
 MIT licence ([LICENSE](LICENSE)). Not affiliated with Apple.

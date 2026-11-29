@@ -29,6 +29,18 @@ const SLICE: Duration = Duration::from_millis(400);
 const SHARED_WAIT_MS: u32 = 4;
 /// How long a new connection may take to say its first bytes.
 const FIRST_BYTES_MS: u32 = 300;
+/// How much later than asked a wait may end (see `near`).
+const LATE_MS: u32 = 50;
+
+/// Whether a receive time limit in place, `current` ms (0: none), serves
+/// for a wait of `wanted` ms: no shorter than half of it, and no longer than
+/// it by more than `LATE_MS` (or by `wanted` itself, for short looks).
+/// Setting a limit is a call to rootshell of its own, and the time left
+/// until the next knock or timer changes by the millisecond: when every
+/// receive set its own, a transfer took two calls per receive.
+fn near(current: u32, wanted: u32) -> bool {
+    current != 0 && current >= wanted / 2 && current <= wanted + wanted.min(LATE_MS)
+}
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -47,7 +59,7 @@ pub struct Sock {
     pub fd: i32,
     incoming: Mutex<Incoming>,
     wanted: AtomicBool,
-    /// The receive time limit rootshell has for it (u32::MAX: unknown).
+    /// The receive time limit rootshell has for it (0: none).
     limit_ms: Mutex<u32>,
 }
 
@@ -66,7 +78,7 @@ impl Sock {
 
     fn set_limit(&self, ms: u32) -> rs::Result<()> {
         let mut limit = lock(&self.limit_ms);
-        if *limit != ms {
+        if !near(*limit, ms) {
             rs::set_recv_timeout(self.fd, ms)?;
             *limit = ms;
         }
@@ -285,6 +297,7 @@ thread_local! {
     static READERS: RefCell<Vec<Weak<Sock>>> = const { RefCell::new(Vec::new()) };
     static DOORS: RefCell<Vec<Weak<Door>>> = const { RefCell::new(Vec::new()) };
     static SLEEPER: Cell<i32> = const { Cell::new(-1) };
+    static SLEEPER_LIMIT: Cell<u32> = const { Cell::new(0) };
     static CURSOR: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -302,7 +315,12 @@ fn idle(wait: Duration) {
         }
     }
     let mut buf = [0u8; 16];
-    if rs::set_recv_timeout(fd, ms).and_then(|()| rs::recv(fd, &mut buf)).is_err_and(|e| e.0 != errno::EAGAIN) {
+    let set = if near(SLEEPER_LIMIT.with(Cell::get), ms) {
+        Ok(())
+    } else {
+        rs::set_recv_timeout(fd, ms).map(|()| SLEEPER_LIMIT.with(|c| c.set(ms)))
+    };
+    if set.and_then(|()| rs::recv(fd, &mut buf)).is_err_and(|e| e.0 != errno::EAGAIN) {
         std::thread::sleep(wait);
     }
 }
@@ -357,5 +375,18 @@ pub fn turn(deadline: Option<Instant>) {
         if s.fill(wait) || Instant::now() >= limit {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A limit in place serves while near the wait asked for: never much
+    /// longer, short looks stay short, and no limit never serves.
+    #[test]
+    fn limits_are_kept_while_near() {
+        use super::near;
+        assert!(near(150, 140) && near(150, 100) && !near(150, 99) && !near(150, 302));
+        assert!(near(400, 399) && near(1, 1) && near(2, 1) && !near(3, 1) && !near(40, 4));
+        assert!(!near(0, 1) && !near(0, 400));
     }
 }

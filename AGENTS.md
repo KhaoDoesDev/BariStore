@@ -6,9 +6,10 @@ An app store for iPhone/iPad that runs in **rootshell** (kitknox/rootshell,
 App Store, 1.0.16-177+), one device, no computer. Commands as Open Minis
 had them (owner, 2026-11-28): `baristore` (a function `baristore install`
 puts in ~/.rootshellrc; the install line runs it) starts the store in its
-rootshell tab and opens the page in Safari, `baristore update`, `baristore
-log`. A rootshell profile and a Shortcut put it on the Home Screen
-(docs/shortcut.md). Installed with one line,
+rootshell tab and opens the page in Safari, `baristore refresh` (Refresh
+all without the page; owner, 2026-11-29), `baristore update`, `baristore
+log`. Shortcuts with rootshell's Open Local Shell put it and Refresh all
+on the Home Screen (docs/shortcut.md). Installed with one line,
 `sh -c "$(curl -fsSL https://barismd.github.io/BariStore/install.sh)"`
 (the website's address, as Open Minis's line was; since 1.2.0). iOS/iPadOS 27+ only. Made for free Apple IDs; a paid team is told
 apart (listTeams memberships, as AltSign reads them; `team` file's third line
@@ -110,24 +111,33 @@ applied nor shown for it (owner, 1.1.1).
   hold on the address › Open Link. Location Diary Mode keeps the store
   running behind Safari. A typed `baristore` while the store runs in
   another tab opens Safari at its page too.
-- Home Screen (owner, 2026-11-28, later: "rootshell'den profil
-  oluşturulup shortcut'ta o profili kullanarak ana ekrana ekleme"; no
-  `baristore page`, no tabs or programs piled up): a Local Shell profile
-  "BariStore" with the Startup Command `baristore`, and a Shortcut of one
-  action, Open Connection Profile (BariStore), added to the Home Screen
-  (docs/shortcut.md). The page shows in Safari as with a typed `baristore`;
-  a run while BariStore runs only opens Safari (`--join`), so one program
-  at most. Tabs, read in rootshell 1.0.17-183 (2026-11-28): a local
-  profile always opens a new tab (`createLocalProfile`; no focusing of an
-  open one, which SSH mux profiles have); a tab closes only on a typed
-  top-level `exit` (LocalShellSession+Input.swift; `exit` in a function or
-  script ends only the script); a startup command's lines are all typed at
-  once (`processInput` loops over them while the first runs), so
-  "baristore⏎exit" would close the tab and end BariStore at once; the
-  intent's Execute in Shell (`exec`) exists for SSH only. So each run
-  leaves a tab the user closes; docs/shortcut.md says so. Only rootshell
-  can change that (reuse a profile's tab). Not done, for now: rootshell
-  reads ~/rootshell.conf (`open-links-from-programs`,
+- Home Screen (owner, 2026-11-29, replacing 2026-11-28's profile: "profil
+  oluşturmadan direkt open local shell ... directory boş, command baristore
+  yazınca çalışıyor"; no `baristore page`, no tabs or programs piled up):
+  a Shortcut of one action, rootshell's Open Local Shell (Directory empty,
+  Command `baristore`), added to the Home Screen; optionally Connect
+  LocalDevVPN and Wait 1 s first, so LocalDevVPN needs no tap. A second
+  Shortcut, Refresh all: Connect LocalDevVPN, Wait 1 s, Open Local Shell
+  with `baristore refresh` (docs/shortcut.md; README's Use and the
+  website's "One tap from the Home Screen" show both). The page shows in
+  Safari as with a typed `baristore`; a run while BariStore runs only opens
+  Safari (`--join`), so one program at most. `baristore refresh` runs
+  Refresh all in the tab when no store runs (main.rs `refresh`: the same
+  task as the page's, its steps as dim lines of 34 columns, its end as a
+  line and a notification; a question it asks is cancelled, as only the
+  page can answer it), else asks the running store (`refresh_there`:
+  /api/action refresh_all, then its state followed until the task ends; a
+  busy store is told to finish first). Tabs, read in rootshell 1.0.17-183
+  (2026-11-28): Open Local Shell, like a local profile, always opens a new
+  tab (`createLocalProfile`; no focusing of an open one, which SSH mux
+  profiles have); a tab closes only on a typed top-level `exit`
+  (LocalShellSession+Input.swift; `exit` in a function or script ends only
+  the script); a command's lines are all typed at once (`processInput`
+  loops over them while the first runs), so "baristore⏎exit" would close
+  the tab and end BariStore at once; the intent's Execute in Shell (`exec`)
+  exists for SSH only. So each run leaves a tab the user closes;
+  docs/shortcut.md says so. Only rootshell can change that. Not done, for
+  now: rootshell reads ~/rootshell.conf (`open-links-from-programs`,
   `location-diary-auto-mode`, `terminal-notification-enabled` keys), but on
   iOS only at launch, on coming to the front, or with the `reloadconfig`
   command (which a script cannot run), so settings written by the installer
@@ -250,7 +260,9 @@ applied nor shown for it (owner, 1.1.1).
   always while the page is used in Safari. So that it does not run (and
   use location) for nothing (owner, 2026-11-28), it quits after 3 minutes
   without a tap or key on the page (`/api/use`, at most every 20 s) or an
-  upload, counted from the last task's end (web.rs `quit_when_idle`), and
+  upload's bytes (every 4 MiB that came, and a share's sent: 1.2.0 counted
+  only an upload's start, and a slow big one quit the store under it,
+  Reddit, 2026-11-29), counted from the last task's end (web.rs `quit_when_idle`), and
   the page's power button (top right everywhere, with a confirmation)
   quits it at once; Options has no Quit any more. No keep-alive of
   BariStore's own (Minis's silent speech is gone).
@@ -266,10 +278,16 @@ applied nor shown for it (owner, 1.1.1).
   (owner, 1.1.1 was published again: "the old one must not stay").
 - Website: `docs/` on GitHub Pages (main, /docs):
   https://barismd.github.io/BariStore/, with the one install line, the
-  screenshots README shows, all for rootshell, and a small "About users on
-  Open Minis" button (to the minis branch's README); README is short (Use,
-  then a short What it does), docs/shortcut.md and docs/how-it-works.md hold
-  the rest (owner, 2026-11-28).
+  screenshots README shows (made from the page as it is: Playwright on
+  ui/index.html with fixture state, owner 2026-11-29), all for rootshell,
+  the two Shortcuts with buttons, and a small "About users on Open Minis"
+  link under the hero's Install button (to the minis branch's README; owner,
+  2026-11-29: not that high, smaller); README is short (Use with the two
+  Shortcuts in a tip, then a short What it does), docs/shortcut.md and
+  docs/how-it-works.md hold the rest (owner, 2026-11-28); how-it-works
+  explains the mechanisms (owner, 2026-11-29: rootshell's runtime, the
+  page, LocalDevVPN, pairing, the session and its services, Apple, signing,
+  refresh, JIT, files, build).
   `docs/install.sh` downloads the newest release's baristore.wasm (the
   newest prerelease while no stable one has it: GitHub's releases list saved
   to a file and searched with `grep -o -m 1`, as rootshell's shell runs no
@@ -322,7 +340,11 @@ applied nor shown for it (owner, 1.1.1).
   send a word only this run knows, then accept returns at once with what came
   before the knock and the knock; every 150 ms for 3 s after a connection,
   400 ms when quiet (each knock is eight calls); a knock that cannot connect reopens the listener (iOS takes a
-  suspended app's sockets). A connection's first bytes are read with the knock
+  suspended app's sockets). A socket's receive time limit is set again only
+  when the one in place is not near the wait (`io.rs` `near`: half of it at
+  least, 50 ms later at most): the time to the next knock changes by the
+  millisecond, and 1.2.0 set it before nearly every receive (two calls per
+  32 KB of an upload). A connection's first bytes are read with the knock
   (300 ms limit) and kept. Long computations call `rt::check_in` (signing,
   hashing, packing, reading the IPA): due timers, a short look at the
   sockets and up to 32 other tasks, so the page keeps answering; the allocator
@@ -349,7 +371,11 @@ applied nor shown for it (owner, 1.1.1).
   asks the page (question kind "open": a link the user taps, iOS asks
   before opening the app). The store serves the page under one key
   (`running`: port and key, kept while the port is free, so an open page
-  survives a restart). Untested on device.
+  survives a restart). Untested on device. When BariStore does not answer
+  or quit, the page and its messages say "Open BariStore again" (owner,
+  2026-11-29: the Shortcuts open it; no more "type baristore in rootshell"
+  everywhere). Options › About › Shortcuts shows both Shortcuts' actions,
+  with Open Shortcuts (`shortcuts://`) and the full guide.
 - rootshell's Open Connection Profile and Open Local Shell (Shortcuts;
   Open Local Shell's Command since 1.0.16-178, 467ab02b) open a new tab and
   type the command into it once the shell started, so ~/.rootshellrc's
@@ -396,10 +422,21 @@ applied nor shown for it (owner, 1.1.1).
   comes first (session.rs `route`): en0 with an IPv4 address in the
   `ifconfig` output the `baristore` command saved just before this start
   (`note_wifi`; a file from an earlier start counts as unknown, never as no
-  Wi-Fi). It cannot be read again while BariStore runs (a program's own
-  multicast does not come back to a socket that joined no group, and
-  rootshell offers no setsockopt), so the page says to quit and start it
-  again after joining Wi-Fi. Untested on device.
+  Wi-Fi). `ifconfig` cannot be run again while BariStore runs (a program's
+  own multicast does not come back to a socket that joined no group, and
+  rootshell offers no setsockopt), so a store started off Wi-Fi looks again
+  at every check, every 5 s at most (owner, 2026-11-29: a refresh refused
+  on mobile data could not be retried on Wi-Fi, the error said to restart):
+  Bonjour (1.5 s, blocking) finding `_remotepairing._tcp` hosts, this
+  device's own among them, means Wi-Fi is joined (`mdns::wifi_now`); Try
+  again and Check again then go on. Still no: "join Wi-Fi and try again",
+  and only then quit and open BariStore again (the restart reads
+  `ifconfig` anew). Mobile data stays refused: installing and refreshing
+  need Wi-Fi (owner's alpha.3 log; SideStore wants Wi-Fi with LocalDevVPN
+  too, and cellular-only LocalDevVPN refresh is an open question there,
+  NRG-Wardog/sidestore-auto-refresh#3, read 2026-11-29). Pairing's A
+  record takes ifconfig.txt's addresses only while it shows Wi-Fi.
+  Untested on device.
 - The "Pair with …" entry asks for the passcode, then sends pair-setup M1.
   The code is made then, at M1, as Open Minis did (owner, 2026-11-28: not
   ahead of time), posted as a notification and shown on the page; a wrong
@@ -418,19 +455,28 @@ applied nor shown for it (owner, 1.1.1).
   docs, and the owner's a-Shell build revealed it this way).
 - Tunnel TCP (as jktcp, idevice's device-proven stack): MSS = min(MTU from the
   CDTunnel handshake, 8192) - 60, window scale option sent (shift 0) and the
-  peer's honoured, at most 1 MiB in flight; AFC writes 1 MiB per request.
+  peer's honoured, at most 1 MiB in flight; AFC writes 1 MiB per request
+  (filled with `files::read_full`: one read of rootshell's brings 32 KB, and
+  1.2.0 sent 32 KB writes, each a round trip to the device).
 - Upload speed (owner, 1.0.1: 160 MB took about a minute): the tunnel's
   TLS (AES-256-CBC + HMAC-SHA384) is CPU-bound, and software AES computes
   several blocks per call, so CBC one record at a time wasted most of it:
   records are encrypted eight side by side (`cbc_lockstep`). The log says
   "install: sent N MB in X s". Untested on device in rootshell.
 - Memory: IPAs are streamed to disk, read from their file while signing
-  (`bundle::Source`: a handle and a 32 KB buffer), only Mach-O/plist entries
-  kept in memory, the signed IPA written to `~/.baristore/signed.ipa` and sent
-  from it 1 MiB at a time (removed once sent; a leftover goes with
-  `prune_files`), a cached IPA hashed 1 MiB at a time. 1.1.1 held the whole
-  IPA, then the whole signed one, in memory (Reddit report, 2026-11-27: a
-  663 MB synthetic Unity-like IPA peaked at 1656 MB, 1.1.2 322 MB). One
+  (`bundle::Source`: a handle and a 32 KB buffer), only plists, profiles,
+  links and fat binaries kept in memory; a thin binary is kept by its first
+  bytes (its load commands) and signed straight from the archive into the
+  signed IPA, `~/.baristore/signed.ipa` (`bundle::sign_entry`: inflated,
+  its pages hashed, compressed and written on their way, the signature
+  appended; `Packing`), which is sent from its file 1 MiB at a time
+  (removed once sent; a leftover goes with `prune_files`); a cached IPA
+  hashed 1 MiB at a time. 1.1.1 held the whole IPA, then the whole signed
+  one, in memory (Reddit report, 2026-11-27: a 663 MB synthetic Unity-like
+  IPA peaked at 1656 MB, 1.1.2 322 MB); 1.2.0 still held every binary and,
+  packing, every new entry compressed (a synthetic 213 MB YouTube-like IPA
+  with tweaks, 290 MB of binaries, took the WebAssembly memory to 1000 MiB;
+  1.2.1 16 MiB; Reddit, 2026-11-29: YouTube IPAs failed). One
   picture is decoded at a time (bounded); a picture being made is not made
   again for a second request; one shared HTTP client keeps connections; every
   app's icon is made ready after each catalog refresh, one after another.
@@ -448,8 +494,8 @@ applied nor shown for it (owner, 1.1.1).
 - A task's title and retry are in `~/.baristore/task-running` while it runs:
   the next start shows a task the last one stopped during as failed, with
   Try again. The page reloads when the store's boot id changes; while the
-  store does not answer it says BariStore is not running and to type
-  `baristore` in rootshell (no Reconnecting spinner: owner, 2026-11-28),
+  store does not answer it says BariStore is not running and to open it
+  again (no Reconnecting spinner: owner, 2026-11-28),
   and goes on by itself once it answers (8 s state, 120 s actions).
 - Wi-Fi cannot be read in rootshell either. No answer to the VPN check means
   no route (mobile data or no VPN): say so, never knock 16 000 ports then
@@ -555,8 +601,15 @@ applied nor shown for it (owner, 1.1.1).
   and its change event while it copies a big file out of Files); a sheet
   shows from the tap ("cancel" closes it), then MB sent, time left and
   "Reading the app…", with Cancel. The server writes the body to the file
-  4 MiB at a time (rootshell brings 32 KB a receive; 30 MB in 6 s through
-  rootshell's worker on Linux).
+  4 MiB at a time (rootshell brings 32 KB a receive; 213 MB in 7 s through
+  rootshell's worker on Linux). Zip directories (Add IPA's look inside,
+  icons, names, signing) are read through `Source`, never std's BufReader:
+  zip asks where it is twice per entry and moves once, which BufReader made
+  calls to rootshell and a dropped buffer each (1.2.0: 40 000 calls for a
+  10 000-file IPA, 101 s for Add IPA at 2 ms a call with the page not
+  answering, "BariStore is not running"; Reddit, 2026-11-29: YouTube IPAs
+  hung after their upload); `archive` refuses a file whose last 64 KB hold
+  no zip end before zip would search it back to its start.
 - Install order (owner, 1.1.1: optimise): Apple is asked for
   `install::Shared` first, then the IPA is read (one thread: 1.1.1 read it
   meanwhile on a thread of its own); the app group is looked up (made) once;
@@ -567,9 +620,11 @@ applied nor shown for it (owner, 1.1.1).
   signature (its size is known first: the CMS has the same size whatever it
   signs), so pages are hashed once and one RSA signature made; the final
   check compares only the Info.plist/CodeResources slots; binaries of one
-  bundle depth are hashed for their parent's seal as they are signed; new
-  entries are compressed one small zip each and copied in raw; zip
-  directories are read through a buffer. The task shows "Reading the app:
+  bundle depth are hashed for their parent's seal as they are signed; every
+  new entry is compressed into the signed IPA as it is written, through
+  `Out`, which answers zip's "where am I" from its own count (std's
+  BufWriter wrote its buffer out and asked the file: two calls per entry);
+  every read of the IPA's file checks in. The task shows "Reading the app:
   N%". In WebAssembly the hashes are software (sha1/sha2 crates; 1.1.x used
   the ARMv8 SHA instructions Minis's emulator ran), one thread with
   check-ins; a synthetic 30 MB IPA signs in ~1.5 s in a debug build through
@@ -650,6 +705,30 @@ applied nor shown for it (owner, 1.1.1).
 - Each app extension needs its own App ID/profile, identifier under the app's.
 
 ## Verified vs not
+
+Linux-verified for 1.2.1 (big IPAs, Reddit 2026-11-29): the unit tests
+natively (81) and in rootshell's worker (67); scripts/rootshell.mjs now
+holds back a connection's bytes past 4 MB until receives take them, as
+Network.framework does (it kept them all with Buffer.concat, and a 213 MB
+upload froze the runner). In that worker, a synthetic YouTube-like IPA
+(213 MB, 2 057 files, 27 binaries): signed with 16 MiB of WebAssembly
+memory (1.2.0: 1000 MiB), every file the same as 1.2.0's output but for
+what the signing time changes, every page hash checked, and signed again
+from its own output; Add IPA of it in 7 s with the page answering (worst
+poll 221 ms). With every call to rootshell taking 2 ms (as a device's round
+trip may), a 108 MB IPA of 10 000 files: Add IPA 101 s with 13 of 33 page
+polls lost → 13 s with none lost; signing and packing 107 s → 28 s.
+Untested on device: all of it.
+`baristore refresh` in that worker: alone (no apps: "No apps to refresh.";
+an app and no LocalDevVPN: the step, then the error, wrapped to 34
+columns, and its notification) and with a store running (`--join refresh`
+followed that store's task to its end). Untested on device: Open Local
+Shell and Connect LocalDevVPN in a Shortcut.
+A store started off Wi-Fi (ifconfig.txt without en0), in that worker: Check
+looked again (1.5 s, Bonjour found nothing there: "join Wi-Fi and try
+again"), at once again within 5 s, and looked again after 5 s; the page's
+Shortcuts sheet in Playwright. Untested on device: Bonjour seeing this
+device's RemotePairing service once Wi-Fi is joined.
 
 Device (owner, 2026-11-28, an earlier test build's install line): `sh -c
 "$(curl …)"` ran the script in rootshell; its `$(curl … | grep … | head)`

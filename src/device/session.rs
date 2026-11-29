@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::net::Ipv6Addr;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 use std::time::Duration;
 use serde_json::{json, Value as Json};
 
@@ -57,11 +57,14 @@ pub fn host_uuid() -> [u8; 16] {
     *u.as_bytes()
 }
 
-/// Whether the device was on Wi-Fi as this store started, from the
+/// Whether the device is on Wi-Fi: as this store started, from the
 /// `ifconfig` output the `baristore` command saves just before it starts
-/// the program (install.rs `ROOTSHELLRC`): a WebAssembly program in
-/// rootshell cannot ask. None when that file is not from this start.
-static WIFI: OnceLock<Option<bool>> = OnceLock::new();
+/// the program (install.rs `ROOTSHELLRC`), as a WebAssembly program in
+/// rootshell cannot run it; None when that file is not from this start.
+/// "Not joined" is looked at again at every check (`route`).
+static WIFI: Mutex<Option<bool>> = Mutex::new(None);
+/// When `route` last looked whether Wi-Fi was joined since.
+static LOOKED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// Notes `WIFI`, at the store's start.
 pub fn note_wifi() {
@@ -71,13 +74,17 @@ pub fn note_wifi() {
         .is_some_and(|age| age < Duration::from_secs(120));
     let joined = if fresh { std::fs::read_to_string(&path).ok().map(|t| crate::mdns::wifi_joined(&t)) } else { None };
     logf!("device: Wi-Fi at start: {}", match joined { Some(true) => "joined", Some(false) => "not joined", None => "unknown" });
-    let _ = WIFI.set(joined);
+    *WIFI.lock().unwrap_or_else(|e| e.into_inner()) = joined;
 }
 
-pub const NO_WIFI: &str = "Not on Wi-Fi. Join Wi-Fi, then quit BariStore (⏻) and type baristore in rootshell again.";
+pub const NO_WIFI: &str = "Not on Wi-Fi: join Wi-Fi and try again (installing and refreshing need it: on mobile data \
+                           the device's services do not answer through LocalDevVPN). Still says so on Wi-Fi? Quit \
+                           BariStore (⏻) and open it again.";
 pub const NO_VPN: &str = "LocalDevVPN is not connected: open it and tap Connect.";
 
-/// Wi-Fi (as BariStore started) and LocalDevVPN, or which one is missing.
+/// Wi-Fi and LocalDevVPN, or which one is missing. BariStore started off
+/// Wi-Fi is looked at again each time (`mdns::wifi_now`): 1.2.0 kept the
+/// start's answer, and a Wi-Fi joined later needed a restart.
 /// LocalDevVPN hands every IPv4 packet for 10.7.0.1 back to the device with
 /// source and destination address swapped, ports unchanged (its
 /// PacketTunnelProvider, read 2026-11-28), so a datagram from a port P to
@@ -87,8 +94,21 @@ pub const NO_VPN: &str = "LocalDevVPN is not connected: open it and tap Connect.
 /// connect has no time limit, and a SYN nobody answers would hold up the
 /// whole program.
 pub async fn route() -> Result<(), &'static str> {
-    if override_endpoint().is_none() && WIFI.get().copied().flatten() == Some(false) {
-        return Err(NO_WIFI);
+    let off_wifi = *WIFI.lock().unwrap_or_else(|e| e.into_inner()) == Some(false);
+    if override_endpoint().is_none() && off_wifi {
+        // Setup checks every 4 s: the look (which blocks) at most every 5 s.
+        let lately = LOOKED.lock().unwrap_or_else(|e| e.into_inner())
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(5));
+        if lately {
+            return Err(NO_WIFI);
+        }
+        let joined = rt::block_in_place(crate::mdns::wifi_now);
+        *LOOKED.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
+        if !joined {
+            return Err(NO_WIFI);
+        }
+        logf!("device: Wi-Fi joined since the start");
+        *WIFI.lock().unwrap_or_else(|e| e.into_inner()) = Some(true);
     }
     let host = override_endpoint().map_or_else(|| LOOPBACK.to_string(), |(h, _)| h);
     // Two tries: back in the foreground, the first can go nowhere while

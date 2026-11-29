@@ -601,9 +601,11 @@ pub async fn download(v: &Version, progress: &dyn Fn(u64, u64)) -> Result<std::p
         return Err(format!("download failed: HTTP {}", resp.status()));
     }
     let total = resp.content_length().unwrap_or(v.size);
-    // Streamed to disk: only one chunk is in memory at a time.
+    // Streamed to disk a mebibyte at a time (a chunk is what one receive
+    // brought, 32 KB at most: one write each was a call to rootshell each).
     let partial = dir.join(format!("{name}.part"));
-    let mut file = std::fs::File::create(&partial).map_err(|e| e.to_string())?;
+    let file = std::fs::File::create(&partial).map_err(|e| e.to_string())?;
+    let mut file = std::io::BufWriter::with_capacity(1 << 20, file);
     let mut hasher = Sha256::new();
     let (mut done, mut head) = (0u64, Vec::new());
     while let Some(chunk) = resp.chunk().await.map_err(|e| format!("download broke: {e}"))? {
@@ -615,8 +617,10 @@ pub async fn download(v: &Version, progress: &dyn Fn(u64, u64)) -> Result<std::p
         done += chunk.len() as u64;
         progress(done, total);
     }
-    drop(file);
     let fail = |e: String| { let _ = std::fs::remove_file(&partial); Err(e) };
+    if let Err(e) = file.into_inner().map_err(|e| e.error().to_string()) {
+        return fail(format!("cannot save the download ({e})"));
+    }
     if v.size > 0 && done != v.size {
         return fail(format!("download incomplete ({done} of {} bytes)", v.size));
     }

@@ -31,6 +31,22 @@ pub fn make_dirs(path: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
+/// Reads into all of `buf` (less only at the end): one read through
+/// rootshell brings 32 KB at most, so a reader that takes one read for a
+/// piece sends 32 KB pieces.
+pub fn read_full<R: std::io::Read + ?Sized>(from: &mut R, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match from.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(filled)
+}
+
 /// Renames `from` to `to`, replacing `to` when it exists.
 pub fn replace(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
     match std::fs::rename(from, to) {

@@ -52,8 +52,8 @@ pub async fn run(events: mpsc::UnboundedSender<Event>) -> Result<PairingRecord, 
         .map_err(|e| format!("cannot save the host identity: {e}"))?;
     let (addresses, from) = mdns::own_addresses();
     if addresses.is_empty() {
-        return Err("BariStore cannot tell this device's Wi-Fi address. Connect to Wi-Fi, quit BariStore (⏻) and \
-                    type baristore in rootshell again.".into());
+        return Err("BariStore cannot tell this device's Wi-Fi address. Join Wi-Fi and try again; if it still \
+                    cannot, quit BariStore (⏻) and open it again.".into());
     }
     let shown: Vec<String> = addresses.iter().map(|a| std::net::Ipv4Addr::from(*a).to_string()).collect();
     logf!("pair: this device's address {} (from {from})", shown.join(", "));
