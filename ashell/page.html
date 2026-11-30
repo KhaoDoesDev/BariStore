@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BariStore pairing</title>
+<style>
+:root { --bg: #f3f4f7; --card: #fff; --ink: #14161a; --dim: #626a76; --accent: #2563eb; --ok: #15803d; --bad: #b91c1c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0e1013; --card: #181b20; --ink: #eceef2; --dim: #98a1ae; --accent: #6ea0ff; --ok: #4ade80; --bad: #f87171; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, system-ui, sans-serif; padding: env(safe-area-inset-top) 16px 24px; }
+main { max-width: 560px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 16px 0 8px; }
+.card { background: var(--card); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
+button { width: 100%; border: 0; border-radius: 12px; padding: 15px; font: inherit; font-weight: 600; font-size: 17px; background: var(--accent); color: #fff; }
+button.alt { background: transparent; color: var(--accent); }
+#code { font-size: 46px; font-weight: 700; letter-spacing: .12em; text-align: center; font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); font-size: 14px; } .ok { color: var(--ok); } .bad { color: var(--bad); }
+pre { font: 11px ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--dim); max-height: 220px; overflow: auto; }
+#pipwrap { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; overflow: hidden; opacity: .02; pointer-events: none; }
+#pipwrap canvas, #pipwrap video { width: 2px; height: 2px; }
+</style>
+</head>
+<body>
+<!-- The Picture in Picture source: a canvas played as a video. It must stay
+     rendered (outside anything hidden) and must not play before the tap. -->
+<div id="pipwrap"><canvas id="cv" width="640" height="352"></canvas><video id="vid" muted playsinline webkit-playsinline></video></div>
+<main>
+  <h1>Pair with BariStore</h1>
+  <div class="card" id="box"></div>
+  <div class="card"><pre id="log"></pre></div>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const post = (p) => fetch(p, { method: "POST", headers: { "X-Lab": "1" } }).catch(() => {});
+let S = { state: "idle", text: "" };
+
+// A silent sound: an <audio> playing keeps a-Shell (audio background mode,
+// playback session) running while Settings is in front. It never goes full screen.
+let sound = null;
+function startSound() {
+  if (!sound) {
+    const rate = 8000, n = rate, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+    sound = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" }))); sound.loop = true;
+  }
+  sound.play().catch(() => {});
+}
+
+// Picture in Picture of the code. a-Shell's web view plays video only full
+// screen on an iPhone (no allowsInlineMediaPlayback): so ask for Picture in
+// Picture on the paused video first, then play it (it plays inside the
+// Picture in Picture). play() first opens the full-screen player.
+const cv = $("cv"), ctx = cv.getContext("2d"), vid = $("vid");
+let pipWanted = false;
+function draw() {
+  const code = S.state === "code", bg = S.state === "paired" ? "#0d4a2c" : S.state === "wrong" || S.state === "failed" ? "#5b1313" : code ? "#0a2a55" : "#1c1c1c";
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const lines = code ? [["PAIRING CODE", 34], [S.text, 110]] : S.state === "paired" ? [["PAIRED", 90]] :
+    S.state === "wrong" ? [["WRONG CODE", 60], ["TAP AGAIN", 34]] : [["WAITING FOR", 44], ["SETTINGS", 64]];
+  let y = cv.height / 2 - (lines.length - 1) * 45;
+  for (const [t, px] of lines) { ctx.font = `700 ${px}px ui-monospace, Menlo, monospace`; ctx.fillText(t, cv.width / 2, y); y += 100; }
+  ctx.fillStyle = (Date.now() / 500 | 0) % 2 ? "#000" : "#010101"; ctx.fillRect(0, 0, 1, 1);   // a new frame each time
+}
+setInterval(draw, 250);
+vid.srcObject = cv.captureStream(8);            // attached at load, not played
+function toPip() {
+  try {
+    if (vid.webkitSupportsPresentationMode && vid.webkitSupportsPresentationMode("picture-in-picture")) vid.webkitSetPresentationMode("picture-in-picture");
+    else if (vid.requestPictureInPicture) vid.requestPictureInPicture().catch(() => {});
+  } catch (e) {}
+}
+function startPip() { pipWanted = true; draw(); toPip(); vid.play().catch(() => {}); }
+vid.addEventListener("webkitpresentationmodechanged", () => { if (pipWanted && vid.webkitPresentationMode === "fullscreen") toPip(); });
+
+async function start() { startSound(); startPip(); await post("/start"); refresh(); }   // inside the tap
+async function stop() { await post("/stop"); pipWanted = false; vid.pause(); if (sound) sound.pause(); refresh(); }
+
+function render() {
+  const live = ["announcing", "connected", "code", "wrong"].includes(S.state);
+  const box = $("box");
+  const key = S.state + S.text;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (S.state === "code") box.innerHTML = `<div class="dim">Type it in Settings</div><div id="code">${S.text.slice(0, 3)} ${S.text.slice(3)}</div><button class="alt" id="stop">Stop</button>`;
+  else if (live) box.innerHTML = `<p>Open <b>Settings › Privacy &amp; Security › Developer Mode</b> and tap <b>Pair with BariStore</b>.</p>
+      <p class="dim">${S.state === "wrong" ? "<span class=bad>Wrong code.</span> Tap it again: a new code comes." : S.state === "connected" ? "The device connected…" : "Announcing."}</p><button class="alt" id="stop">Stop</button>`;
+  else box.innerHTML = `${S.state === "paired" ? `<p class="ok"><b>Paired with ${S.text}.</b> pairing.plist is in BariStore/data.</p>` : S.state === "failed" ? `<p class="bad">${S.text}</p>` : ""}
+      <p class="dim">Wi-Fi on, Developer Mode on. Start opens a Picture in Picture that shows the code over Settings.</p><button id="start">Start</button>`;
+  if ($("start")) $("start").onclick = start;
+  if ($("stop")) $("stop").onclick = stop;
+}
+async function refresh() {
+  try { S = await (await fetch("/state")).json(); } catch (e) { return; }
+  render();
+  $("log").textContent = S.log.join("\n");
+}
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>

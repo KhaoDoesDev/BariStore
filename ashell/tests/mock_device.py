@@ -1,7 +1,7 @@
 """A stand-in for the iPhone's side of pairing: connects to the host's port,
 does the handshake and pair-setup M1-M6 with a given code, and checks what the
 host sends back (its M6 signature included). The SRP client is checked against
-src/srp.rs's own (tests/test_protocol.py)."""
+src/srp.rs's own (tests/test_pairing.py)."""
 
 import base64
 import json
@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from pairlab import crypto, opack, srp, tlv8  # noqa: E402
+from pairing import crypto, opack, srp, tlv8  # noqa: E402
 
 try:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
