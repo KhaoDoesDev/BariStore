@@ -26,7 +26,7 @@ AGENTS.md: read it with `git show main:AGENTS.md` and the code with
   option, threads, `http.server`, `ssl`, `ctypes` and `cryptography` (checked on
   the owner's device).
 - Installed with one line (owner: "tek curl | sh linki"):
-  `curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/ashell/install.sh | sh`.
+  `curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh`.
   Into Documents/BariStore (owner: `$HOME` cannot be written in a-Shell); no
   `cd` and no `exit` in the script (§ a-Shell).
 - README is not touched on this branch (owner, 2026-11-29: "readme'ye hiç bir
@@ -101,7 +101,7 @@ successful try; pairing without it is untested.
 
 `ashell/pairing/` the pairing (announcer, ways, mDNS, the pairable host, the
 primitives) · `ashell/pair.py` + `ashell/page.html` the page that runs it ·
-`ashell/install.sh` the install line's script · `ashell/tests/` the protocol
+`install.sh` (at the root) the install line's script · `ashell/tests/` the protocol
 and a whole pairing against a mock device · `ashell/PAIRING.md` how it works.
 
 ## Rules

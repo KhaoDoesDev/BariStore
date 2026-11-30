@@ -1,6 +1,6 @@
 #!/bin/sh
 # BariStore pairing for a-Shell:
-#   curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/ashell/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh
 # Downloads into Documents/BariStore and starts pair.py. Run it again to update.
 # a-Shell's `sh` without -c is dash, so a piped script runs as it is. No `exit`
 # (it could close a-Shell's window) and no `cd`: the shell's own directory

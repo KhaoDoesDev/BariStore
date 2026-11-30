@@ -12,7 +12,7 @@ Pairing Lab that found all this (every way tried side by side, checks,
 reports) is in this branch's history: commit `fc1d13c`, `ashell/pairlab/`.
 
 ```
-curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/ashell/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh
 ```
 
 ## 1. What happens
@@ -354,5 +354,5 @@ with 10.7.1.1):
 | `pairing/srp.py`, `crypto.py`, `tlv8.py`, `opack.py`, `siphash.py` | the primitives |
 | `pairing/netinfo.py` | this device's interfaces from `ifconfig` |
 | `pair.py`, `page.html` | the page: Start, sound, Picture in Picture, code |
-| `install.sh` | the install line's script |
+| `../install.sh` | the install line's script (at the branch root) |
 | `tests/test_pairing.py`, `tests/mock_device.py` | `python3 -I tests/test_pairing.py`: the protocol (against main's Rust code with `ORACLE=…`) and a whole pairing against a mock device on Linux |
