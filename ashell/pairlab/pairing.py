@@ -32,6 +32,10 @@ class Protocol(PairError):
     pass
 
 
+class VerifyAsked(PairError):
+    pass
+
+
 def _read_exact(sock, n):
     buf = bytearray()
     while len(buf) < n:
@@ -62,8 +66,9 @@ class PairableHost:
         self.sock.sendall(b"RPPairing" + len(body).to_bytes(2, "big") + body)
 
     def recv(self):
-        if _read_exact(self.sock, 9) != b"RPPairing":
-            raise Protocol("not an RPPairing frame")
+        magic = _read_exact(self.sock, 9)
+        if magic != b"RPPairing":
+            raise Protocol("not an RPPairing frame (first bytes %s)" % magic.hex())
         body = _read_exact(self.sock, int.from_bytes(_read_exact(self.sock, 2), "big"))
         try:
             envelope = json.loads(body)
@@ -80,7 +85,8 @@ class PairableHost:
         self.log("handshake: wire %s options %s" % (handshake.get("wireProtocolVersion"),
                                                     json.dumps(handshake.get("hostOptions"))))
         if (handshake.get("hostOptions") or {}).get("attemptPairVerify") is True:
-            raise Protocol("the device asked to pair-verify an existing pairing")
+            raise VerifyAsked("the device asked to pair-verify: it holds a pairing with this host's identity "
+                              "already, so it will not pair again")
         self.send({"response": {"forRequestIdentifier": 0, "_1": {"handshake": {"_0": {
             "wireProtocolVersion": WIRE_VERSION,
             "minimumSupportedWireProtocolVersion": 8,

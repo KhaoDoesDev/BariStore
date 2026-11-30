@@ -41,7 +41,6 @@ class Board:
         self.stamp = time.time()
         self.channels = {"say": False, "terminal": False}
         self.pip_mode = "web"
-        self.pip_audio = True
         self.say_lock = threading.Lock()
 
     def snapshot(self):

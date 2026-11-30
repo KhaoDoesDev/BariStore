@@ -371,68 +371,71 @@ permitted`): the lab installs into Documents and keeps its data next to itself.
   matter: `play` (AVPlayerViewController, Picture in Picture allowed, takes a
   file path only), `say`, `pbcopy`, `ifconfig`, `wol` (broadcast), `nc`,
   `openurl`/`internalbrowser` (its WKWebView), `ffmpeg`.
-- `pairlab/` (the protocol is `src/pairing` and `src/srp.rs` ported: SRP and
-  SipHash and OPACK checked against the Rust code itself through a small
-  oracle binary, `tests/test_protocol.py` with ORACLE=…): `transports.py` is
-  every way to get an announcement to the device's own mDNSResponder:
-  multicast (plain, bound to 5353 as a responder, IP_BOUND_IF, IPv6),
-  broadcast (limited, subnet, from 5353), unicast to the device's own Wi-Fi
-  address / 127.0.0.1 / IPv6 link-local (mDNSResponder takes responses that
-  reach 5353 whoever sent them), through LocalDevVPN (a datagram to 10.7.0.1
-  comes back as one from 10.7.0.1; the A record may say 10.7.0.1 too, and
-  the device's TCP connection to it comes back to the listener the same
-  way), raw IP, and DNSServiceRegister through ctypes. Options on top: the
-  announcement's shape (classic as siboot/BariStore, split, dual, nocf,
-  separate, meta), the A record's address, interval, port, code made at M1
-  or ahead. The Probe tab sends a question mDNSResponder answers through
-  each transport and shows which reach it, with iOS's error where not.
-  Results (runs with the owner's Yes/No, probes) are in
-  `Documents/BariStore/data/results.jsonl`, copyable from the page.
+- `pairlab/` 0.3 (rewritten 2026-11-30 after the owner's device tries). The
+  protocol is `src/pairing` and `src/srp.rs` ported (SRP, SipHash and OPACK
+  checked against the Rust code through an oracle binary,
+  `tests/test_protocol.py` with ORACLE=…). `transports.py`: every way to get
+  an announcement to the device's own mDNSResponder (multicast plain / as a
+  responder / IP_BOUND_IF / IP_PKTINFO / 224.0.0.1 / IPv6, limited and subnet
+  broadcast with variants, unicast to every address of every interface,
+  LocalDevVPN's 10.7.0.1 and its own address, raw IP, DNSServiceRegister).
+  `attempt.py`: **Start announces through every way at once, each way a host
+  of its own** ("BariStore bc-subnet": the names Settings lists are the ways
+  that work), with its own port (the connection says which way was tapped),
+  a **fresh identity per way per attempt**, **TTL 120 s** sent every second
+  for 30 s then every 3 s, goodbyes for all names through every opened way at
+  the end, and `live.json` withdrawn at the next start. `probe.py` (Check, run
+  at launch): send / answer / cache unasked / cache asked (resolve a made-up
+  .local host with getaddrinfo, announcing it before or while the question is
+  open). `controller.py`: dial the device's pairing service and pair as the
+  controller. `diag.py`: LocalDevVPN UDP/TCP reflection, the device's service
+  handshake, multicast receive. The page copies through a-Shell's `pbcopy`
+  (server side; the web view's clipboard did not work) and saves report.txt.
+- Owner's device tries with 0.2 (2026-11-29/30): pairing worked through some
+  ways at full speed, but (1) "Pair with BariStore" sometimes showed only
+  after leaving Settings and coming back, (2) after one pairing the next
+  try's entry stayed and did nothing when tapped until a-Shell and Settings
+  were closed and time passed, (3) ways that had paired sometimes did not
+  show, (4) on the iPhone a tap anywhere opened a full-screen video (the
+  iPad went to Picture in Picture), (5) copying the log did nothing. Causes
+  found in 0.2's code: one identity for every run (host.plist), so a device
+  that had paired with it was offered it again (not listed, or pair-verify,
+  which a pairable host cannot answer: "nothing happens"; the handshake now
+  reports `attemptPairVerify`); records with a 75-minute TTL and one fixed
+  instance, so a run's entry outlived its port when the goodbye did not get
+  in (a-Shell closed or suspended); announcements every 5 s (an entry
+  appeared late); the page played its video at load and on every tap, and
+  a-Shell's web view sets no `allowsInlineMediaPlayback`, so on an iPhone
+  every play() opened the full-screen player (now: only Start plays it, and
+  full screen is moved on to Picture in Picture by `webkitSetPresentationMode`);
+  nothing kept a-Shell running behind Settings but the Picture in Picture
+  (now also a silent looping `<audio>`, which never goes full screen, and a
+  watch that logs "a-Shell was suspended for N s" on the attempt: a suspended
+  a-Shell announces nothing and answers no tap).
 - The code (owner: a-Shell cannot notify, so Picture in Picture "canlı
-  yayın", written the moment it is made): `display.py` channels, each
-  switchable: a live video that `play` shows (`hls.py`: H.264 IDR pictures of
-  I_PCM macroblocks, no encoder, in MPEG-TS with a silent MP3 track so iOS
-  keeps a-Shell running in the background; 0.5 s segments; `play` opens a
-  local playlist file pointing at the page's server, or live files on disk),
-  the pasteboard, `say`, the terminal, and the page's own canvas Picture in
-  Picture. Verified decodable by ffmpeg over HTTP.
+  yayın", written the moment it is made): the page's canvas video by
+  default; or a live video that `play` shows (`hls.py`: H.264 IDR pictures of
+  I_PCM macroblocks in MPEG-TS with a silent AAC track; the player's requests
+  are counted, 0.2's first device try showed a black player and fetched 0
+  segments, cause unknown); speech and terminal output off by default, no
+  pasteboard (Settings takes the code on a number pad).
 - Device findings (owner's iPhone 14, iOS 27.2.1, a-Shell Python 3.13, ctypes
   and `cryptography` present, 2026-11-29): multicast (v4, v6, bound, boundif)
   and 255.255.255.255 send fail with EHOSTUNREACH; the subnet broadcast
   address and unicast to the device's own Wi-Fi address, 127.0.0.1 and its
-  IPv6 link-local send fine and mDNSResponder answers the question
-  (`_services._dns-sd._udp.local`); a datagram from 5353 to the broadcast
-  address comes back to the sender; raw IP: EPERM; DNSServiceRegister:
-  NoAuth. Yet no run (broadcast, unicast, loopback, VPN) listed "Pair with
-  BariStore" in Settings, and no device connected. Theory: mDNSResponder
-  ignores an unsolicited response that did not arrive as a multicast, so
-  reaching it is not enough. 1.x of the lab therefore measures the cache
-  itself (`mdns.resolve`: announce a made-up `.local` host through a
-  transport, resolve it with getaddrinfo: an answer means the A record is
-  cached), whether multicast can be *received* (a responder in the process
-  could then answer Settings' own questions by unicast), LocalDevVPN's
-  reflection for UDP and TCP (utun3 had 10.7.1.1 on the device, not 10.7.0.x:
-  the VPN is found by any 10.7.x address on a utun, its peer from ifconfig),
-  and the device's RemotePairing service dialled from this side (pair as the
-  controller, no announcement; `controller.py`). More transports: every
-  address of every interface (IPv4 and IPv6), IP_PKTINFO, connect(), bound to
-  the Wi-Fi address, IP_BOUND_IF for broadcast, 224.0.0.1. Owner's wishes:
-  the probe runs first and the Try tab lists what got through with each
-  one's output; every Start starts Picture in Picture (the page's own, from
-  the tap, outside the tabs so leaving one does not stop its frames, or
-  `play`; the player's requests to the server are counted: the first device
-  try showed a black player and 0 segments fetched, cause unknown); no
-  speech, terminal output or pasteboard by default (Settings takes the code
-  on a number pad); Copy buttons for the report and the log. Audio is AAC
-  (ADTS, a silent frame taken from ffmpeg's encoder), not MP3.
-- Linux-verified (2026-11-29): `python3 -I ashell/tests/test_lab.py` (29:
-  pairing host against a mock device incl. wrong code, ahead, the M6
-  signature; transports against a stand-in responder on 127.0.0.1:5353; the
-  API; the video through ffmpeg) and `tests/test_protocol.py` (15); the page
-  in Playwright at iPhone size; install.sh in dash against a local server.
-  **Untested on a device: all of it** (which transport iOS lets through,
-  whether `play` takes the playlist file and the stream goes to Picture in
-  Picture, whether I_PCM decodes on Apple's decoder).
+  IPv6 link-local send fine and mDNSResponder answers questions sent so; raw
+  IP: EPERM; DNSServiceRegister: NoAuth; LocalDevVPN's tunnel was utun3 with
+  10.7.1.1 (found by any 10.7.x address on a utun now). Which ways paired:
+  not reported yet (the report says it now, per way).
+- Linux-verified (2026-11-30): `python3 -I ashell/tests/test_lab.py` (32: two
+  ways with their own name, port and identity; pairing through the tapped
+  way, goodbyes for all, live.json; no identity reused; pair-verify
+  reported; wrong code; code ahead; listen; leftovers withdrawn at the next
+  start; suspension on the attempt; "all" skipping what Check saw refused;
+  asked vs unasked; the controller against an accessory; the API, copy and
+  report; the video through ffmpeg) and `tests/test_protocol.py` (15); the
+  page in Playwright at iPhone size (no play() before Start, sound and video
+  on Start, pairing shown). **Untested on a device**: everything new.
 
 ## Facts we rely on (and where they come from)
 

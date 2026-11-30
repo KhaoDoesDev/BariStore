@@ -153,12 +153,13 @@ def describe(p):
     return ("response" if flags & 0x8000 else "query") + ": " + "; ".join(parts[:6])
 
 
-def resolve(host, timeout=2.5):
-    """Asks the system to resolve `host` (a .local name): mDNSResponder
-    answers from its cache when an announcement of ours was taken into it,
-    else it multicasts a question nobody answers. (True, [addresses]) or
-    (False, why)."""
+def resolve(host, timeout=2.5, during=None):
+    """Asks the system to resolve `host` (a .local name). mDNSResponder
+    answers from its cache, or multicasts a question and waits. `during`,
+    when given, is called about every 0.3 s while the question is open (to
+    announce while it is asked). (True, [addresses]) or (False, why)."""
     import threading
+    import time
     out = {}
 
     def work():
@@ -169,7 +170,11 @@ def resolve(host, timeout=2.5):
 
     t = threading.Thread(target=work, daemon=True)
     t.start()
-    t.join(timeout)
+    end = time.time() + timeout
+    while t.is_alive() and time.time() < end:
+        if during:
+            during()
+        t.join(min(0.3, max(0.0, end - time.time())))
     if out.get("addrs"):
         return True, out["addrs"]
     return False, out.get("error") or "no answer in %.1f s" % timeout

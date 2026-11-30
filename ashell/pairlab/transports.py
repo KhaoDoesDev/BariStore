@@ -12,11 +12,8 @@ other socket set-ups (bound to the interface, packet info, connected, bound
 to the Wi-Fi address, from port 5353), the system's own Bonjour API
 (DNSServiceRegister through ctypes) and raw IP.
 
-That a datagram reaches mDNSResponder does not make Settings list the host:
-an unsolicited response that did not arrive as a multicast may be ignored.
-So `probe` also announces a made-up host name through each transport and asks
-the system to resolve it (`mdns.resolve`): an answer means the announcement
-entered mDNSResponder's cache. That is the column to look at.
+That a datagram reaches mDNSResponder does not make Settings list the host;
+probe.py measures whether the announcement enters mDNSResponder's cache.
 
 A transport is opened, sent the announcement again and again, and closed (the
 goodbye goes out then)."""
@@ -127,8 +124,9 @@ class Transport:
     def poll(self, announcement, shape, timeout=0.0):
         return []
 
-    def probe(self, timeout=1.4):
-        raise NotImplementedError
+    def ask(self, result, timeout=1.4):
+        """Fills `result` with what a question sent this way brought back."""
+        result["send"] = "ok"
 
     def close(self, announcement=None, shape="classic"):
         if self.sock is not None:
@@ -140,9 +138,9 @@ class Transport:
         self.opened = False
 
 
-def _empty_probe(t):
+def empty_result(t):
     return {"id": t.id, "title": t.title, "target": t.target(), "send": None, "replies": 0, "echo": 0,
-            "reply": "", "ms": None, "cache": "", "cache_ok": None}
+            "reply": "", "ms": None, "unasked": None, "asked": None, "cache": ""}
 
 
 class Udp(Transport):
@@ -336,27 +334,9 @@ class Udp(Transport):
                 self.announce(announcement, shape)
         return heard
 
-    def probe(self, timeout=1.4):
-        """A question to this destination (does mDNSResponder answer it?), then
-        a made-up host announced the same way and resolved (did it take the
-        announcement into its cache?)."""
-        result = _empty_probe(self)
-        why = self.available()
-        if why:
-            result["send"] = "n/a: " + why
-            return result
-        try:
-            self.open()
-        except OSError as e:
-            result["send"] = "open failed: " + err_text(e)
-            return result
-        try:
-            self._probe(result, timeout)
-        finally:
-            self.close()
-        return result
-
-    def _probe(self, result, timeout):
+    def ask(self, result, timeout=1.4):
+        """Sends a question mDNSResponder answers (the service types it
+        has); fills `result`: send, replies, echo, reply, ms."""
         sent = []
         t0 = time.time()
         for qname in ("_services._dns-sd._udp.local", "_remotepairing._tcp.local"):
@@ -374,7 +354,7 @@ class Udp(Transport):
                     result["echo"] += 1
                     continue
                 try:
-                    flags, _, records = mdns.parse(data)
+                    flags, _, _ = mdns.parse(data)
                 except Exception:
                     continue
                 if flags & 0x8000:
@@ -382,27 +362,12 @@ class Udp(Transport):
                     if not result["reply"]:
                         result["reply"] = "%s from %s" % (mdns.describe(data), addr[0])
                         result["ms"] = int((time.time() - t0) * 1000)
-        cache_probe(self, result)
 
     def close(self, announcement=None, shape="classic"):
         if announcement is not None and self.sock is not None:
             for _ in range(2):
                 self.announce(announcement, shape, ttl=0)
         super().close()
-
-
-def cache_probe(t, result):
-    """Announces a made-up host through `t` and resolves its name."""
-    label = "bp-%s.local" % os.urandom(4).hex()
-    ip = t.ctx.ip or "192.0.2.1"
-    a = mdns.Announcement("_baristore-probe._tcp.local", "probe-" + label[3:11], label, [ip], 9, [("p", "1")])
-    for _ in range(2):
-        t.announce(a, "classic", ttl=120)
-    time.sleep(0.25)
-    ok, detail = mdns.resolve(label, 2.5)
-    result["cache_ok"] = ok
-    result["cache"] = ("resolved to %s" % ", ".join(detail)) if ok else ("not resolved: %s" % detail)
-    t.announce(a, "classic", ttl=0)
 
 
 class RawIp(Transport):
@@ -453,17 +418,9 @@ class RawIp(Transport):
                 first = first or err_text(e)
         return first
 
-    def probe(self, timeout=1.4):
-        result = _empty_probe(self)
-        try:
-            self.open()
-            err = self.announce(mdns.Announcement("_probe._tcp.local", "x", "x.local", [self.ctx.ip], 1, []),
-                                "classic")
-            result["send"] = err or "ok"
-        except OSError as e:
-            result["send"] = "open failed: " + err_text(e)
-        self.close()
-        return result
+    def ask(self, result, timeout=1.4):
+        a = mdns.Announcement("_probe._tcp.local", "x", "x.local", [self.ctx.ip], 1, [])
+        result["send"] = self.announce(a, "classic", ttl=0) or "ok"
 
     def close(self, announcement=None, shape="classic"):
         if announcement is not None and self.sock is not None:
@@ -552,11 +509,11 @@ def specs(ctx):
             continue
         known.add(addr)
         if addr.startswith("10.7."):
-            out.append(dict(id="vpn-self:%s" % addr, group="vpn", title="To the tunnel's own address %s (%s)" %
+            out.append(dict(id="vpn-self:%s" % addr, short="vpn-self", group="vpn", title="To the tunnel's own address %s (%s)" %
                             (addr, iface), summary="Unicast to the address LocalDevVPN gave this device.", family=4,
                             dest={"addr": addr}))
         else:
-            out.append(dict(id="uni4:%s:%s" % (iface, addr), group="unicast", title="Unicast to %s (%s)" %
+            out.append(dict(id="uni4:%s:%s" % (iface, addr), short="u4 %s" % iface, group="unicast", title="Unicast to %s (%s)" %
                             (addr, iface), summary="Unicast to one more address of this device, from "
                             "another interface.", family=4, dest={"addr": addr}))
     if ctx.vpn_peer != "10.7.0.1":
@@ -571,13 +528,19 @@ def specs(ctx):
         seen6.add(plain)
         scope = _index(addr.split("%")[1]) if "%" in addr else (_index(iface) if plain.lower().startswith("fe80")
                                                                    else 0)
-        out.append(dict(id="uni6:%s:%s" % (iface, plain), group="unicast",
+        out.append(dict(id="uni6:%s:%s" % (iface, plain), short="u6 %s %s" % (iface, plain[-4:]), group="unicast",
                         title="Unicast to [%s] (%s)" % (plain, iface), summary="IPv6, one more address of this "
                         "device (link-local, global or unique-local).", family=6,
                         dest={"addr": plain, "scope": scope}))
-    out.append(dict(id="uni6-lo", group="unicast", title="Unicast to ::1", summary="IPv6 loopback.", family=6,
+    out.append(dict(id="uni6-lo", short="u6 lo", group="unicast", title="Unicast to ::1", summary="IPv6 loopback.", family=6,
                     dest={"addr": "::1", "scope": 0}))
     return out
+
+
+def short(t):
+    """A few characters naming the transport: it goes into the name Settings
+    shows ("Pair with BariStore bc-subnet"), so an entry says which way it came."""
+    return (getattr(t, "spec", None) or {}).get("short") or t.id
 
 
 def build(transport_id, ctx):

@@ -12,7 +12,7 @@ import socket
 import time
 
 from . import mdns
-from .transports import Transport, _empty_probe
+from .transports import Transport
 
 ERRORS = {
     0: "no error", -65537: "Unknown", -65538: "NoSuchName", -65539: "NoMemory", -65540: "BadParam",
@@ -135,12 +135,12 @@ class DnsSd(Transport):
             self._process(max(timeout, 0.01))
         return []
 
-    def probe(self, timeout=1.4):
-        result = _empty_probe(self)
+    def ask(self, result, timeout=1.4):
+        """Registers a probe service and reports what the system says."""
         why = self.available()
         if why:
             result["send"] = "n/a: " + why
-            return result
+            return
         probe = mdns.Announcement("_remotepairing-pairable-host._tcp.local", "baristore-probe", "x.local", [], 49999,
                                   [("name", "probe")])
         error = self.announce(probe, "classic")
@@ -155,8 +155,6 @@ class DnsSd(Transport):
             result["reply"] = "registered as %s.%s%s" % self.result[1:]
         else:
             result["send"] = "no answer from mDNSResponder"
-        self.close()
-        return result
 
     def close(self, announcement=None, shape="classic"):
         if self.ref is not None and self._lib is not None:

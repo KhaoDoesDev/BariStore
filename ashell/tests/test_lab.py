@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 
 os.environ["LAB_DATA"] = tempfile.mkdtemp(prefix="lab-test-")
 
-from pairlab import controller, core, display, experiments, hls, identity, mdns, netinfo, pairing, server, transports  # noqa: E402
+from pairlab import controller, core, display, hls, identity, mdns, netinfo, pairing, probe, server, transports  # noqa: E402
 import mock_device  # noqa: E402
 
 
@@ -43,6 +43,8 @@ class FakeResponder(threading.Thread):
                 data, addr = self.sock.recvfrom(9000)
             except socket.timeout:
                 continue
+            except OSError:
+                return
             flags, questions, _ = mdns.parse(data)
             if flags & 0x8000:
                 self.heard.append(data)
@@ -123,35 +125,38 @@ class NetInfo(unittest.TestCase):
         self.assertEqual(names, ["pdp_ip0", "utun0"])
 
 
+LOOP = {"wifi": {"iface": "lo", "addr": "127.0.0.1", "mask": "255.0.0.0", "broadcast": "127.255.255.255",
+                 "ifindex": 1}, "vpn": None, "v6": None}
+
+
+def wait(cond, what, seconds=10):
+    end = time.time() + seconds
+    while time.time() < end:
+        if cond():
+            return
+        time.sleep(0.05)
+    raise AssertionError("timed out: " + what)
+
+
 class Transports(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.responder = FakeResponder()
         cls.responder.start()
-        cls.ctx = transports.Context({"wifi": {"iface": "lo", "addr": "127.0.0.1", "mask": "255.0.0.0",
-                                               "broadcast": "127.255.255.255", "ifindex": 1}, "vpn": None, "v6": None})
+        cls.ctx = transports.Context(LOOP)
 
     @classmethod
     def tearDownClass(cls):
         cls.responder.stop = True
 
-    def test_loopback_probe_is_answered(self):
+    def test_a_question_to_loopback_is_answered(self):
         t = transports.build("uni-lo", self.ctx)
-        result = t.probe(1.0)
-        self.assertEqual(result["send"], "ok")
-        self.assertGreaterEqual(result["replies"], 1)
-        self.assertIn("PTR", result["reply"])
-
-    def test_announcement_arrives_and_goodbye_follows(self):
-        t = transports.build("uni-lo", self.ctx)
-        a = mdns.Announcement("_remotepairing-pairable-host._tcp.local", "X", "h.local", ["127.0.0.1"], 1, [])
         t.open()
-        self.assertIsNone(t.announce(a, "classic"))
-        t.close(a, "classic")
-        time.sleep(0.4)
-        ttls = {r[4] for p in self.responder.heard for r in mdns.parse(p)[2]}
-        self.assertEqual(ttls, {mdns.TTL, 0})
-        self.assertEqual(t.stats.sent, 3)
+        r = transports.empty_result(t)
+        t.ask(r, 1.0)
+        t.close()
+        self.assertEqual(r["send"], "ok")
+        self.assertGreaterEqual(r["replies"], 1)
 
     def test_unavailable_without_addresses(self):
         ctx = transports.Context({"wifi": None, "vpn": None, "v6": None})
@@ -159,192 +164,176 @@ class Transports(unittest.TestCase):
         self.assertIn("IPv6", transports.build("mc6", ctx).available())
         self.assertIsNone(transports.build("uni-lo", ctx).available())
 
-    def test_every_transport_can_be_built_and_probed_without_crashing(self):
+    def test_every_transport_can_be_checked_without_crashing(self):
         for tid in transports.all_ids(self.ctx):
-            result = transports.build(tid, self.ctx).probe(0.3)
-            self.assertIn("send", result, tid)
-            self.assertIsInstance(result["send"], str, tid)
+            r = probe.probe_transport(transports.build(tid, self.ctx))
+            self.assertIsInstance(r["send"], str, tid)
+
+    def test_asked_and_unasked_are_told_apart(self):
+        # mDNSResponder as the device may behave: it keeps an announcement only
+        # while a question for it is open.
+        heard = self.responder.heard
+        orig = mdns.resolve
+
+        def resolve(host, timeout=2.5, during=None):
+            if during is None:
+                return False, "no answer"
+            before = len(heard)
+            during()
+            time.sleep(0.2)
+            got = any(host in mdns.describe(p) for p in heard[before:])
+            return (True, ["127.0.0.1"]) if got else (False, "no answer")
+
+        mdns.resolve = resolve
+        try:
+            r = probe.probe_transport(transports.build("uni-lo", self.ctx))
+        finally:
+            mdns.resolve = orig
+        self.assertEqual((r["send"], r["unasked"], r["asked"]), ("ok", False, True))
+        self.assertTrue(probe.got_through(r))
 
     def test_errors_are_named(self):
         import errno
-        self.assertIn(errno.errorcode[errno.EHOSTUNREACH], transports.err_text(OSError(errno.EHOSTUNREACH, "No route")))
+        self.assertIn(errno.errorcode[errno.EHOSTUNREACH], transports.err_text(OSError(errno.EHOSTUNREACH, "x")))
 
 
-class Pairing(unittest.TestCase):
+class Attempts(unittest.TestCase):
     def setUp(self):
+        os.environ["LAB_DATA"] = tempfile.mkdtemp(prefix="lab-att-")
+        self.responder = FakeResponder()
+        self.responder.start()
         self.lab = core.Lab()
         self.lab.board.channels.update(say=False, terminal=False)
-        self.lab.ctx = transports.Context({"wifi": {"iface": "lo", "addr": "127.0.0.1", "mask": "255.0.0.0",
-                                                   "broadcast": "127.255.255.255", "ifindex": 1},
-                                           "vpn": None, "v6": None})
+        self.lab.info = LOOP
+        self.lab.ctx = transports.Context(LOOP)
 
-    def wait(self, cond, what, seconds=10):
-        end = time.time() + seconds
-        while time.time() < end:
-            if cond():
-                return
-            time.sleep(0.05)
-        self.fail("timed out: " + what)
+    def tearDown(self):
+        self.lab.stop()
+        self.responder.stop = True
+        self.responder.sock.close()
 
-    def test_a_run_pairs_with_the_mock_device(self):
-        run = self.lab.start("listen", {"code_mode": "m1"})
-        self.assertEqual(run.status, "listening")
-        result = mock_device.pair("127.0.0.1", run.port, lambda: self.wait(lambda: run.code, "the code") or run.code)
-        self.assertEqual(result["info"]["name"], self.lab.env["hostname"] and result["info"]["name"])
-        self.wait(lambda: run.paired, "paired")
-        self.assertEqual(run.paired["name"], "Test iPhone")
-        self.assertEqual(run.paired["udid"], "00008140-TEST")
+    def announced(self):
+        """{name TXT: (ttl, port)} of what reached the responder."""
+        out = {}
+        for p in list(self.responder.heard):
+            recs = mdns.parse(p)[2]
+            txt = [r for r in recs if r[2] == mdns.TXT]
+            srv = [r for r in recs if r[2] == mdns.SRV]
+            if txt and srv:
+                raw = txt[0][5]
+                i, vals = 0, {}
+                while i < len(raw):
+                    n = raw[i]
+                    k, _, v = raw[i + 1:i + 1 + n].decode().partition("=")
+                    vals[k] = v
+                    i += 1 + n
+                out.setdefault(vals["name"], []).append((txt[0][4], int.from_bytes(srv[0][5][4:6], "big"),
+                                                         vals["identifier"]))
+        return out
+
+    def test_two_ways_get_their_own_name_port_and_identity(self):
+        a = self.lab.start("announce", ["uni-lo", "uni-wifi"], {"name": "BariStore"})
+        self.assertEqual([l.state for l in a.lanes], ["announcing", "announcing"])
+        ports = {l.port for l in a.lanes}
+        ids = {l.identity.identifier for l in a.lanes}
+        self.assertEqual((len(ports), len(ids)), (2, 2))
+        wait(lambda: "BariStore uni-lo" in self.announced() and "BariStore uni-wifi" in self.announced(), "both names")
+        got = self.announced()
+        self.assertEqual(got["BariStore uni-lo"][0][:2], (120, a.lanes[0].port))
+        self.assertEqual(got["BariStore uni-wifi"][0][:2], (120, a.lanes[1].port))
+        with open(os.path.join(self.lab.dir, "live.json")) as f:
+            self.assertEqual(len(json.load(f)), 2)
+
+    def test_pairs_through_the_tapped_way_and_says_goodbye(self):
+        a = self.lab.start("announce", ["uni-lo", "uni-wifi"], {})
+        lane = a.lanes[1]
+        result = mock_device.pair("127.0.0.1", lane.port, lambda: wait(lambda: a.code, "code") or a.code)
+        self.assertEqual(result["identifier"], lane.identity.identifier)
+        wait(lambda: a.ended, "the end")
+        self.assertEqual(a.paired["way"], "uni-wifi")
+        self.assertEqual(lane.state, "paired")
         import plistlib
         with open(os.path.join(self.lab.dir, "pairing.plist"), "rb") as f:
-            record = plistlib.load(f)
-        self.assertEqual(record["peer_name"], "Test iPhone")
-        self.assertEqual(len(record["private_key"]), 32)
-        self.assertEqual(record["public_key"], crypto_public(record["private_key"]))
-        with open(os.path.join(self.lab.dir, "pairing-remote-only.plist"), "rb") as f:
-            self.assertEqual(set(plistlib.load(f)), {"public_key", "private_key", "identifier", "alt_irk"})
+            rec = plistlib.load(f)
+        self.assertEqual(rec["identifier"], lane.identity.identifier)
+        self.assertEqual(len(os.listdir(os.path.join(self.lab.dir, "pairings"))), 1)
+        time.sleep(0.3)
+        ttls = {}
+        for name, entries in self.announced().items():
+            ttls[name] = {e[0] for e in entries}
+        self.assertIn(0, ttls["BariStore uni-lo"])   # the goodbye
+        self.assertIn(0, ttls["BariStore uni-wifi"])
+        self.assertFalse(os.path.exists(os.path.join(self.lab.dir, "live.json")))
         self.assertEqual(self.lab.board.state, "paired")
-        self.wait(lambda: run.ended, "the run's end")
-        entry = [r for r in self.lab.results if r.get("id") == run.id][-1]
-        self.assertTrue(entry["paired"])
 
-    def test_wrong_code_gets_a_new_code(self):
-        run = self.lab.start("listen", {})
-        d = mock_device.Device("127.0.0.1", run.port)
-        d.start()
-        self.wait(lambda: run.code, "the code")
-        first = run.code
-        result = d.finish("000000" if first != "000000" else "111111")
+    def test_a_new_attempt_never_reuses_an_identity(self):
+        a = self.lab.start("announce", ["uni-lo"], {})
+        first = a.lanes[0].identity.identifier
+        b = self.lab.start("announce", ["uni-lo"], {})
+        self.assertNotEqual(first, b.lanes[0].identity.identifier)
+        self.assertEqual(a.status, "stopped")
+        kept = self.lab.start("announce", ["uni-lo"], {"identity": "keep"})
+        again = self.lab.start("announce", ["uni-lo"], {"identity": "keep"})
+        self.assertEqual(kept.lanes[0].identity.identifier, again.lanes[0].identity.identifier)
+
+    def test_pair_verify_is_reported(self):
+        a = self.lab.start("announce", ["uni-lo"], {})
+        lane = a.lanes[0]
+        d = mock_device.Device("127.0.0.1", lane.port)
+        d.send({"request": {"_0": {"handshake": {"_0": {"wireProtocolVersion": 26,
+                                                        "hostOptions": {"attemptPairVerify": True}}}}}})
+        wait(lambda: lane.verify_asked == 1, "pair-verify noted")
         d.close()
-        self.assertIn("error", result)
-        self.wait(lambda: self.lab.board.state == "wrong", "wrong code on the board")
-        result = mock_device.pair("127.0.0.1", run.port, lambda: self.wait(lambda: run.attempt == 2, "2nd code") or run.code)
-        self.assertEqual(result["info"]["name"] if "info" in result else "", result["info"]["name"])
-        self.wait(lambda: run.paired, "paired on the second try")
-        self.assertEqual(run.attempt, 2)
+        self.assertTrue(any("pair-verify" in e["text"] for e in a.events))
+
+    def test_wrong_code_then_a_new_one(self):
+        a = self.lab.start("announce", ["uni-lo"], {})
+        port = a.lanes[0].port
+        d = mock_device.Device("127.0.0.1", port)
+        d.start()
+        wait(lambda: a.code, "code")
+        self.assertIn("error", d.finish("000000" if a.code != "000000" else "111111"))
+        d.close()
+        mock_device.pair("127.0.0.1", port, lambda: wait(lambda: a.tries == 2, "second code") or a.code)
+        wait(lambda: a.paired, "paired")
 
     def test_code_ahead(self):
-        run = self.lab.start("listen", {"code_mode": "ahead"})
+        a = self.lab.start("announce", ["uni-lo"], {"code_mode": "ahead"})
         self.assertEqual(self.lab.board.state, "code")
-        ahead = run.code
-        self.assertEqual(len(ahead), 6)
-        mock_device.pair("127.0.0.1", run.port, lambda: ahead)
-        self.wait(lambda: run.paired, "paired")
-        self.assertEqual(run.code, ahead)
+        mock_device.pair("127.0.0.1", a.lanes[0].port, lambda: a.code)
+        wait(lambda: a.paired, "paired")
 
-    def test_announcing_run_reaches_the_responder_and_withdraws(self):
-        responder = FakeResponder.__new__(FakeResponder)
-        run = self.lab.start("uni-lo", {"interval": 1})
-        self.assertEqual(run.status, "announcing")
-        self.wait(lambda: run.transports[0].stats.sent >= 3, "three sends")
-        d = mock_device.Device("127.0.0.1", run.port)
-        d.start()
-        self.wait(lambda: run.connections == 1, "the connection")
-        self.assertIn("127.0.0.1", run.device_from)
-        d.close()
-        self.lab.stop()
-        self.wait(lambda: run.status == "stopped", "stop")
-        summary = run.summary()
-        self.assertEqual(summary["connections"], 1)
-        self.assertEqual(summary["transports"][0]["id"], "uni-lo")
-        self.assertTrue(any("announcement withdrawn" in e["text"] for e in summary["events"]))
+    def test_listen_only(self):
+        a = self.lab.start("listen", [], {})
+        self.assertEqual(a.status, "listening")
+        mock_device.pair("127.0.0.1", a.lanes[0].port, lambda: wait(lambda: a.code, "code") or a.code)
+        wait(lambda: a.paired, "paired")
 
-    def test_verdict_is_saved(self):
-        run = self.lab.start("listen", {})
-        self.assertTrue(self.lab.set_verdict(run.id, "seen"))
-        self.lab.stop()
-        self.wait(lambda: run.status == "stopped", "stop")
-        self.assertEqual([r for r in self.lab.results if r.get("id") == run.id][-1]["verdict"], "seen")
-        with open(os.path.join(self.lab.dir, "results.jsonl")) as f:
-            self.assertTrue(any('"verdict": "seen"' in line for line in f))
+    def test_leftovers_are_withdrawn_at_the_next_start(self):
+        a = self.lab.start("announce", ["uni-lo"], {})
+        name = a.lanes[0].name
+        a.stop_flag.set()                  # as if a-Shell had been closed: no goodbye
+        a.thread.join(5)
+        with open(os.path.join(self.lab.dir, "live.json"), "w") as f:
+            json.dump(a.live_records(), f)
+        self.responder.heard.clear()
+        core.Lab()                         # the next start
+        self.assertIn(0, {e[0] for e in self.announced().get(name, [])})
+        self.assertFalse(os.path.exists(os.path.join(self.lab.dir, "live.json")))
 
+    def test_a_suspension_is_put_on_the_attempt(self):
+        a = self.lab.start("announce", ["uni-lo"], {})
+        self.lab.note_gap(23.0)
+        self.assertEqual(a.suspended, 23.0)
+        self.assertTrue(any("suspended" in e["text"] for e in a.events))
 
-def crypto_public(seed):
-    from pairlab import crypto
-    return crypto.ed25519_public(seed)
-
-
-class Server(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.lab = core.Lab()
-        cls.srv = server.Server(cls.lab, 0)
-        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
-        cls.base = "http://127.0.0.1:%d" % cls.srv.port
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.lab.stop()
-        cls.lab.pip.stop()
-        cls.srv.shutdown()
-
-    def test_page_and_state(self):
-        page = http(self.base, "/", raw=True)
-        self.assertIn(b"BariStore Pairing Lab", page)
-        state = http(self.base, "/api/state")
-        self.assertEqual({e["group"] for e in state["experiments"]},
-                         {"multicast", "broadcast", "unicast", "vpn", "reverse", "system", "combined"})
-        self.assertIn("classic", state["shapes"])
-
-    def test_post_needs_the_header_and_a_local_host(self):
-        req = urllib.request.Request(self.base + "/api/stop", data=b"{}")
-        with self.assertRaises(urllib.error.HTTPError) as cm:
-            urllib.request.urlopen(req)
-        self.assertEqual(cm.exception.code, 403)
-        req = urllib.request.Request(self.base + "/api/state", headers={"Host": "evil.example"})
-        with self.assertRaises(urllib.error.HTTPError) as cm:
-            urllib.request.urlopen(req)
-        self.assertEqual(cm.exception.code, 403)
-
-    def test_start_pair_and_download(self):
-        r = http(self.base, "/api/start", {"experiment": "listen", "options": {"code_mode": "ahead"}})
-        self.assertTrue(r["ok"])
-        state = http(self.base, "/api/state")
-        port = state["run"]["port"]
-        code = state["board"]["code"]
-        mock_device.pair("127.0.0.1", port, lambda: code)
-        end = time.time() + 10
-        while time.time() < end and not http(self.base, "/api/state")["has_pairing"]:
-            time.sleep(0.1)
-        self.assertIn(b"peer_name", http(self.base, "/api/pairing.plist", raw=True))
-        self.assertEqual(http(self.base, "/api/state")["board"]["state"], "paired")
-
-    def test_probe_runs_in_the_background(self):
-        self.assertTrue(http(self.base, "/api/probe", {})["ok"])
-        end = time.time() + 120
-        while time.time() < end:
-            s = http(self.base, "/api/state")
-            if s["probe"] and not s["probe"]["running"]:
-                break
-            time.sleep(0.2)
-        ids = [r["id"] for r in s["probe"]["results"]]
-        self.assertEqual(ids, transports.all_ids(self.lab.ctx))
-        self.assertEqual(set(s["probe"]["diag"]), {"vpn", "device", "rx"})
-        self.assertTrue(all("cache" in r for r in s["probe"]["results"]))
-
-    def test_test_code_and_channels(self):
-        http(self.base, "/api/display", {"channels": {"say": False, "terminal": False}})
-        http(self.base, "/api/test-code", {"code": "123456"})
-        b = http(self.base, "/api/state")["board"]
-        self.assertEqual((b["state"], b["code"], b["tone"]), ("code", "123456", "code"))
-        self.assertEqual(b["lines"][1], ["123456", 8])
-        http(self.base, "/api/test-code", {"clear": True})
-        self.assertEqual(http(self.base, "/api/state")["board"]["state"], "idle")
-
-    def test_live_video_over_http(self):
-        http(self.base, "/api/display", {"channels": {"say": False, "terminal": False}})
-        self.lab.pip.stream = hls.Stream(self.lab.board.pip_lines)
-        self.lab.pip.stream.start()
-        try:
-            playlist = http(self.base, "/pip/live.m3u8", raw=True).decode()
-            self.assertTrue(playlist.startswith("#EXTM3U"))
-            segs = [l for l in playlist.splitlines() if l.endswith(".ts")]
-            self.assertGreaterEqual(len(segs), 4)
-            data = http(self.base, "/pip/" + segs[0], raw=True)
-            self.assertEqual(len(data) % 188, 0)
-            self.assertTrue(all(data[i] == 0x47 for i in range(0, len(data), 188)))
-            self.assertEqual(http(self.base, "/pip/master.m3u8", raw=True).decode().splitlines()[-1], "live.m3u8")
-        finally:
-            self.lab.pip.stop()
+    def test_all_skips_what_the_check_saw_refused(self):
+        self.lab.check = {"results": [{"id": "uni-wifi", "send": "EHOSTUNREACH (65) No route to host"}]}
+        a = self.lab.start("all", [], {})
+        tags = [l.tag for l in a.lanes]
+        self.assertNotIn("uni-wifi", tags)
+        self.assertIn("uni-lo", tags)
+        self.assertNotIn("rawip", tags)
 
 
 class Dial(unittest.TestCase):
@@ -388,10 +377,13 @@ class Dial(unittest.TestCase):
             c.finish("000000", salt, b)
 
     def test_a_dial_run_waits_for_the_code_and_pairs(self):
+        os.environ["LAB_DATA"] = tempfile.mkdtemp(prefix="lab-dial-")
         lab = core.Lab()
         lab.board.channels.update(say=False, terminal=False)
+        lab.info = LOOP
+        lab.ctx = transports.Context(LOOP)
         srv, _ = self.device("135790")
-        run = lab.start("dial", {"port": srv.getsockname()[1]})
+        run = lab.start("dial", [], {"port": srv.getsockname()[1]})
         end = time.time() + 15
         while time.time() < end and run.status != "needs_pin":
             time.sleep(0.05)
@@ -430,10 +422,7 @@ class Catalogue(unittest.TestCase):
             self.assertIn(want, ids)
         self.assertNotIn("uni4:en0:192.168.1.127", ids)
         self.assertEqual(ctx.vpn_peer, "10.7.0.1")
-        e = experiments.catalogue(ctx)
-        self.assertEqual({x["group"] for x in e}, {g[0] for g in experiments.GROUPS})
-        shot = [x for x in e if x["id"] == "shotgun"][0]
-        self.assertEqual(shot["transports"][-1], "dnssd")
+        self.assertEqual(transports.short(transports.build("uni4:pdp_ip0:10.158.20.15", ctx)), "u4 pdp_ip0")
 
     def test_netinfo_finds_a_tunnel_at_10_7_1_1(self):
         text = ("utun3: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1500\n\tinet 10.7.1.1 --> 10.7.1.2 netmask 0xffffff00\n"
@@ -447,23 +436,73 @@ class Catalogue(unittest.TestCase):
         self.assertEqual(info["vpn"], {"iface": "utun3", "addr": "10.7.1.1", "peer": "10.7.1.2"})
         self.assertEqual(transports.Context(info).vpn_peer, "10.7.1.2")
 
-    def test_cache_probe_reports_what_the_system_resolves(self):
-        ctx = transports.Context({"wifi": {"iface": "lo", "addr": "127.0.0.1", "mask": "255.0.0.0",
-                                           "broadcast": "127.255.255.255", "ifindex": 1}, "vpn": None, "v6": None})
-        responder = FakeResponder()
-        responder.start()
-        orig = mdns.resolve
-        mdns.resolve = lambda host, timeout=2.5: (True, ["127.0.0.1"]) if host.startswith("bp-") else (False, "x")
+
+class Server(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ["LAB_DATA"] = tempfile.mkdtemp(prefix="lab-srv-")
+        cls.lab = core.Lab()
+        cls.lab.board.channels.update(say=False, terminal=False)
+        cls.lab.info = LOOP
+        cls.lab.ctx = transports.Context(LOOP)
+        cls.srv = server.Server(cls.lab, 0)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.base = "http://127.0.0.1:%d" % cls.srv.port
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.lab.stop()
+        cls.srv.shutdown()
+
+    def test_page_state_and_guard(self):
+        self.assertIn(b"BariStore Pairing Lab", http(self.base, "/", raw=True))
+        s = http(self.base, "/api/state")
+        self.assertIn("uni-lo", [m["id"] for m in s["methods"]])
+        req = urllib.request.Request(self.base + "/api/stop", data=b"{}")
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            urllib.request.urlopen(req)
+        self.assertEqual(cm.exception.code, 403)
+
+    def test_start_pair_report_and_copy(self):
+        http(self.base, "/api/start", {"kind": "announce", "ids": ["uni-lo"], "options": {"code_mode": "ahead"}})
+        s = http(self.base, "/api/state")
+        lane = s["attempt"]["lanes"][0]
+        mock_device.pair("127.0.0.1", lane["port"], lambda: s["board"]["code"])
+        wait(lambda: http(self.base, "/api/state")["has_pairing"], "pairing saved")
+        self.assertIn(b"peer_name", http(self.base, "/api/pairing.plist", raw=True))
+        report = http(self.base, "/api/report.txt", raw=True).decode()
+        self.assertIn("uni-lo", report)
+        self.assertIn("PAIRED", report)
+        r = http(self.base, "/api/copy", {"what": "report"})
+        self.assertTrue(os.path.exists(r["file"]))
+        self.assertGreater(r["chars"], 100)
+
+    def test_alive_and_display(self):
+        http(self.base, "/api/alive", {"audio": True, "pip": "picture-in-picture", "visible": False})
+        http(self.base, "/api/display", {"pip_mode": "off", "channels": {"say": False}})
+        s = http(self.base, "/api/state")
+        self.assertEqual((s["page"]["audio"], s["board"]["pip_mode"]), (True, "off"))
+        http(self.base, "/api/test-code", {})
+        self.assertEqual(http(self.base, "/api/state")["board"]["state"], "code")
+
+    def test_check_runs_in_the_background(self):
+        self.assertTrue(http(self.base, "/api/check", {})["ok"])
+        wait(lambda: not http(self.base, "/api/state")["checking"], "check done", 120)
+        s = http(self.base, "/api/state")
+        self.assertEqual([r["id"] for r in s["check"]["results"]], transports.all_ids(self.lab.ctx))
+        self.assertEqual(set(s["check"]["diag"]), {"vpn", "device", "rx"})
+
+    def test_live_video_over_http(self):
+        self.lab.pip.stream = hls.Stream(self.lab.board.pip_lines)
+        self.lab.pip.stream.start()
         try:
-            r = transports.build("uni-lo", ctx).probe(0.5)
+            playlist = http(self.base, "/pip/live.m3u8", raw=True).decode()
+            seg = [l for l in playlist.splitlines() if l.endswith(".ts")][0]
+            data = http(self.base, "/pip/" + seg, raw=True)
+            self.assertTrue(all(data[i] == 0x47 for i in range(0, len(data), 188)))
+            self.assertEqual(self.lab.pip.counts["segment"], 1)
         finally:
-            mdns.resolve = orig
-            responder.stop = True
-        self.assertEqual((r["send"], r["cache_ok"]), ("ok", True))
-        self.assertIn("127.0.0.1", r["cache"])
-        # the announcement and its goodbye reached the responder
-        time.sleep(0.3)
-        self.assertTrue(any(mdns.parse(p)[2][0][4] == 0 for p in responder.heard))
+            self.lab.pip.stop()
 
 
 @unittest.skipUnless(shutil.which("ffprobe") and shutil.which("ffmpeg"), "no ffmpeg")

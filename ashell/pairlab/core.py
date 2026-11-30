@@ -1,21 +1,17 @@
-"""The lab itself: the network as this device sees it, the runs (an
-announcement plus a pairing listener), probes, the board, the results."""
+"""The lab: the network as this device sees it, attempts, checks, the board
+the code is shown on, a watch on a-Shell being suspended, the report."""
 
 import json
 import os
 import platform
-import random
-import select
-import socket
 import sys
 import threading
 import time
 
-from . import VERSION, controller, crypto, diag, display, experiments, identity, mdns, netinfo, pairing, transports
+from . import VERSION, attempt, crypto, diag, display, mdns, netinfo, probe, transports
 
-DISPLAY_NAME_DEFAULT = "BariStore"
-DEFAULTS = {"shape": "classic", "addr": "auto", "custom_addr": "", "interval": 5, "name": DISPLAY_NAME_DEFAULT,
-            "code_mode": "m1", "port": 0, "ip": "", "ttl": mdns.TTL}
+DEFAULTS = {"name": "BariStore", "tag_names": True, "identity": "fresh", "ttl": 120, "interval": 3,
+            "shape": "classic", "addr": "auto", "custom_addr": "", "code_mode": "m1", "port": 0, "ip": ""}
 
 
 def data_dir():
@@ -43,355 +39,27 @@ class Log:
         line = "%s %s" % (time.strftime("%H:%M:%S"), text)
         with self.lock:
             self.lines.append(line)
-            del self.lines[:-300]
+            del self.lines[:-400]
             try:
                 with open(self.path, "a") as f:
                     f.write(line + "\n")
             except OSError:
                 pass
 
-    def tail(self, n=120):
+    def tail(self, n=150):
         with self.lock:
             return list(self.lines[-n:])
 
 
 def env_info():
     info = {"python": sys.version.split()[0], "platform": platform.platform(), "machine": platform.machine(),
-            "crypto": crypto.BACKEND, "home": os.path.expanduser("~"), "cwd": os.getcwd(),
-            "a_shell": bool(os.environ.get("APPDIR")), "hostname": netinfo.hostname(), "lab": VERSION}
-    try:
-        info["ios"] = str(platform.ios_ver().release) if hasattr(platform, "ios_ver") and platform.ios_ver().release \
-            else ""
-    except Exception:
-        info["ios"] = ""
+            "crypto": crypto.BACKEND, "a_shell": bool(os.environ.get("APPDIR")), "lab": VERSION}
     try:
         import ctypes  # noqa: F401
         info["ctypes"] = True
     except ImportError:
         info["ctypes"] = False
     return info
-
-
-def new_code():
-    return "%06d" % random.SystemRandom().randrange(1000000)
-
-
-class Run:
-    """One experiment started: a listener for the device, transports that
-    announce, and the pairing conversations that follow."""
-
-    def __init__(self, lab, exp, options):
-        self.lab, self.exp, self.options = lab, exp, options
-        self.id = time.strftime("%Y%m%d-%H%M%S")
-        self.started = time.time()
-        self.status = "starting"
-        self.events = []
-        self.transports = []
-        self.listener = None
-        self.port = 0
-        self.stop_flag = threading.Event()
-        self.thread = None
-        self.connections = 0
-        self.device_from = []
-        self.paired = None
-        self.code = ""
-        self.attempt = 0
-        self.verdict = None
-        self.note = ""
-        self.announcement = None
-        self.rounds = 0
-        self.ended = None
-        self.cache = None
-        self._cache_busy = False
-        self._cache_due = 0.0
-        self.pin = None
-        self.pin_event = threading.Event()
-
-    # -- events ---------------------------------------------------------------
-
-    def event(self, kind, text):
-        self.events.append({"t": round(time.time() - self.started, 1), "kind": kind, "text": text})
-        del self.events[:-300]
-        self.lab.log("[%s] %s" % (self.exp["id"], text))
-
-    # -- set up ---------------------------------------------------------------
-
-    def _addresses(self):
-        ctx, o = self.lab.ctx, self.options
-        vpn = ctx.vpn_peer
-        mode = o["addr"]
-        if mode == "custom":
-            return [a.strip() for a in o["custom_addr"].replace(",", " ").split() if a.strip()]
-        if mode == "vpn":
-            return [vpn]
-        if mode == "both":
-            return ([ctx.ip] if ctx.ip else []) + [vpn]
-        if mode == "wifi":
-            return [ctx.ip] if ctx.ip else []
-        return [ctx.ip] if ctx.ip else [vpn]
-
-    def start(self):
-        lab, o = self.lab, self.options
-        self.identity = identity.HostIdentity.load_or_create(os.path.join(lab.dir, "host.plist"))
-        if self.exp.get("mode") == "dial":
-            self.status = "dialling"
-            lab.board.set("waiting", text="dial")
-            self.thread = threading.Thread(target=self._dial, daemon=True)
-            self.thread.start()
-            return
-        self.listener = self._listen(int(o["port"] or 0))
-        self.port = self.listener.getsockname()[1]
-        for tid in self.exp["transports"]:
-            t = transports.build(tid, lab.ctx)
-            why = t.available()
-            if why:
-                self.event("warn", "%s skipped: %s" % (t.title, why))
-                continue
-            try:
-                t.open()
-            except OSError as e:
-                self.event("err", "%s: cannot open: %s" % (t.title, transports.err_text(e)))
-                t.stats.fail("open failed: " + transports.err_text(e))
-            self.transports.append(t)
-        if self.exp["transports"] and not any(t.opened or t.id == "dnssd" for t in self.transports):
-            self.event("err", "nothing could be opened: the announcement cannot go out")
-        addrs = self._addresses()
-        v6 = [lab.ctx.v6] if lab.ctx.v6 and o["shape"] == "dual" else []
-        label = "baristore-" + self.identity.identifier.lower().replace("-", "")[:8]
-        self.announcement = mdns.Announcement(
-            identity.SERVICE_TYPE + ".local", self.identity.identifier,
-            label + ".local", addrs, self.port, self.identity.txt(o["name"]), v6)
-        self.event("info", "listening on port %d; A record %s; shape %s" % (self.port, ", ".join(addrs) or "none",
-                                                                           o["shape"]))
-        if o["code_mode"] == "ahead":
-            self._issue_code(ahead=True)
-        else:
-            lab.board.set("waiting", text=self.exp["id"])
-        self.status = "announcing" if self.transports else "listening"
-        self.thread = threading.Thread(target=self._loop, daemon=True)
-        self.thread.start()
-
-    def _listen(self, port):
-        """A TCP listener on every address (IPv6 dual-stack when this device
-        has IPv6, else IPv4), on `port` or a random port in 49200-61199."""
-        ports = [port] if port else [random.randint(49200, 61199) for _ in range(30)]
-        last = None
-        for p in ports:
-            if p == 62078:
-                continue
-            for family in (socket.AF_INET6, socket.AF_INET):
-                s = None
-                try:
-                    s = socket.socket(family, socket.SOCK_STREAM)
-                    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                    if family == socket.AF_INET6:
-                        s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
-                        s.bind(("::", p))
-                    else:
-                        s.bind(("0.0.0.0", p))
-                    s.listen(4)
-                    s.setblocking(False)
-                    return s
-                except OSError as e:
-                    last = e
-                    if s is not None:
-                        s.close()
-        raise OSError("cannot listen: %s" % transports.err_text(last))
-
-    # -- the loop ---------------------------------------------------------------
-
-    def _announce(self):
-        o = self.options
-        self.rounds += 1
-        summary = []
-        for t in self.transports:
-            if not t.opened and t.id != "dnssd":
-                continue
-            err = t.announce(self.announcement, o["shape"], int(o["ttl"]))
-            summary.append("%s %s" % (t.id, err or "ok"))
-        if summary and (self.rounds <= 3 or self.rounds % 6 == 0):
-            self.event("send", "round %d: %s" % (self.rounds, "; ".join(summary)))
-
-    def _loop(self):
-        interval = max(1.0, float(self.options["interval"]))
-        due = 0.0
-        quick = 0
-        try:
-            while not self.stop_flag.is_set():
-                now = time.time()
-                if self.transports and now >= due:
-                    self._announce()
-                    quick += 1
-                    due = now + (0.4 if quick < 3 else interval)
-                if (self.transports and quick >= 3 and not self._cache_busy and now >= self._cache_due
-                        and self.announcement.addresses):
-                    self._cache_busy = True
-                    self._cache_due = now + 8
-                    threading.Thread(target=self._check_cache, daemon=True).start()
-                for t in self.transports:
-                    try:
-                        heard = t.poll(self.announcement, self.options["shape"], 0.0)
-                    except Exception as e:
-                        heard = []
-                        t.stats.fail("poll: %s" % e)
-                    for data, addr in heard or []:
-                        if data in [p for p in self.announcement.packets(int(self.options["ttl"]),
-                                                                          self.options["shape"])]:
-                            continue
-                        self.event("rx", "%s heard %s from %s" % (t.id, mdns.describe(data), addr[0]))
-                try:
-                    ready = select.select([self.listener], [], [], 0.2)[0]
-                except (OSError, ValueError):
-                    break
-                if ready:
-                    try:
-                        conn, addr = self.listener.accept()
-                    except OSError:
-                        continue
-                    self.connections += 1
-                    self.device_from.append(addr[0])
-                    self.status = "connected"
-                    self.event("ok", "the device connected from %s (connection %d)" % (addr[0], self.connections))
-                    self.lab.board.set("connected")
-                    threading.Thread(target=self._session, args=(conn, addr, self.connections), daemon=True).start()
-        finally:
-            self._close()
-
-    def _dial(self):
-        """The other way round: connect to the device's pairing service and
-        pair as the controller. The code it asks for comes through the page."""
-        lab, o = self.lab, self.options
-        ctx = lab.ctx
-        port = int(o["port"] or 49152)
-        hosts = [ctx.vpn_peer, "10.7.0.1", ctx.ip, "127.0.0.1"]
-        hosts = [h for h in dict.fromkeys(hosts) if h]
-        c = controller.Controller(self.identity, o["name"], lambda t: self.event("pair", t))
-        try:
-            c.connect(hosts, port)
-            salt, big_b = c.start()
-            self.status = "needs_pin"
-            lab.board.set("pin")
-            self.event("code", "the device asks for a code: type the one it shows below")
-            if not self.pin_event.wait(300):
-                raise controller.DialError("no code typed within 5 minutes")
-            if self.stop_flag.is_set():
-                raise controller.DialError("stopped")
-            self.status = "dialling"
-            peer = c.finish(self.pin, salt, big_b)
-            self._paired(peer)
-        except controller.DialError as e:
-            self.event("err", str(e))
-            lab.board.set("failed", text="dial")
-        except (OSError, ValueError) as e:
-            self.event("err", "dial: %s" % e)
-            lab.board.set("failed", text="dial")
-        finally:
-            c.close()
-            if not self.paired:
-                self.status = "stopped"
-            self.ended = time.time()
-            lab.finish(self)
-
-    def _check_cache(self):
-        """Resolves our made-up host name: an answer means mDNSResponder took
-        the announcement into its cache (mdns.resolve)."""
-        host = self.announcement.host
-        ok, detail = mdns.resolve(host, 2.5)
-        text = ("resolved to %s" % ", ".join(detail)) if ok else "not resolved: %s" % detail
-        if self.cache is None or self.cache["ok"] != ok:
-            self.event("ok" if ok else "warn", "mDNSResponder cache: %s %s" % (host, text))
-        self.cache = {"ok": ok, "detail": text, "at": time.time()}
-        self._cache_busy = False
-
-    def _issue_code(self, ahead=False):
-        self.code = new_code()
-        self.attempt += 1
-        self.lab.board.set("code", self.code)
-        self.event("code", "pairing code %s %s (try %d)" % (self.code[:3], self.code[3:], self.attempt))
-        return self.code
-
-    def _session(self, conn, addr, number):
-        conn.setblocking(True)
-        conn.settimeout(300)
-        host = pairing.PairableHost(conn, self.identity, self.options["name"],
-                                    lambda line: self.event("pair", line))
-
-        def issue():
-            if self.options["code_mode"] == "ahead" and self.code:
-                self.event("code", "the code shown ahead stands: %s %s" % (self.code[:3], self.code[3:]))
-                return self.code
-            return self._issue_code()
-
-        try:
-            peer = host.accept(issue)
-        except pairing.WrongCode:
-            self.event("err", "wrong code typed on the device")
-            if self.options["code_mode"] == "ahead":
-                self._issue_code(ahead=True)
-                self.lab.board.set("wrong")
-                time.sleep(2)
-                self.lab.board.set("code", self.code)
-            else:
-                self.lab.board.set("wrong")
-        except (pairing.PairError, OSError, ValueError) as e:
-            self.event("err", "connection %d ended: %s" % (number, e))
-        else:
-            self._paired(peer)
-        finally:
-            try:
-                conn.close()
-            except OSError:
-                pass
-
-    def _paired(self, peer):
-        lab = self.lab
-        os.makedirs(lab.dir, exist_ok=True)
-        full = identity.record_xml(self.identity, peer)
-        identity.write_private(os.path.join(lab.dir, "pairing.plist"), full)
-        identity.write_private(os.path.join(lab.dir, "pairing-remote-only.plist"),
-                               identity.remote_only_xml(self.identity))
-        self.paired = {"name": peer.name, "model": peer.model, "udid": peer.udid, "at": time.time()}
-        self.status = "paired"
-        self.event("ok", "PAIRED with %s (%s); pairing.plist written to %s" % (peer.name, peer.model, lab.dir))
-        lab.board.set("paired", text=peer.name)
-        self.stop_flag.set()
-
-    def _close(self):
-        for t in self.transports:
-            try:
-                t.close(self.announcement, self.options["shape"])
-            except Exception:
-                pass
-        if self.listener:
-            try:
-                self.listener.close()
-            except OSError:
-                pass
-        if self.transports:
-            self.event("info", "announcement withdrawn")
-        if self.status not in ("paired",):
-            self.status = "stopped"
-        self.ended = time.time()
-        self.lab.finish(self)
-
-    def stop(self):
-        self.stop_flag.set()
-        self.pin_event.set()
-        if self.thread:
-            self.thread.join(5)
-
-    # -- reporting --------------------------------------------------------------
-
-    def summary(self):
-        return {"id": self.id, "experiment": self.exp["id"], "title": self.exp["title"], "options": self.options,
-                "status": self.status, "port": self.port, "started": self.started, "ended": self.ended,
-                "addresses": self.announcement.addresses if self.announcement else [],
-                "connections": self.connections, "device_from": sorted(set(self.device_from)),
-                "paired": self.paired, "code": self.code, "verdict": self.verdict, "note": self.note,
-                "cache": self.cache, "needs_pin": self.status == "needs_pin",
-                "transports": [{"id": t.id, "title": t.title, "target": t.target(), "opened": t.opened,
-                                **t.stats.as_dict()} for t in self.transports],
-                "events": self.events[-60:]}
 
 
 class Lab:
@@ -403,14 +71,18 @@ class Lab:
         self.pip = display.Pip(self.board, self.dir, self.log)
         self.env = env_info()
         self.lock = threading.RLock()
-        self.run = None
-        self.probing = False
-        self.probes = None
+        self.attempt = None
+        self.checking = False
+        self.check = None
         self.server_port = 0
+        self.page = {}
+        self.suspensions = []
         self.results = self._load_results()
         self.info = {}
         self.ctx = None
         self.scan()
+        self._sweep()
+        threading.Thread(target=self._watch, daemon=True).start()
 
     # -- network ----------------------------------------------------------------
 
@@ -419,153 +91,199 @@ class Lab:
         self.ctx = transports.Context(self.info, ip or None)
         w, v = self.info.get("wifi"), self.info.get("vpn")
         self.log("network: Wi-Fi %s, LocalDevVPN %s, IPv6 %s (ifconfig via %s)" % (
-            (w or {}).get("addr", "none"), (v or {}).get("addr", "off"), self.info.get("v6") or "none",
-            self.info.get("how")))
+            (w or {}).get("addr", "none"), ("%s -> %s" % (v["addr"], v["peer"])) if v else "not seen",
+            self.info.get("v6") or "none", self.info.get("how")))
 
-    def net_summary(self):
+    def net(self):
         i = self.info
-        return {"wifi": i.get("wifi"), "vpn": i.get("vpn"), "v6": i.get("v6"), "route": i.get("route"),
-                "how": i.get("how"), "interfaces": [{"name": x["name"], "inet": [
-                    e["addr"] + (" -> " + e["peer"] if e["peer"] else "") for e in x["inet"]],
-                    "inet6": x["inet6"][:3]} for x in i.get("interfaces", []) if x["inet"] or x["inet6"]]}
+        return {"wifi": i.get("wifi"), "vpn": i.get("vpn"), "v6": i.get("v6"), "how": i.get("how"),
+                "interfaces": [{"name": x["name"], "inet": [e["addr"] + (" -> " + e["peer"] if e["peer"] else "")
+                                                            for e in x["inet"]], "inet6": x["inet6"][:3]}
+                               for x in i.get("interfaces", []) if x["inet"] or x["inet6"]]}
 
-    # -- experiments ------------------------------------------------------------
+    # -- left-over announcements ------------------------------------------------------
 
-    def _probe_by_id(self):
-        out = {}
-        for r in (self.probes or {}).get("results", []):
-            out[r["id"]] = r
-        return out
+    def _live_path(self):
+        return os.path.join(self.dir, "live.json")
 
-    def catalogue(self):
-        probed = self._probe_by_id()
+    def remember_live(self, att):
+        try:
+            with open(self._live_path(), "w") as f:
+                json.dump(att.live_records(), f)
+        except OSError:
+            pass
+
+    def forget_live(self, att):
+        try:
+            os.remove(self._live_path())
+        except OSError:
+            pass
+
+    def _sweep(self):
+        records = attempt.load_live(self._live_path())
+        if records:
+            n = attempt.sweep(self, records)
+            self.log("start: %d names an earlier run left announced, withdrawn (%d goodbyes)" % (len(records), n))
+            self.forget_live(None)
+
+    # -- a-Shell suspended? -------------------------------------------------------------
+
+    def _watch(self):
+        """A second that took much longer: iOS stopped a-Shell (it was in the
+        background playing nothing). Announcements stopped meanwhile, and the
+        listener answered nobody."""
+        last = time.time()
+        while True:
+            time.sleep(1.0)
+            now = time.time()
+            gap = now - last - 1.0
+            last = now
+            if gap > 2.5:
+                self.note_gap(gap, now)
+
+    def note_gap(self, gap, now=None):
+        self.suspensions.append({"at": now or time.time(), "seconds": round(gap, 1)})
+        del self.suspensions[:-20]
+        a = self.attempt
+        text = "a-Shell was suspended for %.0f s: nothing was announced and no connection answered" % gap
+        if a and a.live():
+            a.suspended += gap
+            a.event("warn", text + " (keep the sound or Picture in Picture going)")
+        else:
+            self.log(text)
+
+    def page_alive(self, body):
+        self.page = {"audio": bool(body.get("audio")), "pip": str(body.get("pip", ""))[:40],
+                     "visible": bool(body.get("visible")), "at": time.time()}
+
+    # -- attempts -------------------------------------------------------------------------
+
+    def options(self, given):
+        o = dict(DEFAULTS)
+        o.update({k: v for k, v in (given or {}).items() if k in DEFAULTS})
+        if o["shape"] not in mdns.SHAPES:
+            o["shape"] = "classic"
+        o["ttl"] = max(10, min(4500, int(o["ttl"] or 120)))
+        o["tag_names"] = bool(o["tag_names"])
+        return o
+
+    def methods(self):
+        """Every way, with what the last check said of it."""
+        checked = {r["id"]: r for r in (self.check or {}).get("results", [])}
         out = []
-        for e in experiments.catalogue(self.ctx):
-            reasons = []
-            usable = 0
-            for tid in e["transports"]:
-                why = transports.build(tid, self.ctx).available()
-                if why:
-                    reasons.append("%s: %s" % (tid, why))
-                else:
-                    usable += 1
-            item = dict(e)
-            item["usable"] = usable if e["transports"] else 1
-            item["unavailable"] = "; ".join(reasons) if e["transports"] and not usable else ""
-            item["partial"] = "; ".join(reasons) if e["transports"] and usable else ""
-            p = probed.get(e["id"]) if len(e["transports"]) == 1 else None
-            item["probe"] = p
-            item["through"] = bool(p and (p.get("replies") or p.get("cache_ok")))
-            out.append(item)
+        for spec in transports.specs(self.ctx):
+            out.append(self._method(spec["id"], spec["group"], spec["title"], spec["summary"], spec.get("short"),
+                                    checked.get(spec["id"])))
+        dn = transports.build("dnssd", self.ctx)
+        out.append(self._method("dnssd", "system", dn.title, dn.summary, None, checked.get("dnssd")))
+        out.append(self._method("rawip", "system", transports.RawIp.title, transports.RawIp.summary, None,
+                                checked.get("rawip")))
         return out
 
-    def start(self, experiment_id, options):
+    def _method(self, mid, group, title, summary, short, check):
+        t = transports.build(mid, self.ctx)
+        refused = bool(check and check.get("send") not in (None, "ok"))
+        return {"id": mid, "group": group, "title": title, "summary": summary, "short": short or mid,
+                "unavailable": t.available() or "", "check": check, "through": probe.got_through(check),
+                "refused": refused}
+
+    def start(self, kind, ids, options):
         with self.lock:
-            if self.run and self.run.status in ("starting", "announcing", "listening", "connected", "dialling",
-                                                "needs_pin"):
-                self.run.stop()
-            o = dict(DEFAULTS)
-            o.update({k: v for k, v in (options or {}).items() if k in DEFAULTS})
-            if o["shape"] not in mdns.SHAPES:
-                o["shape"] = "classic"
+            if self.attempt and self.attempt.live():
+                self.attempt.stop()
+            o = self.options(options)
             self.ctx = transports.Context(self.info, o["ip"] or None)
-            run = Run(self, experiments.get(self.ctx, experiment_id), o)
-            self.run = run
-            try:
-                run.start()
-            except OSError as e:
-                run.event("err", str(e))
-                run.status = "stopped"
-                run.ended = time.time()
+            if kind == "all":
+                # every way the last check did not see refused (all of them before any check)
+                ids = [m["id"] for m in self.methods() if not m["unavailable"] and not m["refused"]
+                       and m["id"] != "rawip"]
+                kind = "announce"
+            att = attempt.Attempt(self, kind, ids, o)
+            self.attempt = att
+            att.start()
             self._auto_pip()
-            return run
+            return att
 
     def _auto_pip(self):
-        """Every run starts the live video when `play` is the chosen
-        Picture in Picture (the web one starts from the tap on Start): it
-        shows the code the moment it is made and keeps a-Shell running behind
-        Settings."""
         mode = self.board.pip_mode
         if mode in ("http", "file") and not self.pip.running() and self.server_port:
-            threading.Thread(target=self.pip.start, args=(self.server_port, mode, self.board.pip_audio),
-                             daemon=True).start()
+            threading.Thread(target=self.pip.start, args=(self.server_port, mode, True), daemon=True).start()
 
     def stop(self):
         with self.lock:
-            if self.run:
-                self.run.stop()
-                self.board.set("idle")
+            if self.attempt and self.attempt.live():
+                self.attempt.stop()
+            self.board.set("idle")
 
     def submit_pin(self, pin):
-        with self.lock:
-            if self.run and self.run.status == "needs_pin" and pin.strip():
-                self.run.pin = pin.strip()
-                self.run.pin_event.set()
-                return True
+        a = self.attempt
+        if a and a.status == "needs_pin" and pin.strip():
+            a.pin = pin.strip()
+            a.pin_event.set()
+            return True
         return False
 
-    def finish(self, run):
-        self._save(run)
-
-    def set_verdict(self, run_id, verdict, note=""):
+    def set_verdict(self, att_id, verdict):
         with self.lock:
-            for run in [self.run] if self.run else []:
-                if run.id == run_id:
-                    run.verdict, run.note = verdict, note
-                    self._save(run, replace=True)
-                    return True
+            if self.attempt and self.attempt.id == att_id:
+                self.attempt.verdict = verdict
+                self.finish(self.attempt)
+                return True
             for r in self.results:
-                if r.get("id") == run_id:
-                    r["verdict"], r["note"] = verdict, note
+                if r.get("id") == att_id:
+                    r["verdict"] = verdict
                     self._rewrite()
                     return True
         return False
 
-    # -- probe --------------------------------------------------------------------
+    def finish(self, att):
+        entry = att.summary()
+        entry.update({"type": "attempt", "ts": time.time(), "net": self.net_brief()})
+        entry["events"] = entry["events"][-40:]
+        for i, r in enumerate(self.results):
+            if r.get("id") == att.id and r.get("type") == "attempt":
+                self.results[i] = entry
+                self._rewrite()
+                return
+        self._append(entry)
 
-    def probe(self):
+    # -- check ---------------------------------------------------------------------------
+
+    def run_check(self):
         with self.lock:
-            if self.probing:
+            if self.checking or (self.attempt and self.attempt.live()):
                 return False
-            self.probing = True
-        threading.Thread(target=self._probe, daemon=True).start()
+            self.checking = True
+        threading.Thread(target=self._check, daemon=True).start()
         return True
 
-    def _probe_one(self, tid, ctx):
-        t = transports.build(tid, ctx)
-        try:
-            r = t.probe()
-        except Exception as e:
-            r = {"id": tid, "title": t.title, "target": t.target(), "send": "error: %s" % e, "replies": 0,
-                 "echo": 0, "reply": "", "ms": None, "cache": "", "cache_ok": None}
-        self.log("probe %s: %s; answered %s; cache %s" % (tid, r["send"], r["replies"] or "no", r["cache"] or "-"))
-        return r
-
-    def _probe(self):
-        """Every transport at once (a few at a time), then the measurements
-        that are not announcements."""
+    def _check(self):
         ctx = self.ctx
         ids = transports.all_ids(ctx)
         results = {}
-        self.probes = {"running": True, "results": [], "diag": {}, "started": time.time(), "total": len(ids)}
+        self.check = {"running": True, "results": [], "diag": {}, "started": time.time(), "total": len(ids)}
+        queue = list(ids)
+        qlock = threading.Lock()
 
-        def work(tid):
-            results[tid] = self._probe_one(tid, ctx)
-            self.probes["results"] = [results[i] for i in ids if i in results]
+        def worker():
+            while True:
+                with qlock:
+                    if not queue:
+                        return
+                    tid = queue.pop(0)
+                t = transports.build(tid, ctx)
+                try:
+                    r = probe.probe_transport(t)
+                except Exception as e:
+                    r = transports.empty_result(t)
+                    r["send"] = "error: %s" % e
+                results[tid] = r
+                self.check["results"] = [results[i] for i in ids if i in results]
+                self.log("check %s: send %s, answered %s, cache %s" % (tid, r["send"], r["replies"],
+                                                                     r["cache"] or "-"))
 
         try:
-            queue = list(ids)
-            lock = threading.Lock()
-
-            def worker():
-                while True:
-                    with lock:
-                        if not queue:
-                            return
-                        tid = queue.pop(0)
-                    work(tid)
-
-            threads = [threading.Thread(target=worker, daemon=True) for _ in range(6)]
+            threads = [threading.Thread(target=worker, daemon=True) for _ in range(4)]
             for t in threads:
                 t.start()
             for t in threads:
@@ -573,18 +291,17 @@ class Lab:
             for name, fn in (("vpn", lambda: diag.vpn(ctx)), ("device", lambda: diag.device_services(ctx)),
                              ("rx", lambda: diag.multicast_receive(ctx))):
                 try:
-                    self.probes["diag"][name] = fn()
+                    self.check["diag"][name] = fn()
                 except Exception as e:
-                    self.probes["diag"][name] = {"id": name, "error": str(e)}
-                self.log("diag %s: %s" % (name, json.dumps(self.probes["diag"][name])[:300]))
+                    self.check["diag"][name] = {"error": str(e)}
         finally:
-            self.probes["running"] = False
-            self.probes["ended"] = time.time()
-            self.probing = False
-            self._append({"type": "probe", "ts": time.time(), "net": self.net_brief(),
-                          "results": self.probes["results"], "diag": self.probes["diag"]})
+            self.check["running"] = False
+            self.check["ended"] = time.time()
+            self.checking = False
+            self._append({"type": "check", "ts": time.time(), "net": self.net_brief(),
+                          "results": self.check["results"], "diag": self.check["diag"]})
 
-    # -- results ------------------------------------------------------------------
+    # -- results ---------------------------------------------------------------------------
 
     def _path(self):
         return os.path.join(self.dir, "results.jsonl")
@@ -600,10 +317,11 @@ class Lab:
                         pass
         except OSError:
             pass
-        return out[-200:]
+        return out[-100:]
 
     def _append(self, entry):
         self.results.append(entry)
+        del self.results[:-100]
         try:
             with open(self._path(), "a") as f:
                 f.write(json.dumps(entry) + "\n")
@@ -620,61 +338,55 @@ class Lab:
 
     def net_brief(self):
         w, v = self.info.get("wifi") or {}, self.info.get("vpn") or {}
-        return {"wifi": w.get("addr"), "iface": w.get("iface"), "vpn": "%s %s -> %s" % (
-            v.get("iface"), v.get("addr"), v.get("peer")) if v else None, "v6": self.info.get("v6")}
-
-    def _save(self, run, replace=False):
-        entry = run.summary()
-        entry.update({"type": "run", "ts": time.time(), "net": self.net_brief()})
-        entry["events"] = entry["events"][-30:]
-        for i, r in enumerate(self.results):
-            if r.get("id") == run.id and r.get("type") == "run":
-                self.results[i] = entry
-                self._rewrite()
-                return
-        self._append(entry)
+        return {"wifi": w.get("addr"), "vpn": ("%s %s -> %s" % (v.get("iface"), v.get("addr"), v.get("peer")))
+                if v else None}
 
     def report(self):
-        """Everything worth sending back, as text: the device, the network,
-        the last probe, the runs and the log."""
-        lines = ["BariStore Pairing Lab %s" % VERSION, "", "ENVIRONMENT", json.dumps(self.env), "",
-                 "NETWORK", json.dumps(self.net_summary(), indent=1), ""]
-        probe = self.probes
-        if probe:
-            lines.append("LAST PROBE")
-            for r in probe.get("results", []):
-                lines.append("  %-26s send: %s | answered: %s%s | echo %s | cache: %s" % (
-                    r["id"], r["send"], r["replies"], (" (" + r["reply"] + ")") if r["reply"] else "",
-                    r["echo"], r.get("cache") or "-"))
-            for name, d in (probe.get("diag") or {}).items():
-                lines.append("  %s: %s" % (name, json.dumps(d)))
-            lines.append("")
-        lines.append("RUNS")
+        """Everything worth sending back, as text."""
+        L = ["BariStore Pairing Lab %s" % VERSION, json.dumps(self.env), "", "NETWORK",
+             json.dumps(self.net(), indent=1), ""]
+        c = self.check
+        if c:
+            L.append("CHECK")
+            for r in c.get("results", []):
+                L.append("  %-28s send %s | answer %s%s | cache %s" % (
+                    r["id"], r["send"], r["replies"], (" (" + r["reply"][:80] + ")") if r["reply"] else "",
+                    r.get("cache") or "-"))
+            for name, d in (c.get("diag") or {}).items():
+                L.append("  %s: %s" % (name, json.dumps(d)))
+            L.append("")
+        L.append("ATTEMPTS")
         for r in self.results:
-            if r.get("type") != "run":
+            if r.get("type") != "attempt":
                 continue
-            lines.append("- %s %s | %s | verdict %s | connections %s | paired %s | cache %s" % (
-                r["id"], r["experiment"], r["status"], r.get("verdict"), r["connections"], bool(r["paired"]),
-                (r.get("cache") or {}).get("detail", "-")))
-            for t in r.get("transports", []):
-                lines.append("    %s: sent %s failed %s %s %s" % (t["id"], t["sent"], t["failed"], t["last_error"],
-                                                                t["rx_last"]))
-            for e in r.get("events", [])[-8:]:
-                lines.append("    %ss %s" % (e["t"], e["text"]))
-        lines += ["", "PIP", json.dumps({"mode": self.board.pip_mode, "requests": self.pip.requests,
-                                          "counts": self.pip.counts, "played": self.pip.played}), "",
-                  "LOG"] + self.log.tail(200)
-        return "\n".join(lines)
+            L.append("- %s %s %s, verdict %s, paired %s, a-Shell suspended %s s, options %s" % (
+                r["id"], r["kind"], r["status"], r.get("verdict"), json.dumps(r.get("paired")), r.get("suspended"),
+                json.dumps({k: r["options"].get(k) for k in ("ttl", "interval", "shape", "addr", "identity",
+                                                             "code_mode")})))
+            for l in r.get("lanes", []):
+                L.append("    %-16s %-10s port %s sent %s failed %s %s | cache %s | connections %s %s%s" % (
+                    l["tag"], l["state"], l["port"], l["sent"], l["failed"], l["error"] or l["note"],
+                    (l["cache"] or {}).get("detail", "-"), l["connections"], ",".join(l["from"]),
+                    " | pair-verify asked %d" % l["verify_asked"] if l["verify_asked"] else ""))
+            for e in r.get("events", []):
+                L.append("    %6ss %s%s" % (e["t"], ("[" + e["lane"] + "] ") if e["lane"] else "", e["text"]))
+        L += ["", "PAGE " + json.dumps(self.page), "SUSPENSIONS " + json.dumps(self.suspensions),
+              "PLAYER " + json.dumps({"mode": self.board.pip_mode, "counts": self.pip.counts,
+                                      "requests": self.pip.requests, "played": self.pip.played}),
+              "", "LOG"] + self.log.tail(250)
+        return "\n".join(L)
 
-    # -- state ----------------------------------------------------------------------
+    # -- state -----------------------------------------------------------------------------
 
     def state(self):
-        run = self.run.summary() if self.run else None
-        return {"version": VERSION, "env": self.env, "net": self.net_summary(), "experiments": self.catalogue(),
-                "groups": [{"id": g[0], "title": g[1], "text": g[2]} for g in experiments.GROUPS],
-                "shapes": mdns.SHAPES, "defaults": DEFAULTS, "run": run, "probe": self.probes,
-                "probing": self.probing, "board": self.board.snapshot(),
-                "pip": {"running": self.pip.running(), "played": self.pip.played, "mode": self.pip.mode,
-                        "counts": self.pip.counts, "requests": self.pip.requests},
-                "results": self.results[-40:], "log": self.log.tail(100), "data_dir": self.dir,
+        a = self.attempt
+        return {"version": VERSION, "env": self.env, "net": self.net(), "methods": self.methods(),
+                "defaults": DEFAULTS, "shapes": mdns.SHAPES, "attempt": a.summary() if a else None,
+                "check": self.check, "checking": self.checking, "board": self.board.snapshot(),
+                "player": {"running": self.pip.running(), "mode": self.pip.mode, "counts": self.pip.counts,
+                           "requests": self.pip.requests, "played": self.pip.played},
+                "suspensions": self.suspensions[-5:], "page": self.page, "data_dir": self.dir,
+                "results": [{k: r.get(k) for k in ("type", "id", "ts", "kind", "status", "paired", "verdict",
+                                                   "suspended")} for r in self.results[-30:]],
+                "log": self.log.tail(120),
                 "has_pairing": os.path.exists(os.path.join(self.dir, "pairing.plist"))}

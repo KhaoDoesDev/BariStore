@@ -41,7 +41,7 @@ def main():
     print("Ctrl-C or Quit on the page ends it.")
     sys.stdout.flush()
     open_page(url, args.browser)
-    lab.probe()
+    lab.run_check()
     try:
         while not srv.quit.is_set():
             time.sleep(0.3)
