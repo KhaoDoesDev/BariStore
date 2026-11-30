@@ -22,6 +22,20 @@ at all):
   leaves behind dies within two minutes even if no goodbye reaches the
   device (a-Shell stopped, closed or suspended), and a new attempt's entry
   shows within a second of Settings asking.
+* What Settings lists is what mDNSResponder takes, and it takes a response
+  that did not come as a multicast only while one of its own questions is
+  open (owner's device, 0.3: the cache check said "asked: yes, unasked: no"
+  for every way, and the 15 names Settings listed were exactly the 15 ways
+  whose made-up host resolved while announced). So the announcement goes out
+  every second while Settings' page may be open, and an entry shows within a
+  second of the page asking.
+* An attempt goes on after a pairing (owner, 0.3: "the system closed before
+  I could try the others one by one"): the way that paired is withdrawn,
+  the others stay to be tried, each pairing saved on its own.
+* Each way's A record fits the way (`match`): a loopback way gives
+  127.0.0.1, an IPv6 way an AAAA record of the address it was sent to, the
+  others the Wi-Fi address (0.3: the entry of the IPv6 loopback way listed
+  but did nothing when tapped; its A record named only the Wi-Fi address).
 * Goodbyes (TTL 0) for every lane through every transport the attempt opened
   when it ends, and at the next start for whatever the last one left
   (live.json), so no dead entry points at a closed port.
@@ -98,6 +112,8 @@ class Lane:
         self.cache = None
         self.verify_asked = 0
         self.heard = 0
+        self.user = ""
+        self.paired = None
 
     def summary(self):
         t = self.t
@@ -105,7 +121,9 @@ class Lane:
         return {"tag": self.tag, "id": t.id if t else self.tag, "name": self.name, "port": self.port,
                 "target": t.target() if t else "", "state": self.state, "note": self.note,
                 "connections": self.connections, "from": self.came_from[-3:], "cache": self.cache,
-                "verify_asked": self.verify_asked, "sent": stats.get("sent", 0), "failed": stats.get("failed", 0),
+                "verify_asked": self.verify_asked, "user": self.user, "paired": self.paired,
+                "addresses": (self.ann.addresses + self.ann.addresses6) if self.ann else [],
+                "sent": stats.get("sent", 0), "failed": stats.get("failed", 0),
                 "error": stats.get("last_error", ""), "heard": stats.get("rx", 0), "heard_last": stats.get("rx_last", "")}
 
 
@@ -125,7 +143,7 @@ class Attempt:
         self.thread = None
         self.code = ""
         self.tries = 0
-        self.paired = None
+        self.pairings = []
         self.suspended = 0.0
         self.pin = None
         self.pin_event = threading.Event()
@@ -159,6 +177,20 @@ class Attempt:
             return ["127.0.0.1"]
         return [ctx.ip] if ctx.ip else [ctx.vpn_peer]
 
+    def _lane_addresses(self, t, base):
+        """(A, AAAA) for a lane. `match`: what fits the way it is sent."""
+        if self.options["addr"] != "match" or t is None or not isinstance(t, transports.Udp):
+            v6 = [self.lab.ctx.v6] if self.lab.ctx.v6 and self.options["shape"] == "dual" else []
+            return base, v6
+        ctx = self.lab.ctx
+        wifi = [ctx.ip] if ctx.ip else []
+        dests = [d[0] for d in t._destinations()]
+        if t.spec["family"] == 6:
+            return wifi, [d for d in dests if not d.startswith("ff")]
+        if t.spec["dest"] == "loopback" or isinstance(t.spec["dest"], dict):
+            return dests, []
+        return wifi or base, []
+
     def start(self):
         o = self.options
         if self.kind == "dial":
@@ -170,7 +202,6 @@ class Attempt:
             self.thread.start()
             return
         addrs = self._addresses()
-        v6 = [self.lab.ctx.v6] if self.lab.ctx.v6 and o["shape"] == "dual" else []
         fixed_port = int(o["port"] or 0)
         targets = [None] if self.kind == "listen" else self.ids
         for tid in targets:
@@ -198,15 +229,16 @@ class Attempt:
                 continue
             lane.port = lane.listener.getsockname()[1]
             label = "bs-%s.local" % lane.identity.identifier.lower().replace("-", "")[:10]
-            lane.ann = mdns.Announcement(SERVICE, lane.identity.identifier, label, addrs, lane.port,
-                                         lane.identity.txt(lane.name), v6)
+            a4, a6 = self._lane_addresses(t, addrs)
+            lane.ann = mdns.Announcement(SERVICE, lane.identity.identifier, label, a4, lane.port,
+                                         lane.identity.txt(lane.name), a6)
             lane.state = "announcing" if t else "listening"
             self.lanes.append(lane)
         running = [l for l in self.lanes if l.listener]
         skipped = [l for l in self.lanes if not l.listener]
-        self.event("info", "%d way%s announcing as “%s …”, A record %s, port per way; TTL %s s" % (
-            len([l for l in running if l.t]), "" if len(running) == 1 else "s", o["name"], ", ".join(addrs) or "none",
-            o["ttl"]) if self.kind == "announce" else "listening on port %d" % (running[0].port if running else 0))
+        self.event("info", "%d way%s announcing as “%s …”, address %s, port per way; TTL %s s" % (
+            len([l for l in running if l.t]), "" if len(running) == 1 else "s", o["name"],
+            "fitting each way" if o["addr"] == "match" else ", ".join(addrs) or "none", o["ttl"]) if self.kind == "announce" else "listening on port %d" % (running[0].port if running else 0))
         for l in skipped:
             self.event("warn", "not started: %s" % l.note, l)
         if not running:
@@ -261,11 +293,15 @@ class Attempt:
                             lane.t.stats.fail("poll: %s" % e)
                 listeners = [l.listener for l in self.lanes if l.listener]
                 try:
-                    ready = select.select(listeners, [], [], 0.2)[0]
-                except (OSError, ValueError):
-                    break
+                    ready = select.select(listeners, [], [], 0.2)[0] if listeners else []
+                except (OSError, ValueError):   # a way was withdrawn meanwhile
+                    time.sleep(0.05)
+                    continue
                 for sock in ready:
-                    lane = [l for l in self.lanes if l.listener is sock][0]
+                    match = [l for l in self.lanes if l.listener is sock]
+                    if not match:
+                        continue
+                    lane = match[0]
                     try:
                         conn, addr = sock.accept()
                     except OSError:
@@ -285,7 +321,7 @@ class Attempt:
         loop keeps announcing: an answer means mDNSResponder took that lane's
         records (with its own question open, as Settings has one open)."""
         while not self.stop_flag.is_set():
-            for lane in [l for l in self.lanes if l.t and l.listener and l.ann.addresses]:
+            for lane in [l for l in self.lanes if l.t and l.listener and l.ann.addresses and not l.paired]:
                 if self.stop_flag.is_set():
                     return
                 if lane.cache and lane.cache["ok"] and time.time() - lane.cache["at"] < 20:
@@ -337,7 +373,7 @@ class Attempt:
                 conn.close()
             except OSError:
                 pass
-            if lane.state in ("connected", "pairing") and not self.paired:
+            if lane.state in ("connected", "pairing"):
                 lane.state = "announcing" if lane.t else "listening"
                 if self.live() and not self.stop_flag.is_set():
                     self.status = "announcing" if self.kind == "announce" else "listening"
@@ -347,15 +383,46 @@ class Attempt:
         d = self.lab.dir
         identity.write_private(os.path.join(d, "pairing.plist"), rec)
         identity.write_private(os.path.join(d, "pairing-remote-only.plist"), identity.remote_only_xml(lane.identity))
-        identity.write_private(os.path.join(d, "pairings", "%s-%s.plist" % (self.id, lane.tag.replace(" ", "_")
-                                                                           .replace(":", "_"))), rec)
-        self.paired = {"way": lane.tag, "name": peer.name, "model": peer.model, "udid": peer.udid,
+        identity.write_private(os.path.join(d, "pairings", "%s-%s.plist" % (
+            self.id, lane.tag.replace(" ", "_").replace(":", "_"))), rec)
+        lane.paired = {"way": lane.tag, "name": peer.name, "model": peer.model, "udid": peer.udid,
                        "after": round(time.time() - self.started, 1)}
-        lane.state = self.status = "paired"
-        self.event("ok", "PAIRED with %s (%s) through %s, %.1f s after the start; pairing.plist saved" % (
-            peer.name, peer.model, lane.tag, self.paired["after"]), lane)
+        self.pairings.append(lane.paired)
+        lane.state = "paired"
+        self.event("ok", "PAIRED with %s (%s) through %s, %.1f s after the start; saved as pairings/%s-%s.plist" % (
+            peer.name, peer.model, lane.tag, lane.paired["after"], self.id, lane.tag), lane)
         self.lab.board.set("paired", text=lane.tag)
-        self.stop_flag.set()
+        left = [l for l in self.lanes if l.listener and l is not lane and not l.paired]
+        if self.kind != "announce" or not left:
+            self.status = "paired"
+            self.stop_flag.set()
+            return
+        # This way is done: withdraw its name, keep the others for the next tap.
+        self._withdraw(lane)
+        self.status = "announcing"
+        self.event("info", "the other %d ways go on: try the next name" % len(left))
+
+        def back():
+            time.sleep(6)
+            if self.live() and self.lab.board.state == "paired":
+                self.lab.board.set("waiting", text="next way")
+
+        threading.Thread(target=back, daemon=True).start()
+
+    def _withdraw(self, lane):
+        shape = self.options["shape"]
+        for t in [l.t for l in self.lanes if l.t and l.t.opened]:
+            for _ in range(2):
+                try:
+                    t.announce(lane.ann, shape, ttl=0)
+                except Exception:
+                    pass
+        if lane.listener:
+            try:
+                lane.listener.close()
+            except OSError:
+                pass
+            lane.listener = None
 
     # -- dial -----------------------------------------------------------------------
 
@@ -380,7 +447,7 @@ class Attempt:
             lab.board.set("failed", text="dial")
         finally:
             c.close()
-            if not self.paired:
+            if not self.pairings:
                 self.status = "stopped"
             self.ended = time.time()
             lab.finish(self)
@@ -426,7 +493,7 @@ class Attempt:
         with self.lock:
             events = list(self.events[-80:])
         return {"id": self.id, "kind": self.kind, "status": self.status, "started": self.started,
-                "ended": self.ended, "options": self.options, "code": self.code, "paired": self.paired,
+                "ended": self.ended, "options": self.options, "code": self.code, "pairings": self.pairings,
                 "suspended": round(self.suspended, 1), "needs_pin": self.status == "needs_pin",
                 "verdict": self.verdict, "lanes": [l.summary() for l in self.lanes], "events": events}
 

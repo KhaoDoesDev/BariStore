@@ -11,7 +11,7 @@ import time
 from . import VERSION, attempt, crypto, diag, display, mdns, netinfo, probe, transports
 
 DEFAULTS = {"name": "BariStore", "tag_names": True, "identity": "fresh", "ttl": 120, "interval": 3,
-            "shape": "classic", "addr": "auto", "custom_addr": "", "code_mode": "m1", "port": 0, "ip": ""}
+            "shape": "classic", "addr": "match", "custom_addr": "", "code_mode": "m1", "port": 0, "ip": ""}
 
 
 def data_dir():
@@ -154,7 +154,8 @@ class Lab:
 
     def page_alive(self, body):
         self.page = {"audio": bool(body.get("audio")), "pip": str(body.get("pip", ""))[:40],
-                     "visible": bool(body.get("visible")), "at": time.time()}
+                     "visible": bool(body.get("visible")), "at": time.time(),
+                     "log": [str(x)[:80] for x in (body.get("log") or [])][-12:]}
 
     # -- attempts -------------------------------------------------------------------------
 
@@ -198,6 +199,10 @@ class Lab:
                 ids = [m["id"] for m in self.methods() if not m["unavailable"] and not m["refused"]
                        and m["id"] != "rawip"]
                 kind = "announce"
+            elif kind == "reached":
+                # the ways the check saw mDNSResponder take or answer
+                ids = [m["id"] for m in self.methods() if m["through"]]
+                kind = "announce"
             att = attempt.Attempt(self, kind, ids, o)
             self.attempt = att
             att.start()
@@ -211,9 +216,22 @@ class Lab:
 
     def stop(self):
         with self.lock:
-            if self.attempt and self.attempt.live():
-                self.attempt.stop()
+            if self.attempt:
+                self.attempt.stop()     # also waits for the goodbyes of one that ended by itself
             self.board.set("idle")
+
+    def mark_lane(self, att_id, tag, value):
+        """The owner's word on a way: it listed, or it did nothing when tapped."""
+        a = self.attempt
+        if not a or a.id != att_id:
+            return False
+        for lane in a.lanes:
+            if lane.tag == tag:
+                lane.user = value if value in ("no-reaction", "not-listed", "") else ""
+                a.event("info", "marked by hand: %s" % (lane.user or "cleared"), lane)
+                self.finish(a)
+                return True
+        return False
 
     def submit_pin(self, pin):
         a = self.attempt
@@ -359,15 +377,16 @@ class Lab:
         for r in self.results:
             if r.get("type") != "attempt":
                 continue
-            L.append("- %s %s %s, verdict %s, paired %s, a-Shell suspended %s s, options %s" % (
-                r["id"], r["kind"], r["status"], r.get("verdict"), json.dumps(r.get("paired")), r.get("suspended"),
-                json.dumps({k: r["options"].get(k) for k in ("ttl", "interval", "shape", "addr", "identity",
-                                                             "code_mode")})))
+            L.append("- %s %s %s, paired through %s, a-Shell suspended %s s, options %s" % (
+                r["id"], r["kind"], r["status"], ", ".join(p["way"] for p in r.get("pairings") or []) or "none",
+                r.get("suspended"), json.dumps({k: r["options"].get(k) for k in (
+                    "ttl", "interval", "shape", "addr", "identity", "code_mode")})))
             for l in r.get("lanes", []):
-                L.append("    %-16s %-10s port %s sent %s failed %s %s | cache %s | connections %s %s%s" % (
-                    l["tag"], l["state"], l["port"], l["sent"], l["failed"], l["error"] or l["note"],
-                    (l["cache"] or {}).get("detail", "-"), l["connections"], ",".join(l["from"]),
-                    " | pair-verify asked %d" % l["verify_asked"] if l["verify_asked"] else ""))
+                L.append("    %-18s %-10s port %s addr %s sent %s failed %s %s | cache %s | connections %s %s%s%s" % (
+                    l["tag"], l["state"], l["port"], ",".join(l.get("addresses") or []), l["sent"], l["failed"],
+                    l["error"] or l["note"], (l["cache"] or {}).get("detail", "-"), l["connections"],
+                    ",".join(l["from"]), " | pair-verify asked %d" % l["verify_asked"] if l["verify_asked"] else "",
+                    " | MARKED " + l["user"] if l.get("user") else ""))
             for e in r.get("events", []):
                 L.append("    %6ss %s%s" % (e["t"], ("[" + e["lane"] + "] ") if e["lane"] else "", e["text"]))
         L += ["", "PAGE " + json.dumps(self.page), "SUSPENSIONS " + json.dumps(self.suspensions),
@@ -386,7 +405,7 @@ class Lab:
                 "player": {"running": self.pip.running(), "mode": self.pip.mode, "counts": self.pip.counts,
                            "requests": self.pip.requests, "played": self.pip.played},
                 "suspensions": self.suspensions[-5:], "page": self.page, "data_dir": self.dir,
-                "results": [{k: r.get(k) for k in ("type", "id", "ts", "kind", "status", "paired", "verdict",
+                "results": [{k: r.get(k) for k in ("type", "id", "ts", "kind", "status", "pairings", "verdict",
                                                    "suspended")} for r in self.results[-30:]],
                 "log": self.log.tail(120),
                 "has_pairing": os.path.exists(os.path.join(self.dir, "pairing.plist"))}

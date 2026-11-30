@@ -106,6 +106,9 @@ details > summary { cursor: pointer; color: var(--accent); font-size: 14px; marg
       <option value="file">a-Shell's player (play), stream as files</option>
       <option value="off">off</option>
     </select>
+    <label class="f">How Picture in Picture is started</label>
+    <select id="s-order"><option value="pip-first">ask for Picture in Picture, then play (no full screen)</option>
+      <option value="play-first">play, then move full screen to Picture in Picture</option></select>
     <label class="check"><input type="checkbox" id="s-say"> Speak the code</label>
     <label class="f">Name shown in Settings</label>
     <input type="text" id="s-name" style="width:160px">
@@ -118,6 +121,7 @@ details > summary { cursor: pointer; color: var(--accent); font-size: 14px; marg
     </div>
     <label class="f">Address the A record gives</label>
     <select id="s-addr">
+      <option value="match">fitting each way (loopback: 127.0.0.1, IPv6: its address)</option>
       <option value="auto">Wi-Fi (else LocalDevVPN)</option><option value="wifi">Wi-Fi</option>
       <option value="vpn">LocalDevVPN's 10.7.0.1</option><option value="both">both</option>
       <option value="loopback">127.0.0.1</option><option value="custom">custom</option>
@@ -149,7 +153,8 @@ details > summary { cursor: pointer; color: var(--accent); font-size: 14px; marg
   <div class="card">
     <h3>Try the code display</h3>
     <div class="row">
-      <button class="b alt sm" id="t-pip">Test Picture in Picture</button>
+      <button class="b alt sm" id="t-pip">Test PiP (PiP first)</button>
+      <button class="b alt sm" id="t-pip2">Test PiP (play first)</button>
       <button class="b alt sm" id="t-code">Show a test code</button>
       <button class="b alt sm" id="t-clear">Clear</button>
     </div>
@@ -228,7 +233,7 @@ function stopSound() { if (keep.audio) keep.audio.pause(); }
 
 // ---- Picture in Picture: the board on a canvas, played as a video, only from a tap
 const pcv = $("pipcv"), pctx = pcv.getContext("2d"), vid = $("pipvid");
-const pip = { wanted: false };
+const pip = { wanted: false, log: [] };
 const TONES = { idle: ["#1c1c1c", "#fff"], code: ["#0a2a55", "#fff"], ok: ["#0d4a2c", "#fff"], bad: ["#5b1313", "#fff"] };
 function drawBoard() {
   const b = S && S.board; if (!b) return;
@@ -253,25 +258,34 @@ function toPip() {
     if (vid.requestPictureInPicture) vid.requestPictureInPicture().catch(() => {});
   } catch (e) {}
 }
-function startPip() {     // inside a tap
+// The stream is attached at load but never played until a tap: on an iPhone a-Shell's web view
+// plays video only full screen, so play() before Picture in Picture opens the full-screen player.
+// "pip-first" asks for Picture in Picture on the paused video, then plays it there.
+function attach() { if (!vid.srcObject) vid.srcObject = pcv.captureStream(8); }
+function playNow() { const p = vid.play(); if (p && p.catch) p.catch((e) => pipLog("play: " + e.message)); }
+function startPip(order) {     // inside a tap
   pip.wanted = true;
   drawBoard();
-  if (!vid.srcObject) vid.srcObject = pcv.captureStream(8);
-  const p = vid.play(); if (p && p.catch) p.catch(() => {});
-  toPip();
+  attach();
+  order = order || $("s-order").value;
+  pipLog("start (" + order + "), readyState " + vid.readyState);
+  if (order === "play-first") { playNow(); toPip(); }
+  else { toPip(); playNow(); }
 }
+function pipLog(text) { pip.log.push(Math.round(performance.now() / 100) / 10 + "s " + text); pip.log = pip.log.slice(-12); }
 function stopPip() {
   pip.wanted = false;
   try { if (vid.webkitSetPresentationMode && pipMode() !== "inline") vid.webkitSetPresentationMode("inline"); } catch (e) {}
   try { if (document.pictureInPictureElement) document.exitPictureInPicture(); } catch (e) {}
   vid.pause();
 }
-// On an iPhone, a-Shell's web view plays video only full screen: move it on to Picture in Picture.
-vid.addEventListener("webkitpresentationmodechanged", () => { if (pip.wanted && pipMode() === "fullscreen") toPip(); });
+// If it still went full screen, move it on to Picture in Picture.
+vid.addEventListener("webkitpresentationmodechanged", () => { pipLog("mode " + pipMode()); if (pip.wanted && pipMode() === "fullscreen") toPip(); });
 vid.addEventListener("webkitbeginfullscreen", () => { if (pip.wanted) setTimeout(toPip, 0); });
 vid.addEventListener("loadedmetadata", () => { if (pip.wanted && pipMode() === "inline") toPip(); });
 
-setInterval(() => api("/api/alive", { audio: !!(keep.audio && !keep.audio.paused), pip: pip.wanted ? pipMode() : "off", visible: !document.hidden }), 2000);
+attach();
+setInterval(() => api("/api/alive", { audio: !!(keep.audio && !keep.audio.paused), pip: pip.wanted ? pipMode() : "off", visible: !document.hidden, log: pip.log }), 2000);
 
 // ---- settings
 const SETTINGS = ["name", "ttl", "interval", "addr", "custom", "shape", "code", "port", "ip", "identity"];
@@ -280,7 +294,9 @@ function initSettings(s) {
   const d = s.defaults;
   $("s-shape").innerHTML = Object.entries(s.shapes).map(([k, v]) => `<option value="${k}">${k}: ${esc(v)}</option>`).join("");
   const val = { name: d.name, ttl: d.ttl, interval: d.interval, addr: d.addr, custom: "", shape: d.shape, code: d.code_mode, port: 0, ip: "", identity: d.identity };
+  if (store.get("v", 0) < 3) { store.set("addr", d.addr); store.set("v", 3); }
   for (const k of SETTINGS) { $("s-" + k).value = store.get(k, val[k]); $("s-" + k).onchange = () => store.set(k, $("s-" + k).value); }
+  $("s-order").value = store.get("order", "pip-first"); $("s-order").onchange = () => store.set("order", $("s-order").value);
   $("s-sound").checked = store.get("sound", true); $("s-sound").onchange = () => store.set("sound", $("s-sound").checked);
   $("s-tag").checked = store.get("tag", true); $("s-tag").onchange = () => store.set("tag", $("s-tag").checked);
   $("s-pip").value = s.board.pip_mode; $("s-pip").onchange = () => api("/api/display", { pip_mode: $("s-pip").value });
@@ -309,38 +325,40 @@ document.querySelectorAll("[data-kind]").forEach((b) => b.onclick = () => start(
 
 // ---- the Pair tab
 const LIVE = ["starting", "announcing", "listening", "connected", "pairing", "dialling", "needs_pin"];
-function laneRows(lanes) {
-  return `<table><tr><th>name in Settings</th><th>sent</th><th>cache</th><th>device</th></tr>` + lanes.map((l) => {
-    const sent = l.state === "skipped" || l.state === "failed" ? `<span class="bad">${esc(l.note)}</span>` :
-      l.failed && !l.sent ? `<span class="bad">refused</span><div class="dim">${esc(l.error)}</div>` : l.sent ? `<span class="ok">${l.sent}</span>` : "–";
-    const cache = l.cache ? (l.cache.ok ? `<span class="ok">yes</span>` : `<span class="dim">no</span>`) : "…";
-    const dev = l.state === "paired" ? `<b class="ok">paired</b>` : l.connections ? `<span class="ok">connected ${l.connections}×</span>` : "";
-    const extra = l.verify_asked ? `<div class="warn">asked pair-verify</div>` : l.heard ? `<div class="dim">heard ${l.heard}</div>` : "";
-    return `<tr><td><span class="tag">${esc(l.name)}</span><div class="dim">port ${l.port || "–"}</div></td><td>${sent}</td><td>${cache}</td><td>${dev}${extra}</td></tr>`;
+function laneRank(l) { return l.state === "paired" ? 0 : l.connections ? 1 : l.cache && l.cache.ok ? 2 : l.port ? 3 : 4; }
+function laneRows(a) {
+  const lanes = a.lanes.slice().sort((x, y) => laneRank(x) - laneRank(y));
+  return `<table><tr><th>name in Settings</th><th>in cache</th><th>result</th><th></th></tr>` + lanes.map((l) => {
+    const off = l.state === "skipped" || l.state === "failed" ? l.note : l.failed && !l.sent ? "refused: " + l.error : "";
+    const cache = off ? `<span class="bad">${esc(off)}</span>` : l.cache ? (l.cache.ok ? `<span class="ok">yes</span>` : `<span class="dim">no</span>`) : "…";
+    const res = l.state === "paired" ? `<b class="ok">paired</b>` : l.state === "pairing" ? `<span class="warn">pairing…</span>` :
+      l.connections ? `<span class="ok">connected ${l.connections}×</span>` : l.user === "no-reaction" ? `<span class="bad">no reaction</span>` : "";
+    const extra = l.verify_asked ? `<div class="warn">asked pair-verify</div>` : "";
+    const btn = l.state === "paired" || l.connections || !l.port ? "" :
+      `<button class="b alt sm" data-mark="${esc(l.tag)}" data-v="${l.user === "no-reaction" ? "" : "no-reaction"}">${l.user === "no-reaction" ? "undo" : "no reaction"}</button>`;
+    return `<tr><td><span class="tag">${esc(l.name)}</span><div class="dim">${esc((l.addresses || []).join(", "))} · ${l.port || "–"}</div></td><td>${cache}</td><td>${res}${extra}</td><td style="text-align:right">${btn}</td></tr>`;
   }).join("") + `</table>`;
 }
 function renderMain(s) {
   const a = s.attempt, live = a && LIVE.includes(a.status);
-  if (!changed("main", [a && [a.id, a.status, a.paired, a.suspended, a.verdict, a.needs_pin, a.lanes, a.events.length], s.checking, s.check && s.check.running])) return;
+  const reached = s.methods.filter((m) => m.through).length;
+  if (!changed("main", [a && [a.id, a.status, a.pairings, a.suspended, a.needs_pin, a.lanes, a.events.length], s.checking, reached, s.board.pip_mode])) return;
   const box = $("main");
   if (!live) {
-    const last = a ? (a.paired ? `<p class="ok"><b>Paired</b> with ${esc(a.paired.name)} (${esc(a.paired.model)}) through <b>${esc(a.paired.way)}</b>, ${a.paired.after} s after the start. pairing.plist is saved (Report tab).</p>`
-      : `<p class="dim">The last attempt ${esc(a.status)}.</p>`) : "";
-    const verdict = a && a.kind === "announce" && a.lanes.length ? `<p class="small">Which names did Settings show?</p>` +
-      `<div class="small">${a.lanes.filter((l) => l.port).map((l) => `<label class="check"><input type="checkbox" data-seen="${esc(l.tag)}" ${a.verdict && a.verdict.seen && a.verdict.seen.includes(l.tag) ? "checked" : ""}> <span class="tag">${esc(l.name)}</span></label>`).join("")}</div>` : "";
+    const last = a && a.pairings && a.pairings.length ? `<p class="ok"><b>Paired</b> through ${a.pairings.map((p) => `<b>${esc(p.way)}</b> (${p.after} s)`).join(", ")}. The pairing files are in data/pairings.</p>`
+      : a ? `<p class="dim">The last attempt ${esc(a.status)}.</p>` : "";
     box.innerHTML = `<h3>Pair</h3>
-      <p>Start announces BariStore through every way at once, each under its own name (“${esc($("s-name").value || "BariStore")} bc-subnet”, …).</p>
+      <p>Start announces BariStore through every way at once, each under its own name (“${esc($("s-name").value || "BariStore")} bc-subnet”, …).
+        It keeps going after a pairing, so the names can be tried one after another.</p>
       <ol class="steps"><li>Tap Start${S.board.pip_mode !== "off" ? " (Picture in Picture opens)" : ""}.</li>
         <li>Open <b>Settings › Privacy &amp; Security › Developer Mode</b>.</li>
-        <li>The names listed there are the ways that work. Tap one and type the code from the Picture in Picture.</li></ol>
+        <li>Tap a name, type the code from the Picture in Picture. A name that does nothing: mark it “no reaction” here. Then the next.</li></ol>
       ${s.checking ? `<p class="small dim">Check is running; Start uses what it has found so far.</p>` : ""}
-      <button class="b big" id="go">Start</button>
-      ${last}${verdict}`;
+      <button class="b big" id="go">Start all ways</button>
+      ${reached && !s.checking ? `<button class="b alt big" id="go2" style="margin-top:8px">Start the ${reached} ways mDNSResponder takes</button>` : ""}
+      ${last}`;
     $("go").onclick = () => start("all");
-    box.querySelectorAll("[data-seen]").forEach((c) => c.onchange = () => {
-      const seenTags = [...box.querySelectorAll("[data-seen]:checked")].map((x) => x.dataset.seen);
-      api("/api/verdict", { id: a.id, verdict: { seen: seenTags } });
-    });
+    if ($("go2")) $("go2").onclick = () => start("reached");
     return;
   }
   const typed = $("pin") ? $("pin").value : "";
@@ -351,10 +369,13 @@ function renderMain(s) {
     ${a.kind === "announce" ? `<p class="big">Open <b>Settings › Privacy &amp; Security › Developer Mode</b> and tap a “Pair with ${esc(a.options.name)} …”.</p>` : ""}
     ${a.needs_pin ? `<div class="row"><input type="text" id="pin" inputmode="numeric" placeholder="code the device shows" style="width:190px"><button class="b" id="pinok">Send</button></div>` : ""}
     ${a.suspended ? `<p class="bad small">a-Shell was suspended for ${a.suspended} s during this attempt: nothing was announced then. Keep the sound or Picture in Picture on.</p>` : ""}
-    ${laneRows(a.lanes)}
+    <p class="small">${a.lanes.filter((l) => l.cache && l.cache.ok).length} in mDNSResponder's cache (those are listed) ·
+      <b class="ok">${a.pairings.length} paired</b> · ${a.lanes.filter((l) => l.user === "no-reaction").length} no reaction</p>
+    ${laneRows(a)}
     <div class="row" style="margin-top:10px"><button class="b bad" id="stop">Stop</button><span class="small dim">running ${secs} s</span></div>
     <details><summary>Events</summary>${a.events.slice(-30).map((e) => `<div class="ev ${esc(e.kind)}">${e.t}s ${e.lane ? "[" + esc(e.lane) + "] " : ""}${esc(e.text)}</div>`).join("")}</details>`;
   $("stop").onclick = stop;
+  box.querySelectorAll("[data-mark]").forEach((b) => b.onclick = async () => { await api("/api/mark", { id: a.id, tag: b.dataset.mark, value: b.dataset.v }); refresh(); });
   if ($("pin")) $("pin").value = typed;
   const pinok = $("pinok"); if (pinok) pinok.onclick = async () => { await api("/api/pin", { pin: $("pin").value }); refresh(); };
 }
@@ -406,7 +427,8 @@ function renderCheck(s) {
     heard <b>${d.rx.heard}</b>${d.rx.own_query ? ` · <span class="ok">mDNSResponder's own question heard</span>` : ""}</p>${d.rx.sample ? `<p class="small dim">${esc(d.rx.sample)}</p>` : ""}</div>`;
   $("diagout").innerHTML = h;
 }
-$("t-pip").onclick = () => { startPip(); api("/api/test-code"); };
+$("t-pip").onclick = () => { startPip("pip-first"); api("/api/test-code"); };
+$("t-pip2").onclick = () => { startPip("play-first"); api("/api/test-code"); };
 $("t-code").onclick = () => api("/api/test-code");
 $("t-clear").onclick = () => { api("/api/test-code", { clear: true }); stopPip(); };
 $("t-player").onclick = async () => { const r = await api("/api/player", { mode: S.board.pip_mode === "file" ? "file" : "http" }); refresh(); };
@@ -432,7 +454,7 @@ function renderReport(s) {
   $("repfile").textContent = s.data_dir + "/report.txt";
   $("plists").style.display = s.has_pairing ? "" : "none";
   if (changed("history", s.results)) $("history").innerHTML = s.results.slice().reverse().filter((r) => r.type === "attempt").map((r) =>
-    `<p>${esc(r.id)} · ${esc(r.kind)} · ${r.paired ? `<b class="ok">paired through ${esc(r.paired.way)}</b>` : esc(r.status)}${r.suspended ? ` · <span class="bad">suspended ${r.suspended} s</span>` : ""}${r.verdict && r.verdict.seen ? " · seen: " + esc(r.verdict.seen.join(", ") || "none") : ""}</p>`).join("") || "<p class='dim'>None yet.</p>";
+    `<p>${esc(r.id)} · ${esc(r.kind)} · ${r.pairings && r.pairings.length ? `<b class="ok">paired through ${esc(r.pairings.map((p) => p.way).join(", "))}</b>` : esc(r.status)}${r.suspended ? ` · <span class="bad">suspended ${r.suspended} s</span>` : ""}</p>`).join("") || "<p class='dim'>None yet.</p>";
   if (changed("log", s.log)) $("log").textContent = s.log.join("\n");
 }
 
@@ -445,7 +467,7 @@ async function refresh() {
   initSettings(s);
   const a = s.attempt, live = a && LIVE.includes(a.status);
   $("chip").textContent = a ? a.status : "idle";
-  $("chip").className = "chip " + (a && a.paired ? "ok" : live ? "warn" : "");
+  $("chip").className = "chip " + (a && a.pairings && a.pairings.length ? "ok" : live ? "warn" : "");
   const b = s.board;
   if (b.state === "code") { $("codebar").style.display = "block"; $("codebig").textContent = b.code.slice(0, 3) + " " + b.code.slice(3);
     $("codefor").textContent = "Pairing code" + (b.text ? " · " + b.text : ""); }

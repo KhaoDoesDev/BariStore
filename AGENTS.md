@@ -427,7 +427,25 @@ permitted`): the lab installs into Documents and keeps its data next to itself.
   IP: EPERM; DNSServiceRegister: NoAuth; LocalDevVPN's tunnel was utun3 with
   10.7.1.1 (found by any 10.7.x address on a utun now). Which ways paired:
   not reported yet (the report says it now, per way).
-- Linux-verified (2026-11-30): `python3 -I ashell/tests/test_lab.py` (32: two
+- Owner's device try with 0.3 (2026-11-30, report_3): Check said "cache
+  unasked: no, asked: yes" for broadcast and unicast-to-self, so
+  mDNSResponder keeps a non-multicast response only while a question of its
+  own is open; Settings listed exactly the 15 ways the lab saw in the cache
+  (bc-subnet and its variants, bc-5353, uni-wifi and its variants, uni-lo,
+  uni6, ::1, en0's global IPv6 addresses, lo0's fe80::1); nothing through
+  LocalDevVPN, pdp_ip, ipsec, utun or awdl. bc-5353 paired at full speed;
+  "u6 lo0" (fe80::1%lo0) listed but did nothing when tapped (its A record
+  named only the Wi-Fi address). The attempt stopped at the first pairing,
+  before the others could be tried; Picture in Picture still opened as a
+  full-screen video first. 0.4: the attempt goes on after a pairing (that
+  way withdrawn, saved as pairings/<attempt>-<way>.plist); A records fit the
+  way by default (`match`: loopback ways 127.0.0.1, IPv6 ways an AAAA of the
+  address sent to); each way can be marked "no reaction" by hand (in the
+  report); "Start the N ways mDNSResponder takes" after Check; Picture in
+  Picture is asked for on the paused video before play() (play() first is
+  what opened the full-screen player; both orders are in Settings and Check
+  to compare), and the page's PiP steps go into the report.
+- Linux-verified (2026-11-30): `python3 -I ashell/tests/test_lab.py` (35: two
   ways with their own name, port and identity; pairing through the tapped
   way, goodbyes for all, live.json; no identity reused; pair-verify
   reported; wrong code; code ahead; listen; leftovers withdrawn at the next

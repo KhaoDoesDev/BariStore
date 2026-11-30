@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 
 os.environ["LAB_DATA"] = tempfile.mkdtemp(prefix="lab-test-")
 
+from pairlab import attempt as attempt_mod  # noqa: E402
 from pairlab import controller, core, display, hls, identity, mdns, netinfo, pairing, probe, server, transports  # noqa: E402
 import mock_device  # noqa: E402
 
@@ -73,10 +74,10 @@ class Mdns(unittest.TestCase):
             kinds = {r[2] for r in records}
             self.assertTrue({mdns.PTR, mdns.SRV, mdns.TXT, mdns.A} <= kinds, shape)
             self.assertTrue(all(r[4] == mdns.TTL for r in records))
-            self.assertEqual(mdns.AAAA in kinds, shape in ("dual", "split", "separate"), shape)
+            self.assertIn(mdns.AAAA, kinds, shape)
             self.assertTrue(all(r[4] == 0 for p in a.packets(0, shape) for r in mdns.parse(p)[2]))
         classic = mdns.parse(a.packets(mdns.TTL, "classic")[0])[2]
-        self.assertEqual([r[3] for r in classic], [1, 0x8001, 0x8001, 0x8001])
+        self.assertEqual([r[3] for r in classic], [1, 0x8001, 0x8001, 0x8001, 0x8001])
         nocf = mdns.parse(a.packets(mdns.TTL, "nocf")[0])[2]
         self.assertTrue(all(r[3] == 1 for r in nocf))
         txt = [r for r in classic if r[2] == mdns.TXT][0][5]
@@ -244,27 +245,50 @@ class Attempts(unittest.TestCase):
         with open(os.path.join(self.lab.dir, "live.json")) as f:
             self.assertEqual(len(json.load(f)), 2)
 
-    def test_pairs_through_the_tapped_way_and_says_goodbye(self):
+    def test_each_way_pairs_on_its_own_and_the_attempt_goes_on(self):
         a = self.lab.start("announce", ["uni-lo", "uni-wifi"], {})
-        lane = a.lanes[1]
-        result = mock_device.pair("127.0.0.1", lane.port, lambda: wait(lambda: a.code, "code") or a.code)
-        self.assertEqual(result["identifier"], lane.identity.identifier)
-        wait(lambda: a.ended, "the end")
-        self.assertEqual(a.paired["way"], "uni-wifi")
-        self.assertEqual(lane.state, "paired")
+        lo, wifi = a.lanes
+        result = mock_device.pair("127.0.0.1", wifi.port, lambda: wait(lambda: a.code, "code") or a.code)
+        self.assertEqual(result["identifier"], wifi.identity.identifier)
+        wait(lambda: wifi.paired, "the first way paired")
+        self.assertTrue(a.live())                      # the other way goes on
+        self.assertEqual(a.status, "announcing")
+        self.assertEqual(lo.state, "announcing")
+        self.assertIsNone(wifi.listener)
+        time.sleep(0.3)
+        self.assertIn(0, {e[0] for e in self.announced()["BariStore uni-wifi"]})      # its goodbye
+        self.assertNotIn(0, {e[0] for e in self.announced()["BariStore uni-lo"]})
+        first_code = a.code
+        mock_device.pair("127.0.0.1", lo.port, lambda: wait(lambda: a.code != first_code, "a new code") or a.code)
+        wait(lambda: a.ended, "the end, nothing left to try")
+        self.assertEqual([p["way"] for p in a.pairings], ["uni-wifi", "uni-lo"])
+        self.assertEqual(len(os.listdir(os.path.join(self.lab.dir, "pairings"))), 2)
         import plistlib
         with open(os.path.join(self.lab.dir, "pairing.plist"), "rb") as f:
-            rec = plistlib.load(f)
-        self.assertEqual(rec["identifier"], lane.identity.identifier)
-        self.assertEqual(len(os.listdir(os.path.join(self.lab.dir, "pairings"))), 1)
-        time.sleep(0.3)
-        ttls = {}
-        for name, entries in self.announced().items():
-            ttls[name] = {e[0] for e in entries}
-        self.assertIn(0, ttls["BariStore uni-lo"])   # the goodbye
-        self.assertIn(0, ttls["BariStore uni-wifi"])
+            self.assertEqual(plistlib.load(f)["identifier"], lo.identity.identifier)
+        self.assertIn(0, {e[0] for e in self.announced()["BariStore uni-lo"]})
         self.assertFalse(os.path.exists(os.path.join(self.lab.dir, "live.json")))
-        self.assertEqual(self.lab.board.state, "paired")
+
+    def test_addresses_fit_the_way(self):
+        a = self.lab.start("announce", ["uni-lo", "uni-wifi", "bc-subnet"], {})
+        self.assertEqual([l.ann.addresses for l in a.lanes], [["127.0.0.1"], ["127.0.0.1"], ["127.0.0.1"]])
+        self.lab.info = dict(LOOP, wifi=dict(LOOP["wifi"], addr="192.168.1.127"))
+        self.lab.ctx = transports.Context(self.lab.info)
+        a = attempt_mod.Attempt(self.lab, "announce", [], self.lab.options({}))
+        t4 = transports.build("uni-lo", self.lab.ctx)
+        t6 = transports.Udp(self.lab.ctx, dict(id="x", title="", summary="", family=6, dest={"addr": "fe80::1", "scope": 1}))
+        tw = transports.build("uni-wifi", self.lab.ctx)
+        self.assertEqual(a._lane_addresses(t4, ["192.168.1.127"]), (["127.0.0.1"], []))
+        self.assertEqual(a._lane_addresses(t6, ["192.168.1.127"]), (["192.168.1.127"], ["fe80::1"]))
+        self.assertEqual(a._lane_addresses(tw, ["192.168.1.127"]), (["192.168.1.127"], []))
+        a.options["addr"] = "wifi"
+        self.assertEqual(a._lane_addresses(t4, ["192.168.1.127"]), (["192.168.1.127"], []))
+
+    def test_a_way_marked_by_hand(self):
+        a = self.lab.start("announce", ["uni-lo"], {})
+        self.assertTrue(self.lab.mark_lane(a.id, "uni-lo", "no-reaction"))
+        self.assertEqual(a.summary()["lanes"][0]["user"], "no-reaction")
+        self.assertIn("MARKED no-reaction", self.lab.report())
 
     def test_a_new_attempt_never_reuses_an_identity(self):
         a = self.lab.start("announce", ["uni-lo"], {})
@@ -295,19 +319,19 @@ class Attempts(unittest.TestCase):
         self.assertIn("error", d.finish("000000" if a.code != "000000" else "111111"))
         d.close()
         mock_device.pair("127.0.0.1", port, lambda: wait(lambda: a.tries == 2, "second code") or a.code)
-        wait(lambda: a.paired, "paired")
+        wait(lambda: a.pairings, "paired")
 
     def test_code_ahead(self):
         a = self.lab.start("announce", ["uni-lo"], {"code_mode": "ahead"})
         self.assertEqual(self.lab.board.state, "code")
         mock_device.pair("127.0.0.1", a.lanes[0].port, lambda: a.code)
-        wait(lambda: a.paired, "paired")
+        wait(lambda: a.pairings, "paired")
 
     def test_listen_only(self):
         a = self.lab.start("listen", [], {})
         self.assertEqual(a.status, "listening")
         mock_device.pair("127.0.0.1", a.lanes[0].port, lambda: wait(lambda: a.code, "code") or a.code)
-        wait(lambda: a.paired, "paired")
+        wait(lambda: a.pairings, "paired")
 
     def test_leftovers_are_withdrawn_at_the_next_start(self):
         a = self.lab.start("announce", ["uni-lo"], {})
@@ -391,9 +415,9 @@ class Dial(unittest.TestCase):
         self.assertEqual(lab.board.state, "pin")
         self.assertTrue(lab.submit_pin("135790"))
         end = time.time() + 15
-        while time.time() < end and not run.paired:
+        while time.time() < end and not run.pairings:
             time.sleep(0.05)
-        self.assertEqual(run.paired["name"], "Test iPhone")
+        self.assertEqual(run.pairings[0]["name"], "Test iPhone")
 
     def test_diag_device_services_reads_a_handshake(self):
         srv, _ = self.device("111111")

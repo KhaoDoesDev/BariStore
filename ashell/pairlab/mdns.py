@@ -20,7 +20,7 @@ TYPE_NAMES = {A: "A", PTR: "PTR", TXT: "TXT", AAAA: "AAAA", SRV: "SRV", NSEC: "N
 SHAPES = {
     "classic": "PTR, SRV, TXT and A in one response, cache-flush on SRV/TXT/A (what siboot and BariStore send)",
     "split": "PTR as the answer, SRV, TXT and A as additional records (how mDNSResponder announces)",
-    "dual": "classic plus an AAAA record per IPv6 address",
+    "dual": "classic plus an AAAA record for en0's IPv6 link-local address",
     "nocf": "classic without cache-flush bits",
     "separate": "the four records each in a datagram of its own",
     "meta": "classic plus the service type enumeration (_services._dns-sd._udp.local)",
@@ -82,9 +82,7 @@ class Announcement:
             return [header(1, len(extra)) + ptr + b"".join(extra)]
         if shape == "separate":
             return [header(1) + r for r in [ptr, srv, txt] + addr + addr6]
-        records = [ptr, srv, txt] + addr
-        if shape == "dual":
-            records += addr6
+        records = [ptr, srv, txt] + addr + addr6
         if shape == "meta":
             records.insert(0, record("_services._dns-sd._udp.local", PTR, name(self.service), ttl, False))
         return [header(len(records)) + b"".join(records)]

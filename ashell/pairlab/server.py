@@ -139,6 +139,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if path == "/api/verdict":
                 return self._json({"ok": lab.set_verdict(body.get("id", ""), body.get("verdict"))})
+            if path == "/api/mark":
+                return self._json({"ok": lab.mark_lane(body.get("id", ""), body.get("tag", ""), body.get("value", ""))})
             if path == "/api/pin":
                 return self._json({"ok": lab.submit_pin(str(body.get("pin", "")))})
             if path == "/api/alive":
