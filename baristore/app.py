@@ -81,6 +81,8 @@ class App:
         self.apple_pair = None
         self.answers = {}
         self.on_updated = None      # set by main: the store starts again into a new build
+        self.hidden_at = 0.0        # when the page last went hidden (wall time): another app came in front
+        self.cancelled = threading.Event()      # the page's Cancel, for the task that waits (pairing, LiveContainer)
         flow.adopt_lab_pairing()
         self.i = self._fresh_inner()
         task = stopped_task()
@@ -186,6 +188,7 @@ class App:
 
         def run():
             started = time.time()
+            self.cancelled.clear()
             try:
                 with self.lock:
                     # "action": what the page asked for (its Picture in Picture follows pair and lc_install_local).
@@ -314,7 +317,7 @@ class App:
                 self.step("Paired with %s" % value)
 
         try:
-            record = flow.run(on_event)
+            record = flow.run(on_event, self.cancelled)
         except flow.Failed as e:
             raise TaskError(str(e))
         finally:
@@ -924,7 +927,7 @@ class App:
 
     def open_app(self, url):
         """Hands an app's URL to iOS (a-Shell's `openurl`): whether it opened."""
-        opened = ashell.open_url(url)
+        opened = ashell.open_url(url, lambda: self.hidden_at)
         log("open: %s %s" % (url.split("?")[0], "opened" if opened else "not opened"))
         return opened
 
@@ -1019,6 +1022,8 @@ class App:
             last_sent, last_at = 0, time.monotonic()
             while not share.done():
                 time.sleep(0.5)
+                if self.cancelled.is_set():
+                    raise TaskError("Cancelled.")
                 sent, size = share.sent(), share.size
                 if sent != last_sent:
                     last_sent, last_at = sent, time.monotonic()

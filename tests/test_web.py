@@ -12,6 +12,7 @@ import plistlib
 import socket
 import sys
 import threading
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -120,6 +121,30 @@ class Web(unittest.TestCase):
             threading.Event().wait(0.05)
         self.action(action="dismiss")
         self.assertEqual(self.action(action="nonsense")["ok"], False)
+
+    def test_hidden_and_cancel(self):
+        before = self.app.hidden_at
+        r, _ = self.request("POST", "/%s/api/hidden" % KEY, b"")
+        self.assertEqual(r.status, 204)
+        self.assertGreater(self.app.hidden_at, before)
+        self.assertTrue(self.action(action="cancel")["ok"])
+        self.assertTrue(self.app.cancelled.is_set())
+        self.app.cancelled.clear()
+
+    def test_opened_when_the_page_went_hidden(self):
+        # isForeground run from Python's thread answers 0 (in front) every time: the page's beacon decides.
+        from baristore import ashell
+        saved = ashell._run
+        ashell._run = lambda args, timeout=10, data=None: 0
+        try:
+            sent = time.time()
+            hidden = lambda: sent + 1 if time.time() > sent + 0.6 else 0.0
+            self.assertTrue(ashell.open_url("livecontainer://x", hidden))
+            started = time.monotonic()
+            self.assertFalse(ashell.open_url("livecontainer://x", lambda: 0.0))
+            self.assertGreater(time.monotonic() - started, 3.5)
+        finally:
+            ashell._run = saved
 
     def test_save_export(self):
         import base64

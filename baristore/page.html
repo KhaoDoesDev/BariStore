@@ -214,13 +214,17 @@ nav.tabs { left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-botto
 nav.tabs button { flex: 1; position: relative; z-index: 1; padding: 6px 0 5px; border-radius: 999px; transition: color .3s; }
 nav.tabs button:active svg { transform: scale(.9); }
 nav.tabs svg { transition: transform .2s var(--spring); }
-nav.tabs .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; border-radius: 999px; pointer-events: none;
+/* The lens only slides; its look is a layer inside it, which grows while it is held (a scale on the lens itself
+   would scale its slide too: it overran the bar's right end, owner, alpha.3). */
+nav.tabs .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; pointer-events: none;
+  transition: transform .5s var(--spring), width .5s var(--spring); }
+nav.tabs .lens::before { content: ""; position: absolute; inset: 0; border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 28%, transparent);
-  transition: transform .5s var(--spring), width .5s var(--spring), scale .3s var(--spring); }
+  transition: transform .3s var(--spring), background-color .2s; }
 nav.tabs { touch-action: none; user-select: none; -webkit-user-select: none; }
 /* Held and slid, the lens follows the finger, a little bigger, as iOS 26's does. */
-nav.tabs.dragging .lens { transition: scale .3s var(--spring), width .3s var(--spring); scale: 1.08;
-  background: color-mix(in srgb, var(--accent) 20%, transparent); }
+nav.tabs.dragging .lens { transition: none; will-change: transform; }
+nav.tabs.dragging .lens::before { transform: scale(1.06); background-color: color-mix(in srgb, var(--accent) 20%, transparent); }
 .sheet-bg { background: rgba(0,0,0,.3); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
   padding: calc(28px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
 .sheet { border-radius: 30px; background: color-mix(in srgb, var(--raised) 86%, transparent);
@@ -538,7 +542,7 @@ function toPip() {
 }
 /** Called straight from a tap: kind "pair" or "lc". */
 function startPip(kind) {
-  pipWanted = kind; pipSince = Date.now(); pipDoneAt = 0;
+  pipWanted = kind; pipSince = Date.now(); pipDoneAt = 0; pipSeen = false;
   pipDraw(); toPip(); pipVid.play().catch(() => {});
 }
 function stopPip() {
@@ -552,17 +556,18 @@ function stopPip() {
     }
   } catch (e) {}
 }
-let pipShown = false;
+let pipShown = false, pipSeen = false;     // pipSeen: it was shown since this task's start
 function inPip() {
   return pipShown || pipVid.webkitPresentationMode === "picture-in-picture" || document.pictureInPictureElement === pipVid;
 }
-pipVid.addEventListener("enterpictureinpicture", () => { pipShown = true; renderSheet(); });
+pipVid.addEventListener("enterpictureinpicture", () => { pipShown = pipSeen = true; renderSheet(); });
 pipVid.addEventListener("leavepictureinpicture", () => { pipShown = false; renderSheet(); });
 // An iPhone opens its full-screen player when a video plays outside Picture in Picture: back into it while it is
 // wanted, out of it otherwise.
 pipVid.addEventListener("webkitpresentationmodechanged", () => {
   const mode = pipVid.webkitPresentationMode;
   pipShown = mode === "picture-in-picture";
+  if (pipShown) pipSeen = true;
   if (mode === "fullscreen") {
     if (pipWanted) toPip(); else pipVid.webkitSetPresentationMode("inline");
   }
@@ -1561,19 +1566,23 @@ function confirmed() { const run = sheet?.run; closeSheet(); if (run) run(); }
 function taskSheet(task) {
   const pct = task.progress;
   const code = S.pairing_code;
-  const pairing = S.pairing_waiting && !task.done;
+  // The how-to is there from the start, so the sheet keeps its height while it slides in.
+  const pairing = (S.pairing_waiting || task.action === "pair") && !task.done;
+  // Its button only once the Picture in Picture had time to open, or after it closed.
+  const offerPip = pipKind() && !inPip() && (!pipWanted || pipSeen || Date.now() - pipSince > 4000);
   return {
     title: task.title, closable: task.done,
     body: `${code && !task.done ? `<div class="muted small" style="text-align:center;margin-top:12px">Pairing code</div><div class="code">${esc(code.slice(0, 3))} ${esc(code.slice(3))}</div>` : ""}
       ${task.error ? `<div class="notice bad" style="white-space:pre-wrap">${esc(task.error)}</div>` : `<p>${esc(task.step || "Working…")}</p>`}
       ${task.done && task.next?.share?.password ? `<div class="secret">${esc(task.next.share.password)}</div>` : ""}
       ${task.done ? "" : `<div class="bar ${pct == null ? "indet" : ""}"><i style="width:${pct ?? 35}%"></i></div>`}
-      ${pipKind() && !inPip() ? `<button class="btn secondary" onclick="startPip(pipKind())">Show Picture in Picture</button>
+      ${offerPip ? `<button class="btn secondary" onclick="startPip(pipKind())">Show Picture in Picture</button>
         <div class="muted small" style="margin-top:6px">It keeps BariStore running while you are in another app.</div>` : ""}
       ${pairing ? pairingHow() : ""}`,
     foot: task.done ? `${task.error && task.retry ? `<button class="btn" onclick="retry()">Try again</button>` : ""}
       ${!task.error && task.next ? `<button class="btn" onclick="nextStep()">${esc(task.next.label)}</button>` : ""}
-      <button class="btn ${task.error || task.next ? "secondary" : ""}" onclick="act('dismiss')">${task.error ? "Close" : "Done"}</button>` : "",
+      <button class="btn ${task.error || task.next ? "secondary" : ""}" onclick="act('dismiss')">${task.error ? "Close" : "Done"}</button>`
+      : PIP_ACTIONS[task.action] ? `<button class="btn secondary" onclick="cancelTask()">Cancel</button>` : "",
   };
 }
 function questionSheet(q) {
@@ -1659,6 +1668,13 @@ function nextStep() {
   if (n.share) { shareFile(n.share); return; }
   act("dismiss").then(() => act(n.action, n));
 }
+/** Pairing and LiveContainer's download wait for another app: Cancel stops the wait, and the sheet goes. */
+async function cancelTask() {
+  stopPip();
+  await act("cancel");
+  for (let i = 0; i < 20 && S?.task && !S.task.done; i++) await new Promise((r) => setTimeout(r, 250)).then(poll);
+  if (S?.task?.done) act("dismiss");
+}
 function retry() {
   const r = S?.task?.retry;
   if (!r) return;
@@ -1706,28 +1722,42 @@ function tabAt(x) {
   const mid = (b) => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };
   return tabs.reduce((best, b) => Math.abs(mid(b) - x) < Math.abs(mid(best) - x) ? b : best, tabs[0]);
 }
-// The lens can be held and slid to another tab (owner, 1.2.4-alpha.2); a tap still taps its button.
+// The lens can be held and slid to another tab (owner, 1.2.4-alpha.2); a tap still taps its button. Where the
+// bar and its tabs are is measured once, when the slide starts, and the lens moves once a frame (no layout read
+// while it moves: it stuttered, owner, alpha.3).
 let lensDrag = null, dragEndedAt = 0;
-$("#tabs").addEventListener("pointerdown", (e) => { lensDrag = { x0: e.clientX, id: e.pointerId, moved: false }; });
+$("#tabs").addEventListener("pointerdown", (e) => { lensDrag = { x0: e.clientX, x: e.clientX, id: e.pointerId, moved: false }; });
 $("#tabs").addEventListener("pointermove", (e) => {
   const d = lensDrag, nav = $("#tabs"), lens = nav.querySelector(".lens");
   if (!d || e.pointerId !== d.id || !lens) return;
   if (!d.moved) {
     if (Math.abs(e.clientX - d.x0) < 8) return;
+    const r = nav.getBoundingClientRect();
     d.moved = true;
+    d.left = r.left; d.width = r.width; d.w = lens.offsetWidth;
+    d.tabs = [...nav.querySelectorAll("button")].map((b) => { const br = b.getBoundingClientRect(); return [b, (br.left + br.right) / 2]; });
+    d.under = null;
     nav.setPointerCapture(e.pointerId);
     nav.classList.add("dragging");
   }
-  const r = nav.getBoundingClientRect(), w = lens.offsetWidth;
-  const x = Math.max(6, Math.min(r.width - 6 - w, e.clientX - r.left - w / 2));
-  lens.style.transform = `translateX(${x}px)`;
-  const under = tabAt(e.clientX);
-  nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === under));
+  d.x = e.clientX;
+  if (d.frame) return;
+  d.frame = requestAnimationFrame(() => {
+    d.frame = 0;
+    const x = Math.max(6, Math.min(d.width - 6 - d.w, d.x - d.left - d.w / 2));
+    lens.style.transform = `translateX(${x}px)`;
+    const under = d.tabs.reduce((best, t) => Math.abs(t[1] - d.x) < Math.abs(best[1] - d.x) ? t : best)[0];
+    if (under !== d.under) {
+      d.under = under;
+      d.tabs.forEach(([b]) => b.classList.toggle("on", b === under));
+    }
+  });
 });
 function endLensDrag(e) {
   const d = lensDrag;
   if (!d || e.pointerId !== d.id) return;
   lensDrag = null;
+  if (d.frame) cancelAnimationFrame(d.frame);
   if (!d.moved) return;
   $("#tabs").classList.remove("dragging");
   const under = tabAt(e.clientX);
@@ -1818,6 +1848,10 @@ async function loadCatalog() {
   act("catalog_refresh").then(() => setTimeout(loadCatalog, 800));
   check();
   setInterval(() => { if (S || failures) poll(); }, 900);
+  // Hidden: another app came in front (BariStore knows then that LiveContainer or Shortcuts opened).
+  const hidden = () => { try { navigator.sendBeacon(T + "/api/hidden"); } catch (e) {} };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hidden(); });
+  window.addEventListener("pagehide", hidden);
   // Back from the background: ask at once instead of at the next tick, and paint the page again.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); repaint(); } });
   window.addEventListener("pageshow", repaint);

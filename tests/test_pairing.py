@@ -273,6 +273,25 @@ class Flow(unittest.TestCase):
         self.assertNotIn("error", out)
         self.assertEqual([k for k, _ in events], ["waiting", "code", "wrong", "code", "paired"])
 
+    def test_cancelled(self):
+        cancel = threading.Event()
+        out = {}
+
+        def target():
+            try:
+                flow.run(lambda k, v: None, cancel)
+            except flow.Failed as e:
+                out["error"] = str(e)
+
+        t = threading.Thread(target=target, daemon=True)
+        t.start()
+        self.port_announced()
+        self.responder.heard.clear()
+        cancel.set()
+        t.join(5)
+        self.assertEqual(out.get("error"), flow.CANCELLED)
+        wait(lambda: 0 in self.responder.ttls("BariStore"), "the goodbye")
+
     def test_adopts_the_pairing_tools_record(self):
         old_dir = os.path.join(os.path.dirname(state.home()), "BariStore", "data")
         os.makedirs(old_dir, exist_ok=True)

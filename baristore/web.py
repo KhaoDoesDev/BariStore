@@ -176,6 +176,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "message": str(e)})
         if route.startswith("/api/upload"):
             return self._json(self._upload())
+        if route == "/api/hidden":
+            # The page went hidden (a beacon): another app came in front (ashell.open_url).
+            self._body(1 << 10)
+            app.hidden_at = time.time()
+            return self._send(204)
         body = self._body(1 << 20)
         if body is None:
             return
@@ -393,6 +398,9 @@ def action(app, r, web):
             value = r.get("value")
             app.answer(_int(r, "id"), value if isinstance(value, str) else None)
             return ok()
+        if name == "cancel":
+            app.cancelled.set()
+            return ok("cancelling")
         if name == "dismiss":
             app.dismiss_task()
             return ok()

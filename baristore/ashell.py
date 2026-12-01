@@ -10,10 +10,14 @@ subprocess runs them in a-Shell; read in holzschu/a-shell, 2026-11-30):
   itself and opens no other app, so the page cannot.
 * `pbcopy`: the clipboard (the web view's clipboard API does not work in
   a-Shell's browser; the pairing lab used pbcopy on the device).
-* `isForeground`: 0 while this window's scene is in front. After openurl,
-  a-Shell leaving the front is how BariStore knows the app opened; iOS
-  usually stops a-Shell at once then, so a gap in time says it too (owner,
-  1.2.4-alpha.1: LiveContainer opened, BariStore said it did not)."""
+* `isForeground`: 0 while this window's scene is in front. Run from one of
+  Python's threads it finds no window session and answers 0 every time
+  (ExtraCommands.swift: `guard … else { return 0 }`), so it is no proof.
+
+After openurl, a-Shell leaving the front is how BariStore knows the app
+opened: the page says when it went hidden (a beacon on visibilitychange),
+and a gap in time says iOS stopped a-Shell meanwhile (owner, 1.2.4-alpha.1
+and alpha.3: LiveContainer opened, BariStore said it did not)."""
 
 import os
 import subprocess
@@ -47,25 +51,21 @@ def show_page(url):
     return _run(["internalbrowser", url]) == 0
 
 
-def in_front():
-    """True or False, None when it cannot be told."""
-    status = _run(["isForeground"])
-    return None if status is None else status == 0
-
-
-def open_url(url):
-    """Hands `url` to iOS; whether the app it names opened (a-Shell left the
-    front within three seconds, or was stopped meanwhile)."""
+def open_url(url, hidden_at=lambda: 0.0):
+    """Hands `url` to iOS; whether the app it names opened: within four
+    seconds the page went hidden (`hidden_at()`: when it last did, wall
+    time), isForeground said a-Shell is not in front, or a-Shell was stopped
+    meanwhile."""
+    sent = time.time()
     if _run(["openurl", url]) is None:
         return False
     last = time.monotonic()
-    for _ in range(12):
+    for _ in range(16):
         time.sleep(0.25)
-        now = time.monotonic()
-        if now - last > 1.5:
+        if hidden_at() >= sent:
             return True
-        front = in_front()
-        if front is False or time.monotonic() - now > 1.5:
+        now = time.monotonic()
+        if now - last > 1.5 or _run(["isForeground"]) == 1 or time.monotonic() - now > 1.5:
             return True
         last = time.monotonic()
-    return False
+    return hidden_at() >= sent

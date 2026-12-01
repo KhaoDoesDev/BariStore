@@ -88,7 +88,7 @@ iOS stops a-Shell seconds after it leaves the screen unless it plays something. 
 app: **pairing** (Settings is in front) and **Install to LiveContainer** of an IPA you added (LiveContainer
 downloads it from BariStore). Their tap starts a Picture in Picture: a canvas drawn by the page, played as a muted
 video. It keeps a-Shell running and shows how the task goes: where to go in Settings, the pairing code, "Paired";
-LiveContainer receiving the app with a progress bar. It closes a few seconds after the task ends. No sound is played. WebKit pauses the video when a-Shell
+LiveContainer receiving the app with a progress bar. It closes a few seconds after the task ends; Cancel ends the wait. No sound is played. WebKit pauses the video when a-Shell
 leaves the front: a muted video may play again without a tap, and the page plays it again at once. When iOS closes
 the Picture in Picture (back in a-Shell), the task's sheet offers **Show Picture in Picture** to start it again.
 
@@ -196,7 +196,9 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
 - **BariStore updates itself** from this branch: it reads the version in `baristore/__init__.py`, downloads the
   branch's tarball, checks that it is that version and that every file compiles, and puts it in place of the
   installed one in one rename (the `baristore` command too). The running store then starts again into it.
-- **LiveContainer:** an app is handed over with `livecontainer://` links, opened with a-Shell's `openurl`. An app
+- **LiveContainer:** an app is handed over with `livecontainer://` links, opened with a-Shell's `openurl`. That
+  it opened, BariStore learns from the page: it tells BariStore when it goes hidden (a beacon), since a-Shell's
+  `isForeground` cannot tell a command run from Python. An app
   from one of your sources goes through LiveContainer's own Sources (added there when it does not list that source
   yet); an IPA you added is served to LiveContainer from BariStore's port, at an address made for that one file,
   while the Picture in Picture keeps a-Shell running.

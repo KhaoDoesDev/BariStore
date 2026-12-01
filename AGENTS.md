@@ -8,9 +8,9 @@ Store). rootshell, where BariStore 1.2.x runs, had its WebAssembly runtime
 removed by its developer in a version not yet released (owner, 2026-11-29), so
 the app may leave the App Store; a-Shell is the fallback platform.
 
-This branch holds the whole a-Shell build, **1.2.4-alpha.3** (owner,
+This branch holds the whole a-Shell build, **1.2.4-alpha.4** (owner,
 2026-12-01: "1.2.4 alpha 1 olarak ashell branchına tamamlanmış ve gerektiğinde
-main'e taşınmaya hazır"; alpha.2 and alpha.3 have the fixes and wishes from
+main'e taşınmaya hazır"; alpha.2 to alpha.4 have the fixes and wishes from
 the owner's device tests): BariStore with nothing missing and nothing different
 from main, in Python. It is ready to replace main's code when rootshell goes;
 until then only this branch is touched. How it works:
@@ -77,7 +77,11 @@ ported, not code to run).
   per app in My Apps; `baristore openjit APP [script]` for Shortcuts, which
   starts the app at once (no page, no Picture in Picture).
 - The tab bar's lens can be held and slid to another tab; sheets slide out
-  as they slid in (owner, alpha.2).
+  as they slid in (owner, alpha.2). The lens only translates; its look grows
+  on a layer inside it (a scale on it scaled its slide: it overran the bar's
+  right end, alpha.3), measured once per slide and moved once a frame.
+- Pairing and Install to LiveContainer, which wait for another app, have
+  Cancel (owner, alpha.3: Pair again tapped by mistake could not be left).
 - An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
   Apple ID (owner, 2026-12-01), `enterprise.py`.
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
@@ -163,9 +167,12 @@ successful try; pairing without it is untested.
   inline.
 - Commands BariStore runs: `ifconfig`, `internalbrowser`, `openurl`,
   `isForeground`, `pbcopy` (all through `subprocess.run(..., capture_output=True)`);
-  `TERM_PROGRAM=a-Shell` says BariStore runs in a-Shell. After `openurl`,
-  iOS stops a-Shell at once, so a gap in time also says the app opened
-  (alpha.1 said LiveContainer did not open when it had).
+  `TERM_PROGRAM=a-Shell` says BariStore runs in a-Shell. `isForeground` run
+  from one of Python's threads finds no window session and answers 0 (in
+  front) every time, and iOS leaves a-Shell running for some seconds behind
+  another app: so after `openurl` the page's beacon on going hidden is what
+  says the app opened (alpha.1 and alpha.3 said LiveContainer did not open
+  when it had).
 - Shortcuts' Execute Command with "Open the app: No" runs the command in
   a-Shell's extension, stdout and stderr together as the Shortcut's result
   (Refresh all ran so on the owner's device); a command started from a
@@ -241,7 +248,13 @@ record of being shown, asked every second); back in a-Shell iOS closes the
 Picture in Picture; JIT held the Picture in Picture (now served on a thread);
 the page could not update itself (paths compared resolved).
 
-Untested on device (1.2.4-alpha.3): the Picture in Picture playing on by
+Reported in alpha.3 and changed in alpha.4: Pair again could not be
+cancelled; the pairing sheet's button came and went as it slid in;
+"LiveContainer did not open" after it had; the lens overran the bar's right
+end and stuttered while slid.
+
+Untested on device (1.2.4-alpha.4): Cancel; the page's beacon deciding that
+LiveContainer opened; the lens slid; the Picture in Picture playing on by
 itself behind Settings and its Show again button; the lens slid between tabs;
 sheets sliding out; the update from the page and the restart into it; JIT
 served on a thread with no Picture in Picture (LiveContainer with universal;
