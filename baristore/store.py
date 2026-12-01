@@ -211,25 +211,39 @@ PICKS = [
      "An app store that installs and refreshes apps on the device itself over LocalDevVPN. BariStore gives it the "
      "pairing file and the signing certificate.",
      "https://raw.githubusercontent.com/SideStore/SideStore/develop/AltStore/Resources/Icons.xcassets/"
-     "AppIcon.appiconset/180.png", True, False, "stores"),
+     "AppIcon.appiconset/180.png", True, False, "stores", ""),
     ("LiveContainer + SideStore", "com.kdt.livecontainer", "LiveContainer/LiveContainer",
      "LiveContainer+SideStore.ipa", "LiveContainer", "Run apps inside one container, with SideStore built in",
      "LiveContainer with SideStore built in. BariStore gives the built-in SideStore the pairing file and the "
      "signing certificate.",
      "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, False,
-     "stores"),
+     "stores", ""),
     ("LiveContainer", "com.kdt.livecontainer", "LiveContainer/LiveContainer", "LiveContainer.ipa", "LiveContainer",
      "Run apps without installing them, beyond the 3-app limit",
      "Runs apps inside one app, so a free Apple ID's limit of 3 apps and 10 App IDs no longer matters. My Apps › "
      "LiveContainer › Give it the certificate turns on its JIT-less mode.",
      "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, True,
-     "utilities"),
+     "utilities", ""),
+    # LiveContainer's own copies, made from LiveContainer.ipa as LiveContainer makes them (it offers them only when
+    # SideStore or AltStore installed it): another app runs in each at the same time, sharing LiveContainer's apps.
+    ("LiveContainer2", "com.kdt.LiveContainer2", "LiveContainer/LiveContainer", "LiveContainer.ipa", "LiveContainer",
+     "A second LiveContainer, to run two apps at once",
+     "LiveContainer's own second copy, as LiveContainer makes it: it shares LiveContainer's apps and runs another "
+     "one at the same time. Install LiveContainer first.",
+     "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, False,
+     "utilities", "LiveContainer2"),
+    ("LiveContainer3", "com.kdt.LiveContainer3", "LiveContainer/LiveContainer", "LiveContainer.ipa", "LiveContainer",
+     "A third LiveContainer, to run three apps at once",
+     "LiveContainer's own third copy, as LiveContainer makes it: it shares LiveContainer's apps and runs another one "
+     "at the same time. Install LiveContainer first.",
+     "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, False,
+     "utilities", "LiveContainer3"),
     ("AltStore Classic", "com.rileytestut.AltStore", "altstoreio/AltStore", ".ipa", "Riley Testut",
      "The original alternative app store",
      "The original alternative app store. BariStore gives it the pairing file and the signing certificate.",
      # AltStore 2.0's icon, at the commit that added it (the branch moved).
      "https://raw.githubusercontent.com/altstoreio/AltStore/252bea18795f8beef2e1ea5aa8ea4d36427f675c/AltStore/"
-     "Resources/Assets.xcassets/AppIcon.appiconset/AltStore-180.png", False, False, "stores"),
+     "Resources/Assets.xcassets/AppIcon.appiconset/AltStore-180.png", False, False, "stores", ""),
 ]
 
 
@@ -263,7 +277,8 @@ def picks(c):
     older one). Nightly: the release tagged "nightly" (rolling; its asset date
     is the version shown)."""
     out, cache = [], {}
-    for name, bundle_id, repo, asset, developer, subtitle, description, icon, nightly, recommended, category in PICKS:
+    for name, bundle_id, repo, asset, developer, subtitle, description, icon, nightly, recommended, category, copy \
+            in PICKS:
         if repo not in cache:
             url = "https://api.github.com/repos/%s/releases?per_page=30" % repo
             try:
@@ -296,6 +311,8 @@ def picks(c):
             rel = next((r for r in releases if _text(r, "tag_name") == "nightly"), None)
             if rel and asset_of(rel):
                 versions.append(_release_version(rel, asset_of(rel), "nightly", repo))
+        for v in versions:
+            v["copy"] = copy          # install.Options.copy: built from the release as LiveContainer builds it
         if versions:
             out.append({"key": "%s|%s" % (bundle_id, asset), "bundle_id": bundle_id, "name": name,
                         "developer": developer, "subtitle": subtitle, "description": description, "icon": icon,

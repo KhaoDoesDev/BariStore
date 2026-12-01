@@ -440,6 +440,8 @@ class App:
         """For the install sheet's App ID choice: how many extensions a store
         app has, and how many of them Remove extensions takes out."""
         _, v = self._version(key, index)
+        if v.get("copy"):
+            return {"extensions": 0, "removable": 0}       # a LiveContainer copy has none
         extensions, removable = bundle.extension_counts(store.ipa_names(v))
         return {"extensions": extensions, "removable": removable}
 
@@ -594,6 +596,7 @@ class App:
         e = Installed(original_id=entry["bundle_id"], name=entry["name"], version=v["version"], source_url=v["url"],
                       ipa_path=ipa_path, icon_url=entry["icon"], store_key=entry["key"], origin=v["source_url"],
                       channel=v["channel"])
+        opts = install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, v.get("copy") or "")
         reuse = replacing(e, reuse)
         done = self.sign_and_install(job, ipa_path, opts, reuse, e)
         return done + self.finish(job)

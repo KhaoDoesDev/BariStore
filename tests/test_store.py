@@ -114,6 +114,32 @@ class Store(unittest.TestCase):
             store.get(http.Client(timeout=10), "http://127.0.0.1:%d/" % closed, "application/json")
         self.assertIn("refused", str(e.exception))
 
+    def test_livecontainer_copies_in_the_picks(self):
+        rel = {"tag_name": "3.8.0", "draft": False, "prerelease": False, "body": "", "name": "3.8.0",
+               "assets": [{"name": n, "browser_download_url": "https://x/" + n, "size": 1, "updated_at": "2026-11-27"}
+                          for n in ("LiveContainer.ipa", "LiveContainer+SideStore.ipa", "SideStore.ipa", "AltStore.ipa")]}
+        nightly = dict(rel, tag_name="nightly", prerelease=True)
+
+        class R:
+            ok, status = True, 200
+
+            def json(self):
+                return [rel, nightly]
+
+        saved = store.get
+        store.get = lambda c, url, accept: R()
+        try:
+            picked = {a["name"]: a for a in store.picks(None)}
+        finally:
+            store.get = saved
+        for name in ("LiveContainer2", "LiveContainer3"):
+            a = picked[name]
+            self.assertEqual(a["bundle_id"], "com.kdt." + name)
+            self.assertEqual({v["copy"] for v in a["versions"]}, {name})
+            self.assertEqual({v["url"] for v in a["versions"]}, {"https://x/LiveContainer.ipa"})
+        self.assertEqual({v["copy"] for v in picked["LiveContainer"]["versions"]}, {""})
+        self.assertEqual(len({a["key"] for a in picked.values()}), len(picked))
+
     def test_unusable_and_tags(self):
         self.assertTrue(store.is_unusable({"name": "0.6.4 (DO NOT USE)", "body": ""}))
         self.assertFalse(store.stable_tag("0.7.0-alpha"))
@@ -168,6 +194,19 @@ class Install(unittest.TestCase):
             with self.assertRaises(install.InstallError, msg=bad):
                 install.custom_identifier(bad, "T1")
 
+    def test_copies_share_livecontainers_group(self):
+        install.save_installed([])
+        with self.assertRaises(install.InstallError):
+            install.livecontainer_group("T1")
+        install.save_installed([install.Installed(bundle_id="com.kdt.livecontainer.T1", kind=install.LIVECONTAINER)])
+        self.assertEqual(install.livecontainer_group("T1"), "group.com.kdt.livecontainer.T1")
+        self.assertEqual(install.group_for("com.kdt.livecontainer", "T1", _NoSideStore()),
+                         install.livecontainer_group("T1"))
+        install.save_installed([install.Installed(bundle_id="com.kdt.livecontainer.T1",
+                                                  kind=install.LIVECONTAINER_SIDESTORE)])
+        self.assertEqual(install.livecontainer_group("T1"), "group.com.SideStore.SideStore.T1")
+        install.save_installed([])
+
     def test_kinds_of_old_entries(self):
         e = install.Installed(bundle_id="com.kdt.livecontainer.T", original_id="com.kdt.livecontainer",
                               name="LiveContainer", source_url="https://github.com/LiveContainer/LiveContainer/"
@@ -181,6 +220,11 @@ class Install(unittest.TestCase):
         self.assertEqual(install.guess_kind(e), "")
         self.assertTrue(not install.reads_pairing_file(install.LIVECONTAINER)
                         and install.reads_pairing_file(install.LIVECONTAINER_SIDESTORE))
+
+
+class _NoSideStore:
+    """An IPA without SideStore's framework, for group_for."""
+    files = {}
 
 
 class Labels(unittest.TestCase):

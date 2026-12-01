@@ -125,6 +125,8 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
     wildcard = ent.app_id.endswith("*")
     if opts.remove_extensions or not wildcard:
         log("install: removed %d extension files" % ipa.drop_extensions())
+    if opts.copy:
+        bundle.livecontainer_copy(ipa, opts.copy, ent.team)
     main = ipa.main_app()
     if opts.icon:
         picture = icons.custom_icon(opts.icon)
@@ -156,7 +158,7 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
     plan = bundle.Plan(codesign.Identity(ent.cert_der, chain, ent.key, ent.team, ent.name), plan_bundles, {}, [])
     status("Signing")
     started = time.monotonic()
-    kind = install.kind_for(main.id, install.has_sidestore_framework(ipa))
+    kind = "" if opts.copy else install.kind_for(main.id, install.has_sidestore_framework(ipa))
     packing = bundle.sign(ipa, plan, install.signed_path(),
                           lambda n, t: progress("Signing %d of %d" % (n, t), n * 100 // max(t, 1)))
     status("Packing the app")

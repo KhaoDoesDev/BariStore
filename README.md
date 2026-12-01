@@ -66,7 +66,8 @@ running behind other apps with their Picture in Picture.
 - **Sources and updates:** app sources, any IPA from Files, one-tap updates, beta tracks per app.
 - **Your App IDs, your icons:** reuse or type App IDs, keep or drop extensions, Increased Memory Limit, any
   picture as an app's icon.
-- **LiveContainer:** send an app or an IPA straight into it.
+- **LiveContainer:** send an app or an IPA straight into it; LiveContainer2 and LiveContainer3 run more apps at
+  once.
 - **iPhone and iPad with one Apple ID:** export the certificate on one, import it on the other.
 - **An enterprise certificate instead of an Apple ID:** sign with your own .p12 and profile.
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the

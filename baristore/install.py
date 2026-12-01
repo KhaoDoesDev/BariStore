@@ -37,24 +37,30 @@ class InstallError(Exception):
     pass
 
 
+LIVECONTAINER_COPIES = ("LiveContainer2", "LiveContainer3")
+
+
 class Options:
     """remove_extensions: leave app extensions out (saves App IDs: a free
     team gets 10 a week); increased_memory: ask Apple for Increased Memory
     Limit on the main App ID; icon: a picture of the user's as the app's icon
-    (a file in app-icons/), "" keeps the app's own."""
+    (a file in app-icons/), "" keeps the app's own; copy: "LiveContainer2" or
+    "LiveContainer3", made from LiveContainer as LiveContainer makes them
+    (bundle.livecontainer_copy), "" for the app as it is."""
 
-    def __init__(self, remove_extensions=False, increased_memory=False, icon=""):
+    def __init__(self, remove_extensions=False, increased_memory=False, icon="", copy=""):
         self.remove_extensions, self.increased_memory, self.icon = remove_extensions, increased_memory, icon
+        self.copy = copy if copy in LIVECONTAINER_COPIES else ""
 
     def json(self):
         return {"remove_extensions": self.remove_extensions, "increased_memory": self.increased_memory,
-                "icon": self.icon}
+                "icon": self.icon, "copy": self.copy}
 
     @classmethod
     def of(cls, d):
         d = d if isinstance(d, dict) else {}
-        return cls(d.get("remove_extensions") is True, d.get("increased_memory") is True,
-                   d.get("icon") if isinstance(d.get("icon"), str) else "")
+        text = lambda k: d.get(k) if isinstance(d.get(k), str) else ""
+        return cls(d.get("remove_extensions") is True, d.get("increased_memory") is True, text("icon"), text("copy"))
 
 
 # Installed: what BariStore keeps of an app it installed (installed.json).
@@ -105,7 +111,7 @@ class Installed:
         """The options the app is signed with again (an update, a full
         refresh): its own, and Increased Memory Limit kept once it has it."""
         o = self.options
-        return Options(o.remove_extensions, o.increased_memory or self.increased_memory, o.icon)
+        return Options(o.remove_extensions, o.increased_memory or self.increased_memory, o.icon, o.copy)
 
 
 def custom_identifier(typed, team):
@@ -188,6 +194,17 @@ def save_installed(entries):
 
 def now():
     return int(time.time())
+
+
+def livecontainer_group(team):
+    """The app group of the LiveContainer BariStore installed, which its copies
+    share (LCSharedUtils.appGroupID): SideStore's for LiveContainer+SideStore."""
+    lc = next((e for e in installed() if e.kind in (LIVECONTAINER, LIVECONTAINER_SIDESTORE)), None)
+    if lc is None:
+        raise InstallError("Install LiveContainer first: its copies share its apps.")
+    if lc.kind == LIVECONTAINER_SIDESTORE:
+        return "group.com.SideStore.SideStore.%s" % team
+    return "group.com.kdt.livecontainer.%s" % team
 
 
 def group_for(original_main, team, ipa):
@@ -438,6 +455,8 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
     log("install: read in %.1f s" % (time.monotonic() - started))
     if opts.remove_extensions:
         log("install: removed %d extension files" % ipa.drop_extensions())
+    if opts.copy:
+        bundle.livecontainer_copy(ipa, opts.copy, team)
     main = ipa.main_app()
     if opts.icon:
         picture = icons.custom_icon(opts.icon)
@@ -488,7 +507,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
         app_ids[b.dir] = found
     if ids[main.dir] not in sh.on_device:
         sh.on_device.append(ids[main.dir])
-    group = group_for(main.id, team, ipa)
+    group = livecontainer_group(team) if opts.copy else group_for(main.id, team, ipa)
     group_id = portal.group_id(team, group) if group else None
     status("Profile%s for %s" % ("" if len(apps) == 1 else "s", main.name))
 
@@ -530,7 +549,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
                        plan_bundles, info_edits, add_files)
     status("Signing")
     started = time.monotonic()
-    kind = kind_for(main.id, has_sidestore_framework(ipa))
+    kind = "" if opts.copy else kind_for(main.id, has_sidestore_framework(ipa))
     packing = bundle.sign(ipa, plan, signed_path(),
                           lambda n, t: progress("Signing %d of %d" % (n, t), n * 100 // max(t, 1)))
     log("install: signed in %.1f s" % (time.monotonic() - started))

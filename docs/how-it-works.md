@@ -196,6 +196,12 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
 - **BariStore updates itself** from this branch: it reads the version in `baristore/__init__.py`, downloads the
   branch's tarball, checks that it is that version and that every file compiles, and puts it in place of the
   installed one in one rename (the `baristore` command too). The running store then starts again into it.
+- **LiveContainer2 and LiveContainer3** are LiveContainer's own copies, to run more apps at once. LiveContainer
+  offers them only when SideStore or AltStore installed it, so BariStore makes them from LiveContainer.ipa as
+  LiveContainer does: identifier `com.kdt.LiveContainerN`, its own URL scheme (`livecontainerN`, which the copies
+  find each other by), the executable renamed with a new Mach-O UUID, the grey icon, its team in
+  `PrimaryLiveContainerTeamId`, no extensions, SideStore frameworks or intents, and the app group of the
+  LiveContainer installed (it must be installed first).
 - **LiveContainer:** an app is handed over with `livecontainer://` links, opened with a-Shell's `openurl`. That
   it opened, BariStore learns from the page: it tells BariStore when it goes hidden (a beacon), since a-Shell's
   `isForeground` cannot tell a command run from Python. An app

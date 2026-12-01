@@ -8,9 +8,9 @@ Store). rootshell, where BariStore 1.2.x runs, had its WebAssembly runtime
 removed by its developer in a version not yet released (owner, 2026-11-29), so
 the app may leave the App Store; a-Shell is the fallback platform.
 
-This branch holds the whole a-Shell build, **1.2.4-alpha.4** (owner,
+This branch holds the whole a-Shell build, **1.2.4-alpha.5** (owner,
 2026-12-01: "1.2.4 alpha 1 olarak ashell branchına tamamlanmış ve gerektiğinde
-main'e taşınmaya hazır"; alpha.2 to alpha.4 have the fixes and wishes from
+main'e taşınmaya hazır"; alpha.2 to alpha.5 have the fixes and wishes from
 the owner's device tests): BariStore with nothing missing and nothing different
 from main, in Python. It is ready to replace main's code when rootshell goes;
 until then only this branch is touched. How it works:
@@ -82,6 +82,15 @@ ported, not code to run).
   right end, alpha.3), measured once per slide and moved once a frame.
 - Pairing and Install to LiveContainer, which wait for another app, have
   Cancel (owner, alpha.3: Pair again tapped by mistake could not be left).
+- LiveContainer2 and LiveContainer3 are in the store (owner, alpha.4:
+  LiveContainer offers its copies only when SideStore or AltStore installed
+  it, and hands them to their URL schemes, which a-Shell cannot answer). They
+  are LiveContainer.ipa made into the copy at signing time as LiveContainer's
+  LCUtils.m archiveIPAWithBundleName does (`bundle.livecontainer_copy`:
+  com.kdt.LiveContainerN, its own URL scheme, renamed executable with a new
+  Mach-O UUID, the grey icon, PrimaryLiveContainerTeamId, no PlugIns, SideStore
+  frameworks or intents), with the installed LiveContainer's app group;
+  `Options.copy` keeps it for updates and refreshes.
 - An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
   Apple ID (owner, 2026-12-01), `enterprise.py`.
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
@@ -253,7 +262,8 @@ cancelled; the pairing sheet's button came and went as it slid in;
 "LiveContainer did not open" after it had; the lens overran the bar's right
 end and stuttered while slid.
 
-Untested on device (1.2.4-alpha.4): Cancel; the page's beacon deciding that
+Untested on device (1.2.4-alpha.5): LiveContainer2 and LiveContainer3 (that
+LiveContainer sees and uses them); Cancel; the page's beacon deciding that
 LiveContainer opened; the lens slid; the Picture in Picture playing on by
 itself behind Settings and its Show again button; the lens slid between tabs;
 sheets sliding out; the update from the page and the restart into it; JIT
