@@ -7,11 +7,9 @@ supervisor did."""
 
 import io
 import os
-import py_compile
 import re
 import shutil
 import tarfile
-import tempfile
 
 from . import BRANCH, REPOSITORY, VERSION, http, state, store
 from .log import line as log
@@ -80,6 +78,7 @@ def download_and_replace(step):
         data = r.read()
     except http.HttpError as e:
         raise RuntimeError("download failed: %s" % e) from e
+    log("update: %s downloaded (%d KB)" % (version, len(data) // 1000))
     step("Checking the new build")
     new = app_dir() + ".new"
     state.remove_tree(new)
@@ -89,13 +88,18 @@ def download_and_replace(step):
             got = version_in(f.read())
         if got != version:
             raise RuntimeError("the download is version %s, not %s" % (got, version))
+        # Compiled in memory: no file is written. It was compiled into a
+        # TemporaryDirectory, whose clean-up is shutil.rmtree, which hung the
+        # running store as Clear cache had (owner, alpha.4 and alpha.5: the
+        # page's update stopped the store; `baristore update`, alone, did not).
         for root, _, names in os.walk(os.path.join(new, "baristore")):
             for name in names:
                 if name.endswith(".py"):
-                    with tempfile.TemporaryDirectory() as scratch:
-                        py_compile.compile(os.path.join(root, name), cfile=os.path.join(scratch, "c.pyc"),
-                                           doraise=True)
-    except (RuntimeError, OSError, tarfile.TarError, py_compile.PyCompileError) as e:
+                    path = os.path.join(root, name)
+                    with open(path, "rb") as f:
+                        compile(f.read(), path, "exec", dont_inherit=True)
+        log("update: %s checked" % version)
+    except (RuntimeError, OSError, ValueError, SyntaxError, tarfile.TarError) as e:
         state.remove_tree(new)
         raise RuntimeError("the new build is not usable (%s); nothing was changed" % e) from e
     old = app_dir() + ".old"

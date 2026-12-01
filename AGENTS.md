@@ -8,9 +8,9 @@ Store). rootshell, where BariStore 1.2.x runs, had its WebAssembly runtime
 removed by its developer in a version not yet released (owner, 2026-11-29), so
 the app may leave the App Store; a-Shell is the fallback platform.
 
-This branch holds the whole a-Shell build, **1.2.4-alpha.5** (owner,
+This branch holds the whole a-Shell build, **1.2.4-alpha.6** (owner,
 2026-12-01: "1.2.4 alpha 1 olarak ashell branchına tamamlanmış ve gerektiğinde
-main'e taşınmaya hazır"; alpha.2 to alpha.5 have the fixes and wishes from
+main'e taşınmaya hazır"; alpha.2 to alpha.6 have the fixes and wishes from
 the owner's device tests): BariStore with nothing missing and nothing different
 from main, in Python. It is ready to replace main's code when rootshell goes;
 until then only this branch is touched. How it works:
@@ -186,8 +186,12 @@ successful try; pairing without it is untested.
   a-Shell's extension, stdout and stderr together as the Shortcut's result
   (Refresh all ran so on the owner's device); a command started from a
   Shortcut begins in the App Group folder (BariStore moves to Documents).
-- `shutil.rmtree` is not used: Clear cache, which used it, never answered on
-  the device and the store stopped; `state.remove_tree` deletes name by name.
+- `shutil.rmtree` is not used, nor `tempfile.TemporaryDirectory` (its
+  clean-up is rmtree): in the running store (other threads) it hung the
+  whole process on the device, in Clear cache (alpha.1) and in the page's
+  update, which compiled into one (alpha.4/5; `baristore update`, alone,
+  went through). `state.remove_tree` deletes name by name; the update
+  compiles the new build in memory.
 - `/var` is a link to `/private/var`: the command's path and `$HOME` name the
   same folder each their way, so paths are compared resolved (alpha.1 and
   alpha.2 could not update themselves from the page: "BariStore runs from
@@ -262,7 +266,8 @@ cancelled; the pairing sheet's button came and went as it slid in;
 "LiveContainer did not open" after it had; the lens overran the bar's right
 end and stuttered while slid.
 
-Untested on device (1.2.4-alpha.5): LiveContainer2 and LiveContainer3 (that
+Untested on device (1.2.4-alpha.6): the page's update (alpha.4 and alpha.5
+stopped the store at it); LiveContainer2 and LiveContainer3 (that
 LiveContainer sees and uses them); Cancel; the page's beacon deciding that
 LiveContainer opened; the lens slid; the Picture in Picture playing on by
 itself behind Settings and its Show again button; the lens slid between tabs;
