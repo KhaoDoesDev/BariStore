@@ -26,7 +26,7 @@ import os
 import re
 import time
 
-from . import crypto, state
+from . import ashell, crypto, state
 from .log import line as log
 
 FORMAT = 1
@@ -202,7 +202,8 @@ def _here(data):
 
 def found():
     """Switch files saved where a-Shell sees them: its folder in the Files
-    app (On My iPhone › a-Shell) and BariStore's folder in it, newest first."""
+    app (On My iPhone › a-Shell, or a-Shell mini) and BariStore's folder in
+    it, newest first."""
     docs = os.path.dirname(state.home())
     out = []
     for folder in (docs, state.exports()):
@@ -219,7 +220,7 @@ def found():
             except OSError:
                 continue
             if 0 < st.st_size <= MOST:
-                where = "a-Shell" if folder == docs else "a-Shell › BariStore"
+                where = ashell.app_name() + ("" if folder == docs else " › BariStore")
                 out.append({"name": name, "where": where, "path": path, "made": int(st.st_mtime)})
     out.sort(key=lambda f: -f["made"])
     return out

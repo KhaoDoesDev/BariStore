@@ -35,7 +35,8 @@ def _versions():
             module = __import__(name)
             out.append("%s %s" % (name, getattr(module, "__version__", "?")))
         except ImportError:
-            out.append("%s MISSING" % name)
+            # a-Shell mini has no Pillow: png.py reads the pictures BariStore must read.
+            out.append("%s %s" % (name, "none (png.py)" if name == "PIL" else "MISSING"))
     return ", ".join(out)
 
 

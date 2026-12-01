@@ -1,6 +1,7 @@
-# BariStore Shortcuts (a-Shell)
+# BariStore Shortcuts (a-Shell, a-Shell mini)
 
-Made once in the **Shortcuts** app with a-Shell's **Execute Command** action. BariStore shows the same steps in
+Made once in the **Shortcuts** app with a-Shell's **Execute Command** action (in a-Shell mini, a-Shell mini's: the
+same action, under its name). BariStore shows the same steps in
 Options › About › Shortcuts, with each command ready to copy.
 
 - [BariStore on the Home Screen](#baristore-on-the-home-screen): one tap opens the store.

@@ -25,7 +25,7 @@ own Python 3.13. Pairing in detail: [pairing.md](pairing.md); the Shortcuts: [sh
 
 | Piece | What it is | What BariStore uses it for |
 |---|---|---|
-| a-Shell | A terminal app on the App Store (holzschu/a-shell) | Runs BariStore's Python, shows its page in a-Shell's own browser, opens other apps' links |
+| a-Shell or a-Shell mini | A terminal app on the App Store (holzschu/a-shell), and its smaller build | Runs BariStore's Python, shows its page in a-Shell's own browser, opens other apps' links |
 | [LocalDevVPN](https://apps.apple.com/app/id6755608044) | A VPN that never leaves the device | Lets BariStore reach the device's own developer services |
 | Apple's servers | Sign-in and developer services, as Xcode uses them | Certificates, App IDs and profiles for your apps |
 | An anisette server | Device-identity data Apple's sign-in asks for | Signing in with your Apple ID |
@@ -34,6 +34,13 @@ a-Shell's Python has threads, every socket option, `http.server`, `ssl`, `crypto
 it runs a-Shell's own commands for `subprocess` (`ifconfig`, `internalbrowser`, `openurl`, `isForeground`).
 BariStore uses nothing else: no package is installed with pip. a-Shell's WebAssembly has no sockets, so the
 Rust build cannot run there.
+
+**a-Shell mini** is the same app without the big extras (TeX, Node, clang, the science packages). Read in
+holzschu/a-shell (2026-12-01): the same code sets `TERM_PROGRAM=a-Shell` and runs `internalbrowser`, `openurl`,
+`isForeground` and the Shortcuts' Execute Command; its Python is the same 3.13 with `cryptography`, but without
+Pillow. There BariStore keeps pictures as they are (screenshots too), makes Apple's CgBI icons plain itself, and
+reads and sizes the icon you choose with `png.py` (its own PNG code). It names the app as the device does
+(`APPNAME`): "On My iPhone › a-Shell mini" in Files, for one.
 
 ## Install and start
 

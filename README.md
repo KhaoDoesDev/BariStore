@@ -11,8 +11,9 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 <a href="docs/how-it-works.md">How it works</a></p>
 
 > [!NOTE]
-> BariStore runs in [a-Shell](https://apps.apple.com/app/id1473805438). Using it in Open Minis or rootshell? It
-> keeps working, and Options › Switch to a-Shell brings everything here in one file:
+> BariStore runs in [a-Shell](https://apps.apple.com/app/id1473805438) or
+> [a-Shell mini](https://apps.apple.com/app/id1543537943), whichever you like. Using it in Open Minis or
+> rootshell? It keeps working, and Options › Switch to a-Shell brings everything here in one file:
 > [About users on Minis & rootshell](docs/switching.md).
 
 <p align="center">
@@ -25,8 +26,10 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 
 **Before you install**, once (iOS 27 or newer):
 
-1. Install [a-Shell](https://apps.apple.com/app/id1473805438) and
-   [LocalDevVPN](https://apps.apple.com/app/id6755608044) from the App Store.
+1. Install [a-Shell](https://apps.apple.com/app/id1473805438) or
+   [a-Shell mini](https://apps.apple.com/app/id1543537943), whichever you like (mini is smaller: about 400 MB
+   instead of 2.3 GB; BariStore works the same in both), and [LocalDevVPN](https://apps.apple.com/app/id6755608044)
+   from the App Store. Below, read a-Shell mini where it says a-Shell if that is the one you took.
 2. **Developer Mode: On** (Settings › Privacy & Security › Developer Mode, then Restart). Not listed? It appears
    once BariStore starts pairing.
 3. **LocalDevVPN:** on Wi-Fi, open it and tap **Connect**.
@@ -71,7 +74,7 @@ running behind other apps with their Picture in Picture.
 ## What it does
 
 - **No computer, no second device:** pairing, signing and installing happen on the iPhone or iPad itself.
-- **None of your 3 app slots:** it runs inside a-Shell, an App Store app.
+- **None of your 3 app slots:** it runs inside a-Shell or a-Shell mini, App Store apps.
 - **Refresh in seconds:** only the profiles are renewed, nothing is signed or uploaded again.
 - **JIT with one tap** for emulators and other JIT apps, with StikDebug's universal and legacy scripts, for apps
   inside LiveContainer too.

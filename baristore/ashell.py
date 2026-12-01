@@ -25,8 +25,15 @@ import time
 
 
 def is_ashell():
-    """a-Shell names itself in TERM_PROGRAM (Util/CommandEnvironment.swift)."""
+    """a-Shell names itself in TERM_PROGRAM (Util/CommandEnvironment.swift),
+    a-Shell mini too."""
     return os.environ.get("TERM_PROGRAM") == "a-Shell"
+
+
+def app_name():
+    """The app as the device names it (Files, Settings, Shortcuts): a-Shell
+    or a-Shell mini (APPNAME, its bundle name: a-Shell or a-Shell-mini)."""
+    return "a-Shell mini" if os.environ.get("APPNAME") == "a-Shell-mini" else "a-Shell"
 
 
 def _run(args, timeout=10, data=None):

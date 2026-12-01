@@ -125,7 +125,8 @@ class App:
             entries.append(d)
         with self.lock:
             i = self.i
-            return {"version": VERSION, "boot": boot_id(), "setup": dict(i["setup"]), "task": i["task"],
+            return {"version": VERSION, "app_name": ashell.app_name(), "boot": boot_id(), "setup": dict(i["setup"]),
+                    "task": i["task"],
                     "question": i["question"], "pairing_code": i["pairing_code"],
                     "pairing_waiting": i["pairing_waiting"], "settings": state.settings(), "installed": entries,
                     "updates": updates, "device_apps": i["device_apps"], "app_ids": i["app_ids"],
@@ -1223,7 +1224,7 @@ class App:
         path = os.path.join(state.exports(), name)
         with open(path, "wb") as f:
             f.write(data)
-        return "Saved in the Files app: a-Shell › BariStore › %s." % name
+        return "Saved in the Files app: %s › BariStore › %s." % (ashell.app_name(), name)
 
     # --- Options ------------------------------------------------------------------------------------
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BariStore · an app store for iPhone and iPad, no computer needed</title>
-<meta name="description" content="Install and refresh sideloaded apps on your iPhone or iPad with a free Apple ID. No computer, no second device. Runs in a-Shell.">
+<meta name="description" content="Install and refresh sideloaded apps on your iPhone or iPad with a free Apple ID. No computer, no second device. Runs in a-Shell or a-Shell mini.">
 <meta property="og:title" content="BariStore">
 <meta property="og:description" content="An app store for iPhone and iPad that needs no computer. Free Apple ID, quick refresh, JIT, open source.">
 <meta property="og:image" content="https://barismd.github.io/BariStore/logo.png">
@@ -188,7 +188,7 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.5"/></svg></div>
         <h3>Developer Mode appears by itself</h3><p>If Settings does not list it, BariStore's pairing makes it appear: turn it on there, and BariStore shows where to tap.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 14v6M14 17h6"/></svg></div>
-        <h3>Uses none of your 3 app slots</h3><p>BariStore runs inside a-Shell, an App Store app, so all three free-account slots stay yours. Its store opens right in a-Shell.</p></div>
+        <h3>Uses none of your 3 app slots</h3><p>BariStore runs inside a-Shell or a-Shell mini, App Store apps, so all three free-account slots stay yours. Its store opens right there.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></div>
         <h3>Refresh in seconds</h3><p>A refresh only renews the apps' profiles: nothing is downloaded, signed or uploaded again.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
@@ -209,13 +209,15 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
     <p class="lead">About five minutes, once.</p>
     <div class="need">
       <div><b>Device</b>iPhone or iPad on iOS 27+</div>
-      <div><b>Apps</b><a href="https://apps.apple.com/app/id1473805438">a-Shell</a> and <a href="https://apps.apple.com/app/id6755608044">LocalDevVPN</a></div>
+      <div><b>Apps</b><a href="https://apps.apple.com/app/id1473805438">a-Shell</a> or <a href="https://apps.apple.com/app/id1543537943">a-Shell mini</a>, and <a href="https://apps.apple.com/app/id6755608044">LocalDevVPN</a></div>
       <div><b>Apple ID</b>A free one is enough</div>
       <div><b>Network</b>Wi-Fi with LocalDevVPN on</div>
     </div>
     <div class="steps">
       <div class="step"><div><h3>Before you install</h3>
-        <p class="muted">Install a-Shell and LocalDevVPN from the App Store. Then:</p>
+        <p class="muted">Install <a href="https://apps.apple.com/app/id1473805438">a-Shell</a> or <a href="https://apps.apple.com/app/id1543537943">a-Shell mini</a>, whichever you like
+        (mini is smaller: about 400 MB instead of 2.3 GB; BariStore works the same in both), and LocalDevVPN from the
+        App Store. Below, read a-Shell mini where it says a-Shell if that is the one you took. Then:</p>
         <ul class="muted">
           <li><b>Developer Mode on:</b> Settings › Privacy &amp; Security › Developer Mode › On, then Restart and confirm.
             Not listed there? It appears once BariStore starts pairing: turn it on then.</li>
@@ -224,7 +226,7 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
             before pairing), tap Allow (Settings › Privacy &amp; Security › Local Network › a-Shell, if you turned it
             down).</li>
         </ul></div></div>
-      <div class="step"><div><h3>Paste one line into a-Shell</h3>
+      <div class="step"><div><h3>Paste one line into a-Shell (or a-Shell mini)</h3>
         <div class="cmd"><code id="cmd">curl -fsSL https://barismd.github.io/BariStore/install.sh | sh</code><button class="copy" id="copy" type="button">Copy</button></div>
         <p class="muted" style="margin-top:8px">Then type <b>baristore</b>: the store opens in a-Shell. Later, type it
         again, or use a Shortcut:</p>
@@ -341,11 +343,15 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
           <p>Installing needs Wi-Fi with LocalDevVPN connected. Browsing the store works anywhere.</p></details>
         <details><summary>What if something goes wrong?</summary>
           <p>Options › Log gives a report without passwords or keys. Open an issue on GitHub with it.</p></details>
+        <details><summary>a-Shell or a-Shell mini?</summary>
+          <p>Either: BariStore works the same in both. a-Shell mini is much smaller (about 400 MB instead of 2.3 GB);
+          a-Shell has more for other uses (TeX, Node, a C compiler, more Python packages).</p></details>
         <details><summary>I use BariStore in Open Minis or rootshell. What now?</summary>
           <p>It keeps working, and it updates itself to its last build (1.1.3 in Open Minis, 1.2.4 in rootshell), but
-          it can no longer be installed there, and new features, fixes and support come only here, in a-Shell.
+          it can no longer be installed there, and new features, fixes and support come only here, in a-Shell and
+          a-Shell mini.
           Switching takes a minute: Options › Switch to a-Shell makes one file, locked with a password you choose,
-          and BariStore in a-Shell takes everything from it. <a href="https://github.com/barismd/BariStore/blob/main/docs/switching.md">About users on Minis &amp; rootshell</a>.</p></details>
+          and BariStore in a-Shell (or a-Shell mini) takes everything from it. <a href="https://github.com/barismd/BariStore/blob/main/docs/switching.md">About users on Minis &amp; rootshell</a>.</p></details>
       </div>
     </div>
   </section>

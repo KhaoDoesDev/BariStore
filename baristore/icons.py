@@ -6,7 +6,9 @@ Screenshots must be shrunk: a 1290×2796 one takes 14 MB once decoded, and a
 page of them would take the web view's memory. The icon of an app added as
 an IPA comes from inside the IPA ("ipa:<file>"); a picture the user chose as
 an app's icon from app-icons/ ("custom:<file>"). Pictures are decoded with
-Pillow, which a-Shell's Python ships."""
+Pillow, which a-Shell's Python ships. a-Shell mini's has no Pillow: there
+pictures are kept as they are (screenshots too), Apple's CgBI icons are made
+plain, and the user's icons are read and sized by png.py."""
 
 import hashlib
 import io
@@ -17,13 +19,13 @@ import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 
-from . import state
+from . import png, state
 from .log import line as log
 
 try:
     from PIL import Image
     LANCZOS = getattr(Image, "Resampling", Image).LANCZOS
-except ImportError:     # BariStore still runs; pictures are then kept as they are
+except ImportError:     # a-Shell mini: png.py instead
     Image = LANCZOS = None
 
 # Icons fit 120 px, screenshots 1100 px (an app's page; Featured's tiles
@@ -70,22 +72,18 @@ def crushed(data):
     return len(data) > 16 and data[:4] == b"\x89PNG" and data[12:16] == b"CgBI"
 
 
-def _chunk(kind_, body):
-    return struct.pack(">I", len(body)) + kind_ + body + struct.pack(">I", zlib.crc32(kind_ + body))
-
-
-def uncrush(png):
-    """Apple's "CgBI" PNG, as Xcode stores the icons in an app: a CgBI chunk
-    first, the image data deflated without zlib's wrapper, pixels as BGRA
-    with premultiplied alpha. Only Apple's own decoder reads it as it is.
-    8-bit, not interlaced, RGB or RGBA (what Xcode writes). PNG filters work
-    channel by channel, so red and blue are swapped in the filtered rows and
-    the result decoded as a plain PNG; then the alpha is made straight."""
+def plain(data):
+    """Apple's "CgBI" PNG, as Xcode stores the icons in an app, as a plain
+    PNG (its alpha still premultiplied), or None: a CgBI chunk first, the
+    image data deflated without zlib's wrapper, pixels as BGRA. Only Apple's
+    own decoder reads it as it is. 8-bit, not interlaced, RGB or RGBA (what
+    Xcode writes). PNG filters work channel by channel, so red and blue are
+    swapped in the filtered rows as they are."""
     at, width, height, channels, ihdr = 8, 0, 0, 0, None
     deflated = bytearray()
-    while at + 8 <= len(png):
-        n = struct.unpack_from(">I", png, at)[0]
-        kind_, body = png[at + 4:at + 8], png[at + 8:at + 8 + n]
+    while at + 8 <= len(data):
+        n = struct.unpack_from(">I", data, at)[0]
+        kind_, body = data[at + 4:at + 8], data[at + 8:at + 8 + n]
         if len(body) != n:
             return None
         if kind_ == b"IHDR" and n == 13:
@@ -112,14 +110,22 @@ def uncrush(png):
         row = rows[start:start + stride]
         row[0::channels], row[2::channels] = row[2::channels], row[0::channels]
         rows[start:start + stride] = row
-    plain = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(bytes(rows))) + \
-        _chunk(b"IEND", b"")
+    return png.SIGNATURE + png.chunk(b"IHDR", ihdr) + png.chunk(b"IDAT", zlib.compress(bytes(rows))) + \
+        png.chunk(b"IEND", b"")
+
+
+def uncrush(data):
+    """A CgBI PNG decoded (Pillow), its alpha made straight; None when it
+    cannot be read."""
+    made = plain(data)
+    if made is None:
+        return None
     try:
-        img = Image.open(io.BytesIO(plain))
+        img = Image.open(io.BytesIO(made))
         img.load()
     except Exception:
         return None
-    if channels == 4:
+    if img.mode == "RGBA":
         alpha = img.getchannel("A").tobytes()
         if alpha.count(255) != len(alpha):
             px = bytearray(img.tobytes())
@@ -133,9 +139,8 @@ def uncrush(png):
 
 
 def open_picture(data, most=2048):
-    """A PNG or JPEG of at most `most` px a side, decoded. Raises ValueError."""
-    if Image is None:
-        raise ValueError("pictures cannot be read here (no Pillow)")
+    """A PNG or JPEG of at most `most` px a side, decoded (Pillow). Raises
+    ValueError."""
     try:
         img = Image.open(io.BytesIO(data))
         if img.width > most or img.height > most or img.format not in ("PNG", "JPEG"):
@@ -151,10 +156,12 @@ def open_picture(data, most=2048):
 def shrink(data, size):
     """("smaller", bytes), ("fits", None) or ("unreadable", None): fits the
     image into size×size, PNG for icons (transparency), JPEG for screenshots
-    (a tenth of the bytes). A CgBI PNG always becomes a plain one."""
-    if Image is None:
-        return "unreadable", None
+    (a tenth of the bytes). A CgBI PNG always becomes a plain one. Without
+    Pillow (a-Shell mini) pictures stay as they are, a CgBI PNG made plain."""
     apple = crushed(data)
+    if Image is None:
+        made = plain(data) if apple else None
+        return ("smaller", made) if made else ("unreadable", None) if apple else ("fits", None)
     try:
         if apple:
             img = uncrush(data)
@@ -220,11 +227,30 @@ def custom_icon_url(name):
     return "custom:" + name
 
 
+def icon_files(picture, sizes):
+    """The user's picture as square RGB PNGs of each of `sizes` px: its
+    middle square, made smaller (Pillow, else png.py). Raises ValueError."""
+    if Image is None:
+        side, rgb = png.square(*png.decode(picture))
+        return [png.encode(px, px, png.resized(side, rgb, px)) for px in sizes]
+    img = open_picture(picture)
+    side = min(img.width, img.height)
+    left, top = (img.width - side) // 2, (img.height - side) // 2
+    img = img.crop((left, top, left + side, top + side)).convert("RGB")
+    out = []
+    for px in sizes:
+        b = io.BytesIO()
+        img.resize((px, px), LANCZOS).save(b, "PNG")
+        out.append(b.getvalue())
+    return out
+
+
 def save_custom_icon(data):
     """Keeps a picture the page sent as an app's icon, once it is known to be
-    a PNG or JPEG of at most 2048 px; its name in app-icons/."""
+    a PNG or JPEG of at most 2048 px (a PNG without Pillow: the page sends
+    one); its name in app-icons/."""
     try:
-        open_picture(data)
+        open_picture(data) if Image is not None else png.decode(data)
     except ValueError:
         raise ValueError("That picture cannot be read: choose a PNG or JPEG.")
     name = os.urandom(12).hex() + ".png"

@@ -255,7 +255,9 @@ nav.tabs.dragging .lens::before { transform: scale(1.06); background-color: colo
 const T = location.pathname.replace(/\/$/, "");
 let S = null, C = { apps: [], sources: [], suggested: [], refreshing: false };
 /** What to do when BariStore stopped: this page is a-Shell's own browser, over the terminal BariStore ran in. */
-const START_AGAIN = "Type <b>baristore</b> in a-Shell, or tap the BariStore Shortcut.";
+/** The app BariStore runs in, as the device names it (Files, Settings, Shortcuts): a-Shell or a-Shell mini. */
+let APP = "a-Shell";
+let START_AGAIN = "Type <b>baristore</b> in a-Shell, or tap the BariStore Shortcut.";
 let tab = "featured", query = "", detail = null, sheet = null;
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -401,10 +403,10 @@ function needsSetup() { return S && (!S.setup.paired || !(S.setup.signed_in || S
 function pairingHow() {
   return `<ol class="how small">
     <li>Open <b>Settings › Privacy & Security › Developer Mode</b>. It is there now, even if it was not before.</li>
-    <li>Developer Mode off? Turn it on first: the device restarts. Then type <b>baristore</b> in a-Shell and tap Start pairing again.</li>
+    <li>Developer Mode off? Turn it on first: the device restarts. Then type <b>baristore</b> in ${APP} and tap Start pairing again.</li>
     <li>At the bottom of that page, tap <b>Pair with BariStore</b> and enter your passcode.</li>
     <li>The 6-digit code shows in the Picture in Picture (and here): type it in Settings.</li>
-    <li>Then come back to a-Shell: setup goes on by itself.</li></ol>`;
+    <li>Then come back to ${APP}: setup goes on by itself.</li></ol>`;
 }
 
 function setupView() {
@@ -418,7 +420,7 @@ function setupView() {
      <button class="btn secondary" onclick="check(true)" ${checking ? "disabled" : ""}>${checking ? "Checking…" : "Check again"}</button>`;
   const s2 = `<b>Developer Mode</b> must be on (Settings › Privacy & Security › Developer Mode; turning it on restarts the
      device). Not listed there? Start pairing: it appears; turn it on, and after the restart type <b>baristore</b> in
-     a-Shell and start pairing again. A Picture in Picture keeps BariStore running behind Settings and shows the code.
+     ${APP} and start pairing again. A Picture in Picture keeps BariStore running behind Settings and shows the code.
      <button class="btn" onclick="startPairing()">Start pairing</button>`;
   const s3 = `<div style="display:flex;gap:10px;align-items:flex-start"><div class="grow">Sign in with your Apple ID. A free one is enough.</div>
        <button class="gear" onclick="openAnisette()" aria-label="Anisette server">${GEAR}</button></div>
@@ -470,12 +472,12 @@ function switchInSheet() {
         : `<button class="pill quiet" data-path="${esc(f.path)}" data-name="${esc(f.name)}" onclick="useFoundSwitch(this.dataset.path, this.dataset.name)">Use</button>`}</div>`).join("");
   const chosen = sheet.path ? "" : sheet.text ? `<div class="notice">${esc(sheet.name || "Pasted")}: ${Math.ceil(sheet.text.length / 1000)} KB</div>` : "";
   return {
-    title: "Switching to a-Shell",
+    title: `Switching to ${APP}`,
     body: `<p class="muted small">From BariStore on Open Minis or rootshell: there, <b>Options › Switch to a-Shell</b> makes one
         file of everything (Apple ID session, certificate, pairing, apps, sources). Take it here with its password: no
         setup, no pairing, no sign-in.</p>
-      ${sheet.files === null ? '<div class="card"><div class="empty">Looking in a-Shell\'s folder…</div></div>'
-        : found ? `<div class="card">${found}</div>` : '<p class="muted small">No switch file in a-Shell\'s folder (On My iPhone › a-Shell).</p>'}
+      ${sheet.files === null ? `<div class="card"><div class="empty">Looking in ${APP}'s folder…</div></div>`
+        : found ? `<div class="card">${found}</div>` : `<p class="muted small">No switch file in ${APP}'s folder (On My iPhone › ${APP}).</p>`}
       <div style="display:flex;gap:8px">
         <button class="btn secondary" onclick="chooseSwitchFile()">Choose the file</button>
         <button class="btn secondary" onclick="pasteSwitch()">Paste it</button></div>
@@ -541,7 +543,7 @@ async function switchIn() {
 }
 function switchedSheet() {
   return {
-    title: "Welcome to a-Shell",
+    title: `Welcome to ${APP}`,
     body: `<p>Everything from BariStore on ${esc(sheet.origin)} is here: ${esc(sheet.what)}.</p>
       <p class="muted small">${sheet.deleted ? "The switch file was deleted: nothing needs it any more."
         : "Delete the switch file in the Files app now: nothing needs it any more."}</p>
@@ -1199,7 +1201,7 @@ function myAppsView() {
     ${header("My Apps", `<button class="pill quiet" onclick="openSheet({kind:'updates'})">Updates${n ? `<span class="badge">${n}</span>` : ""}</button>
       ${list.length ? `<button class="pill" onclick="act('refresh_all')">Refresh all</button>` : ""}`)}
     <div class="card">${apps || `<div class="empty">Apps you install from BariStore appear here.<br>${freeTeam() ? "A free Apple ID keeps them for 7 days: refresh them before that." : "Refresh them before they expire."}</div>`}</div>
-    ${freeTeam() ? `<div class="small muted" style="text-align:center;margin-bottom:6px">A free Apple ID can have 3 of these apps at a time. BariStore itself runs in a-Shell and does not count.</div>` : ""}
+    ${freeTeam() ? `<div class="small muted" style="text-align:center;margin-bottom:6px">A free Apple ID can have 3 of these apps at a time. BariStore itself runs in ${APP} and does not count.</div>` : ""}
     ${appIdsHtml()}
   </div>`;
 }
@@ -1388,7 +1390,7 @@ function shortcutsSheet() {
   const step = (n, what, more) => `<div class="row"><b style="color:var(--accent);width:16px">${n}</b><div class="grow">${what}
     ${more ? `<div class="muted small">${more}</div>` : ""}</div></div>`;
   const cmd = (text) => `<div class="cmd"><code>${esc(text)}</code><button class="pill quiet" data-t="${esc(text)}" onclick="copyText(this.dataset.t)">Copy</button></div>`;
-  const run = (n, command, open) => step(n, "<b>Execute Command</b> (a-Shell)", `${cmd(command)}Show More › Open the app: <b>${open}</b>`);
+  const run = (n, command, open) => step(n, `<b>Execute Command</b> (${APP})`, `${cmd(command)}Show More › Open the app: <b>${open}</b>`);
   const back = `<button class="sheet-close" onclick="sheet.page='';renderSheet()" aria-label="Back">‹</button>`;
   const foot = `<button class="btn secondary" onclick="openShortcuts()">Open Shortcuts</button>`;
   if (page === "home") return { head: `${back}<h2>BariStore on the Home Screen</h2>`, foot,
@@ -1419,7 +1421,7 @@ function shortcutsSheet() {
         : `<div class="empty">Install an app first.</div>` };
   }
   return { title: "Shortcuts", foot,
-    body: `<p class="muted small">Made once in the Shortcuts app with a-Shell's Execute Command.</p>
+    body: `<p class="muted small">Made once in the Shortcuts app with ${APP}'s Execute Command.</p>
       <div class="card">${SHORTCUTS.map(([k, t, d]) => `<button class="nav-row" data-k="${k}" onclick="sheet.page=this.dataset.k;renderSheet()">
         <div class="grow"><div style="font-weight:600">${t}</div><div class="muted small">${d}</div></div><span class="chev">›</span></button>`).join("")}</div>` };
 }
@@ -1911,6 +1913,10 @@ async function poll() {
     if (failures) { failures = 0; stopped(false); }
     const text = JSON.stringify({ ...s, log: null });
     S = s;
+    if (s.app_name && s.app_name !== APP) {
+      APP = s.app_name;
+      START_AGAIN = `Type <b>baristore</b> in ${APP}, or tap the BariStore Shortcut.`;
+    }
     if (text !== lastState) { lastState = text; render(); }
   } catch (e) {
     // Starting again into a new build (after an update), making its listener again (after iOS took it), or gone.

@@ -54,7 +54,25 @@ alabilmeli"):
   `wasmkit`) has no sockets, so main's Rust/wasm program cannot run there; Lua,
   JavaScriptCore and Perl have no sockets or no crypto. Only the standard
   library, `cryptography` and Pillow (both shipped with a-Shell): nothing is
-  installed with pip.
+  installed with pip. Pillow is optional (a-Shell mini has none, below).
+- **a-Shell or a-Shell mini** (owner, 2026-12-01: "a-shell mini'de de
+  çalışıp çalışmadığına bakar mısın? ... çalışıyorsa a-Shell or a-Shell mini
+  diyelim. insanlar istediğini indirsin"). Read in holzschu/a-shell
+  (2026-12-01): mini (App Store id1543537943, ~400 MB; a-Shell id1473805438,
+  2.3 GB) builds the same Swift sources (CommandEnvironment.swift sets
+  `TERM_PROGRAM=a-Shell` in both, `APPNAME` a-Shell or a-Shell-mini;
+  ExtraCommands.swift's `internalbrowser`, `isForeground`; SceneDelegate's
+  web view; the same Execute Command handler) and its commandDictionary has
+  `curl`, `tar`, `dash`/`sh`, `ifconfig`, `openurl`, `pbcopy`, `python3`.
+  Its Python is python-stdlib + python-mini with the `cryptography`
+  bindings, but no Pillow (only full a-Shell embeds `Python-PIL` and
+  python-full). Without Pillow (`icons.Image is None`): pictures are kept as
+  they are (screenshots too), CgBI icons are made plain (`icons.plain`), and
+  the user's icon is checked, sized and written by `png.py` (the page sends
+  it as a PNG); signing an app with a custom icon works the same. The page
+  and messages name the app as the device does (`ashell.app_name()`, the
+  state's `app_name`). README, website and guides say "a-Shell or a-Shell
+  mini". Untested on device in a-Shell mini.
 - **No audio** (owner, 2026-12-01: "audio kullanmayacağız"). Only what goes on
   behind another app needs a-Shell running in the background, and a Picture in
   Picture keeps it running and shows the task: pairing (the code; owner: "PiP
@@ -124,7 +142,9 @@ alabilmeli"):
   da koyulmasın"): a commit message ends with `Co-Authored-By` only, never a
   `Claude-Session:` line. The links were taken out of every earlier commit of
   main, rootshell and minis then (messages only: trees, authors and dates
-  the same; SHAs and the v1.0.1–v1.2.3 tags changed).
+  the same; new SHAs). The release tags v1.0.1–v1.2.3 stayed on the old
+  commits: the session that did it could not push tags; moving them onto
+  the new commits is the owner's (one force push of the tags).
 - Releases (CI, `.github/workflows/release.yml`): a push to main that
   changes `baristore/` publishes `v<VERSION>` (a stable one as the latest
   release) with 1.1.3's `baristore-aarch64` and `.sha256` from v1.1.3, for
@@ -295,7 +315,8 @@ stopping a-Shell), `update.py`, `store.py`, `install.py`, `icons.py`,
 `apple/` (anisette, GrandSlam, developer portal); `sign/` (code signature,
 bundles, zip, PKCS#12); `device/` (RemotePairing, TLS-PSK, TCP, RemoteXPC,
 session, services, JIT); `pairing/` (the pairable host, its ways, the Pair
-flow); `switch.py` (a switch file from Open Minis or rootshell); `certs/`,
+flow); `switch.py` (a switch file from Open Minis or rootshell); `png.py`
+(PNGs without Pillow, for a-Shell mini); `certs/`,
 `logo.svg`. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`: the
 website (`index.html`, `logo.png`, `screens/`, `install.sh` the install
 line's script) and the guides. `.github/workflows/release.yml`: tests, then

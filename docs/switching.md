@@ -2,8 +2,9 @@
 
 BariStore first ran in **Open Minis**, then in **rootshell**. Apple removed Open Minis from the App Store, and
 rootshell 1.0.18 took out the WebAssembly runtime BariStore ran in. BariStore now runs in
-[a-Shell](https://apps.apple.com/app/id1473805438) (version 1.3.0 and newer): this is where its updates, fixes,
-new features and support go on.
+[a-Shell](https://apps.apple.com/app/id1473805438) or [a-Shell mini](https://apps.apple.com/app/id1543537943) (version 1.3.0 and newer; it works the same in both, mini is
+smaller): this is where its updates, fixes, new features and support go on. Below, read a-Shell mini where it
+says a-Shell if that is the one you take.
 
 ## Still using BariStore in Open Minis or rootshell?
 
@@ -11,7 +12,8 @@ new features and support go on.
 - **It still updates itself**, once more: to **1.1.3** in Open Minis and to **1.2.4** in rootshell (Options ›
   Update BariStore, or `baristore update`). Those last builds change nothing else: they say that BariStore goes on
   in a-Shell, and they can move everything there.
-- **It can no longer be installed there.** The install line now installs BariStore in a-Shell only.
+- **It can no longer be installed there.** The install line now installs BariStore in a-Shell and a-Shell mini
+  only.
 - Their code stays on GitHub: [Open Minis](https://github.com/barismd/BariStore/tree/minis#readme) (1.1.x) and
   [rootshell](https://github.com/barismd/BariStore/tree/rootshell#readme) (1.2.x).
 
@@ -24,9 +26,10 @@ to do again, and your apps keep running.
 1. In BariStore on Open Minis or rootshell, update to the last build (1.1.3 or 1.2.4). It shows **BariStore works
    better in a-Shell** at the start; tap **Switch easily** (or **Options › Switch to a-Shell**, always at the top).
 2. Choose a new password (at least 10 characters) and tap **Make the file**.
-3. Tap **Save the file**, then **Save to Files** › **On My iPhone** (or iPad) › **a-Shell**. No share sheet? Tap
+3. Tap **Save the file**, then **Save to Files** › **On My iPhone** (or iPad) › **a-Shell** (or **a-Shell
+   mini**). No share sheet? Tap
    **Copy it instead**.
-4. Install [a-Shell](https://apps.apple.com/app/id1473805438) from the App Store, open it and run:
+4. Install [a-Shell](https://apps.apple.com/app/id1473805438) or [a-Shell mini](https://apps.apple.com/app/id1543537943) from the App Store, open it and run:
 
    ```sh
    curl -fsSL https://barismd.github.io/BariStore/install.sh | sh

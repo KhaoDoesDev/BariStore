@@ -5,7 +5,6 @@ binaries not even that: each one is read from the archive as it is signed,
 into the signed IPA (`Packing`)."""
 
 import hashlib
-import io
 import os
 import plistlib
 import zipfile
@@ -508,14 +507,8 @@ def replace_icon(ipa, app, picture):
     ~ipad). The asset catalog's icon (CFBundleIconName) is no longer named, so
     iOS takes these files; alternate icons stay."""
     from .. import icons
-    img = icons.open_picture(picture)
-    side = min(img.width, img.height)
-    left, top = (img.width - side) // 2, (img.height - side) // 2
-    img = img.crop((left, top, left + side, top + side)).convert("RGB")
-    for name, px in ICON_FILES:
-        out = io.BytesIO()
-        img.resize((px, px), icons.LANCZOS).save(out, "PNG")
-        ipa.put("%s/%s" % (app.dir, name), out.getvalue())
+    for (name, _), data in zip(ICON_FILES, icons.icon_files(picture, [px for _, px in ICON_FILES])):
+        ipa.put("%s/%s" % (app.dir, name), data)
     entry = ipa.files.get(app.dir + "/Info.plist")
     info = _plist(entry.data) if entry else None
     if info is None:
