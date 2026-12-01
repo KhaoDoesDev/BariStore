@@ -50,7 +50,7 @@ where a-Shell looks for commands; a file there that starts with `#!/usr/bin/env 
 |---|---|
 | `baristore` | the store (or, when one runs, its page) |
 | `baristore refresh` | Refresh all, without the page (or in the running store); one line of answer |
-| `baristore openjit APP [script]` | an app with JIT (the page's one tap first, for an app BariStore serves) |
+| `baristore openjit APP [script]` | an app with JIT |
 | `baristore update` | the newest build |
 | `baristore log` | the log and a short report, for help |
 | `baristore --version` | |
@@ -78,17 +78,17 @@ the page shows its steps and asks its questions (a code, a choice) in sheets, an
 - **After an update** the store starts again into the new build, in the same Python, at the same address
   (`launcher.py`): the page says "Updated to …" and reloads.
 - **Its look** follows iOS 26: glass (blur) only on what floats, the tab bar, sheets and the toast, so the page
-  stays light; springs and a press on what can be tapped. Options › Appearance › Black background puts dark mode
+  stays light; springs and a press on what can be tapped; the tab bar's lens can be held and slid to another tab;
+  sheets slide in and out. Options › Appearance › Black background puts dark mode
   on pure black (OLED). The logo is a PNG (`logo.png`, made from `logo.svg`).
 
 ## Behind other apps: Picture in Picture
 
-iOS stops a-Shell seconds after it leaves the screen unless it plays something. Three tasks go on behind another
-app: **pairing** (Settings is in front), **Install to LiveContainer** of an IPA you added (LiveContainer downloads
-it from BariStore) and **JIT** (BariStore answers the app's requests while it runs). Their tap starts a Picture in
-Picture: a canvas drawn by the page, played as a muted video. It keeps a-Shell running and shows how the task goes:
-"WAITING FOR SETTINGS", the pairing code, "PAIRED"; LiveContainer receiving the app with a progress bar; the app
-JIT serves. It closes a few seconds after the task ends. No sound is played. WebKit pauses the video when a-Shell
+iOS stops a-Shell seconds after it leaves the screen unless it plays something. Two tasks go on behind another
+app: **pairing** (Settings is in front) and **Install to LiveContainer** of an IPA you added (LiveContainer
+downloads it from BariStore). Their tap starts a Picture in Picture: a canvas drawn by the page, played as a muted
+video. It keeps a-Shell running and shows how the task goes: where to go in Settings, the pairing code, "Paired";
+LiveContainer receiving the app with a progress bar. It closes a few seconds after the task ends. No sound is played. WebKit pauses the video when a-Shell
 leaves the front: a muted video may play again without a tap, and the page plays it again at once. When iOS closes
 the Picture in Picture (back in a-Shell), the task's sheet offers **Show Picture in Picture** to start it again.
 
@@ -191,6 +191,8 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
 - **Sources** are AltStore-format JSON files, beta tracks included. BariStore's own picks (AltStore, SideStore,
   LiveContainer) come from their GitHub releases. Icons and screenshots are made small (Pillow) and kept.
 - **Updates** compare each installed app with its source and its track.
+- **The update's own check** compares resolved paths: on iOS `/var` is a link to `/private/var`, and 1.2.4-alpha.1
+  and alpha.2 refused to update themselves because the command and `$HOME` spelt the same folder each their way.
 - **BariStore updates itself** from this branch: it reads the version in `baristore/__init__.py`, downloads the
   branch's tarball, checks that it is that version and that every file compiles, and puts it in place of the
   installed one in one rename (the `baristore` command too). The running store then starts again into it.
@@ -204,8 +206,10 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
 1. The Developer Disk Image is installed as a cryptex (iOS 26.4 and later): downloaded once, personalised for the
    device by Apple's signing server, installed by cryptexd.
 2. CoreDevice's app service launches the app.
-3. debugserver attaches and serves the app as StikDebug's scripts do (a-Shell kept running by the Picture in
-   Picture):
+3. debugserver attaches and serves the app as StikDebug's scripts do, on a thread of its own: the task ends once
+   the app runs, and nothing has to stay open (owner: "JIT aktifleştirilsin yeter", as StikDebug). Apps ask for
+   their JIT memory as they start; while a-Shell is stopped in the background, a request waits until it runs
+   again.
    - **universal**: `brk #0xf00d` with a command in x16 (1: make a region executable, writing a byte to each of
      its 16 KB pages through the debugger; 0: detach), `brk #0x69` answered with an error; any other stop goes
      back to the app as its signal. Served until the app detaches or quits.
@@ -215,8 +219,8 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
 
    The script comes from StikDebug's lists (Henge, Husk, MeloNX, UTM, DolphiniOS, …); **LiveContainer gets
    universal**, since the apps it runs ask for JIT through its process. My Apps › the app › JIT script changes it.
-4. `baristore openjit APP` does the same from a Shortcut. An app that is only attached starts at once; one served
-   while it runs opens the page with one button, since only a tap can start the Picture in Picture.
+4. `baristore openjit APP` does the same from a Shortcut; with no store running, the command stays while it
+   serves the app.
 
 ## Where things are kept
 

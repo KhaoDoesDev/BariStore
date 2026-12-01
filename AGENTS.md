@@ -8,10 +8,10 @@ Store). rootshell, where BariStore 1.2.x runs, had its WebAssembly runtime
 removed by its developer in a version not yet released (owner, 2026-11-29), so
 the app may leave the App Store; a-Shell is the fallback platform.
 
-This branch holds the whole a-Shell build, **1.2.4-alpha.2** (owner,
+This branch holds the whole a-Shell build, **1.2.4-alpha.3** (owner,
 2026-12-01: "1.2.4 alpha 1 olarak ashell branchına tamamlanmış ve gerektiğinde
-main'e taşınmaya hazır"; alpha.2 has the fixes and wishes from the owner's
-first device test): BariStore with nothing missing and nothing different
+main'e taşınmaya hazır"; alpha.2 and alpha.3 have the fixes and wishes from
+the owner's device tests): BariStore with nothing missing and nothing different
 from main, in Python. It is ready to replace main's code when rootshell goes;
 until then only this branch is touched. How it works:
 `docs/how-it-works.md`; pairing: `docs/pairing.md`; Shortcuts:
@@ -38,8 +38,10 @@ ported, not code to run).
   Picture keeps it running and shows the task: pairing (the code; owner: "PiP
   aynı zamanda kod göndermeye de yarayacak"), and, by the same reasoning,
   Install to LiveContainer of an added IPA (LiveContainer downloads it from
-  BariStore) and JIT (BariStore serves the app's requests while it runs). Every
-  other task needs a-Shell in front; a stop is noticed and said (`held.py`).
+  BariStore). Not JIT (owner, alpha.2: "JIT aktifleştirilsin yeter", as
+  StikDebug): its app is served on a thread of its own and the task ends
+  once it runs. Every other task needs a-Shell in front; a stop is noticed
+  and said (`held.py`).
   WebKit pauses the video when a-Shell leaves the front (owner, alpha.1): the
   page plays it again (a muted video needs no tap); when iOS closes the
   Picture in Picture, the task sheet offers to show it again.
@@ -72,7 +74,10 @@ ported, not code to run).
 - JIT as StikDebug: universal.js / legacy.js behaviour, StikDebug's app lists,
   LiveContainer served with universal (its apps ask through its process;
   owner's report: Henge and AetherPS4 in LiveContainer had no JIT), a script
-  per app in My Apps; `baristore openjit APP [script]` for Shortcuts.
+  per app in My Apps; `baristore openjit APP [script]` for Shortcuts, which
+  starts the app at once (no page, no Picture in Picture).
+- The tab bar's lens can be held and slid to another tab; sheets slide out
+  as they slid in (owner, alpha.2).
 - An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
   Apple ID (owner, 2026-12-01), `enterprise.py`.
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
@@ -167,6 +172,10 @@ successful try; pairing without it is untested.
   Shortcut begins in the App Group folder (BariStore moves to Documents).
 - `shutil.rmtree` is not used: Clear cache, which used it, never answered on
   the device and the store stopped; `state.remove_tree` deletes name by name.
+- `/var` is a link to `/private/var`: the command's path and `$HOME` name the
+  same folder each their way, so paths are compared resolved (alpha.1 and
+  alpha.2 could not update themselves from the page: "BariStore runs from
+  /var/mobile/…, not from its install"; the install line updates them).
 - Shortcuts' Execute Command runs a command that is not one of a-Shell's
   "local" ones in the app (it comes to the front); when a command already runs
   in the window, a-Shell opens another window for it.
@@ -218,18 +227,24 @@ script. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`.
 
 ## On device
 
-Seen working by the owner (1.2.4-alpha.1, their device, iPhone14,5): the
+Most of 1.2.4-alpha.2 seen working by the owner ("çoğu şey ok"). Seen working
+(1.2.4-alpha.1, their device, iPhone14,5): the
 install line, the store in a-Shell's browser, pairing with the Picture in
 Picture (play tapped by hand after leaving a-Shell), sign-in, install and
 signing (about a second), Refresh all from a Shortcut in the background,
 Clear stored IPAs, the running store found again by the Shortcut, LiveContainer
 receiving the certificate.
 
-Untested on device (1.2.4-alpha.2): the Picture in Picture playing on by
-itself and its Show again button; the page's address kept across runs and
-Try again; Clear cache with `remove_tree`; `openurl` detection by the time gap;
-the JIT scripts (LiveContainer served with universal; Henge, AetherPS4);
-`baristore openjit`; the one-line command answers; the enterprise certificate;
-OLED black and the glass look on the device; the black area after coming back
-(repainted now); the update and the restart into it; the listener made again
-after a suspension; saving an export when the browser gives no share sheet.
+Reported in alpha.2 and changed in alpha.3: the Show Picture in Picture
+button stayed while it was shown and went when it closed (now its own
+record of being shown, asked every second); back in a-Shell iOS closes the
+Picture in Picture; JIT held the Picture in Picture (now served on a thread);
+the page could not update itself (paths compared resolved).
+
+Untested on device (1.2.4-alpha.3): the Picture in Picture playing on by
+itself behind Settings and its Show again button; the lens slid between tabs;
+sheets sliding out; the update from the page and the restart into it; JIT
+served on a thread with no Picture in Picture (LiveContainer with universal;
+Henge, AetherPS4); `baristore openjit`; the enterprise certificate; the
+listener made again after a suspension; saving an export when the browser
+gives no share sheet.

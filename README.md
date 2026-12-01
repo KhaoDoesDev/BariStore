@@ -53,8 +53,8 @@ Picture keeps BariStore running behind Settings and shows the code.
 | `baristore log` | Prints the log, to share when something goes wrong. |
 
 BariStore runs in its a-Shell window until you quit it (Options › Quit BariStore, or type `quit` there). Keep
-a-Shell open while it works: iOS stops a-Shell in the background. Pairing, JIT and Install to LiveContainer keep
-it running behind other apps with their Picture in Picture.
+a-Shell open while it works: iOS stops a-Shell in the background. Pairing and Install to LiveContainer keep it
+running behind other apps with their Picture in Picture.
 
 ## What it does
 

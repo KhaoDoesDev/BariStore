@@ -65,8 +65,11 @@ def download_and_replace(step):
     version = published()
     if key(version) <= key(VERSION):
         return None
+    # Compared resolved: on iOS /var is a link to /private/var, and the
+    # command's path and $HOME name the same folder each their own way (owner,
+    # 1.2.4-alpha.1: "BariStore runs from /var/mobile/…, not from its install").
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    if os.path.abspath(here) != os.path.abspath(app_dir()):
+    if os.path.realpath(here) != os.path.realpath(app_dir()):
         raise RuntimeError("BariStore runs from %s, not from its install: update that copy itself." % here)
     step("Downloading BariStore %s" % version)
     try:

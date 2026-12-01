@@ -163,16 +163,19 @@ class Update(unittest.TestCase):
     def update(self, published, tar_version):
         base = "http://127.0.0.1:%d" % self.server.server_address[1]
         Serve.files = {"/init": ('VERSION = "%s"\n' % published).encode(), "/tar": tarball(tar_version)}
+        # The install is imported through a link to HOME, as iOS names /private/var/mobile/… /var/mobile/….
+        link = os.path.join(tempfile.mkdtemp(prefix="baristore-var-"), "home")
+        os.symlink(self.home, link)
         program = (
             "import os, sys\n"
-            "sys.path.insert(0, os.path.join(os.environ['HOME'], 'Documents', '.baristore', 'app'))\n"
+            "sys.path.insert(0, os.path.join(%r, 'Documents', '.baristore', 'app'))\n"
             "from baristore import update\n"
             "update.VERSION_URL = %r\n"
             "update.TARBALL_URL = %r\n"
             "try:\n"
             "    print('RESULT', update.download_and_replace(lambda s: None))\n"
             "except RuntimeError as e:\n"
-            "    print('ERROR', e)\n" % (base + "/init", base + "/tar"))
+            "    print('ERROR', e)\n" % (link, base + "/init", base + "/tar"))
         r = subprocess.run([sys.executable, "-I", "-c", program], capture_output=True, env=self.env, timeout=60)
         return r.stdout.decode().strip() + r.stderr.decode()
 

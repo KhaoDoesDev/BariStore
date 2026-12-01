@@ -122,6 +122,23 @@ class Serve(unittest.TestCase):
         self.assertNotIn("P20=%s;thread:1a;" % jit.le_hex(0x404), sent)
         self.assertIn("P20=%s;thread:1a;" % jit.le_hex(0x504), sent)
 
+    def test_served_on_its_own_thread(self):
+        # JIT's task ends once the app runs: its requests are answered on a thread that ends with the app's detach.
+        closed = []
+        conn = type("C", (), {"close": lambda self: closed.append(1)})()
+        gdb = FakeGdb([stop(0x100, 0, 0x4000, 1), stop(0x200, x16=0)], {0x100: BRK(0xF00D), 0x200: BRK(0xF00D)})
+        t = threading.Thread(target=jit._serve_on, args=(gdb, conn, jit.UNIVERSAL_JS, "App"))
+        with jit._serving_lock:
+            jit._serving.append(t)
+        t.start()
+        t.join(5)
+        self.assertEqual(jit.serving(), [])
+        self.assertEqual((gdb.sent[-1], closed), ("D", [1]))
+        # A tunnel that goes ends the serving quietly, its connection closed.
+        broken = FakeGdb([], {})
+        jit._serve_on(broken, conn, jit.UNIVERSAL_JS, "App")
+        self.assertEqual(closed, [1, 1])
+
     def test_the_app_quits(self):
         self.assertEqual(jit.serve(FakeGdb(["W00"], {}), jit.UNIVERSAL_JS), "ended")
 

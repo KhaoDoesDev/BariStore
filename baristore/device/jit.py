@@ -18,6 +18,7 @@ app_service, debug_proxy. Script behaviour from StikDebug (AGPL), not code."""
 
 import os
 import plistlib
+import threading
 import uuid
 
 from .. import http, state
@@ -486,10 +487,40 @@ def serve(gdb, script):
             log("jit: the app sent a script of its own (StikDebug's script engine): not run")
 
 
+_serving = []
+_serving_lock = threading.Lock()
+
+
+def serving():
+    """The apps BariStore serves now: threads that end when theirs detaches or
+    quits (`baristore openjit` waits for them before it exits)."""
+    with _serving_lock:
+        _serving[:] = [t for t in _serving if t.is_alive()]
+        return list(_serving)
+
+
+def _serve_on(gdb, conn, script, name):
+    try:
+        how = serve(gdb, script)
+        if how != "ended":
+            gdb.command("D")
+        log("jit: %s %s" % (name, how))
+    except Exception as e:
+        # The tunnel went (a-Shell stopped in the background, another
+        # pairing): the app runs on with what it was given.
+        log("jit: serving %s ended: %s" % (name, e))
+    finally:
+        conn.close()
+
+
 def enable(session, bundle_id, name, progress, script=None):
     """Enables JIT for `bundle_id` (`name`: its display name) and starts it;
     `script` (DETACH, UNIVERSAL_JS, LEGACY_JS) chosen by the user, else from
-    StikDebug's lists."""
+    StikDebug's lists. A served app is served on a thread of its own: the
+    task ends once the app runs, as StikDebug does (owner, 1.2.4-alpha.2: "JIT
+    aktifleştirilsin yeter", no Picture in Picture for it). Apps ask for their
+    JIT memory as they start, then detach; while a-Shell is stopped in the
+    background, a request waits until it runs again."""
     script = script if script in SCRIPTS else script_for(name, bundle_id)
     log("jit: %s with %s" % (bundle_id, script))
     progress("Starting %s" % name)
@@ -499,6 +530,7 @@ def enable(session, bundle_id, name, progress, script=None):
     log("jit: %s launched as pid %d" % (bundle_id, pid))
     progress("Attaching the debugger")
     conn = session.connect((DEBUG_PROXY,))
+    handed = False
     try:
         gdb = Gdb(conn)
         try:
@@ -510,22 +542,22 @@ def enable(session, bundle_id, name, progress, script=None):
             raise JitError("debugserver did not answer")
         if attach.startswith("E"):
             raise JitError("debugserver could not attach (%s)." % attach)
-        how = "detached"
-        if script != DETACH:
-            progress("%s is running with JIT. Keep the Picture in Picture open while you use it." % name)
-            how = serve(gdb, script)
-        if how != "ended":
+        if script == DETACH:
+            # Attach and detach is all JIT took before iOS 26. On iPhones with
+            # TXM it only marks the app as debugged: memory becomes executable
+            # only through the brk requests apps made for iOS 26 send.
             try:
                 gdb.command("D")
             except (TimeoutError, OSError):
                 pass
+        else:
+            t = threading.Thread(target=_serve_on, args=(gdb, conn, script, name), daemon=True,
+                                 name="jit-%s" % bundle_id)
+            with _serving_lock:
+                _serving.append(t)
+            t.start()
+            handed = True
     finally:
-        conn.close()
-    if how == "ended":
-        return "%s was closed." % name
-    if script == DETACH:
-        # Attach and detach is all JIT took before iOS 26. On iPhones with
-        # TXM it only marks the app as debugged: memory becomes executable
-        # only through the brk requests apps made for iOS 26 send.
-        return "%s started with JIT." % name
-    return "JIT is on for %s." % name
+        if not handed:
+            conn.close()
+    return "%s started with JIT." % name

@@ -58,10 +58,8 @@ Once a day keeps 7-day apps going.
 
 Name it after the app, then ⓘ › **Add to Home Screen**.
 
-- An app that only needs to be marked as debugged starts at once.
-- An app BariStore serves while it runs (an emulator; LiveContainer, for the apps inside it) opens BariStore's page
-  first: one tap starts it and the Picture in Picture that keeps BariStore running. Keep it open while you use the
-  app.
+- The app starts with JIT at once. An app that asks for its JIT memory (an emulator; LiveContainer, for the apps
+  inside it) is answered as it starts, as StikDebug does; nothing has to stay open.
 - The script (as StikDebug's: universal or legacy) is chosen in My Apps › the app › JIT script, or given after the
   identifier: `baristore openjit APP universal`.
 

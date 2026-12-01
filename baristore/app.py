@@ -188,8 +188,10 @@ class App:
             started = time.time()
             try:
                 with self.lock:
+                    # "action": what the page asked for (its Picture in Picture follows pair and lc_install_local).
                     self.i["task"] = {"title": title, "step": "", "progress": None, "error": "", "done": False,
-                                      "retry": None, "next": None}
+                                      "retry": None, "next": None,
+                                      "action": retry.get("action", "") if isinstance(retry, dict) else ""}
                 mark_task(title, retry)
                 log("task: start %s" % title)
                 try:

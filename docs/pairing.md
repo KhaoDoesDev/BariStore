@@ -252,11 +252,12 @@ Where apps read it: main's AGENTS.md ("SideStore nightlies read …").
 
 a-Shell cannot post notifications, and while the user types the code a-Shell is
 in the background behind Settings. The Picture in Picture solves both
-(`baristore/page.html`); BariStore 1.2.4-alpha.1 plays no sound (owner,
+(`baristore/page.html`); BariStore plays no sound since 1.2.4-alpha.1 (owner,
 2026-12-01). The same Picture in Picture keeps a-Shell running behind
-LiveContainer (Install to LiveContainer of an added IPA) and behind an app JIT
-serves. **Untested on device:** the tries below had the silent sound playing
-too; the Picture in Picture alone keeping a-Shell running.
+LiveContainer (Install to LiveContainer of an added IPA). On the owner's device
+(alpha.1) it paused as a-Shell left the front, a tap on play went on, and the
+pairing finished; back in a-Shell iOS closes it, and the task's sheet offers to
+show it again. Its playing on by itself (item 9) is untested on device.
 
 **The silent sound (the proven tries, not used now).** a-Shell's Info.plist has `UIBackgroundModes: audio` and it
 sets `AVAudioSession` to `.playback` at launch, so a-Shell keeps running in the

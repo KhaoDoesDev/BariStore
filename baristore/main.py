@@ -239,7 +239,7 @@ def main(argv, restarted=False, kept=None):
     if command == "refresh":
         return refresh_there(there) if there else refresh()
     if command == "openjit":
-        return open_jit(argv[1], argv[2] if len(argv) > 2 else None, there, running, restarted, kept)
+        return open_jit(argv[1], argv[2] if len(argv) > 2 else None, there)
     if command == "update":
         if there:
             say(style(BOLD, "BariStore is running:"))
@@ -255,12 +255,11 @@ def main(argv, restarted=False, kept=None):
     return serve(running, restarted, {} if kept is None else kept)
 
 
-def open_jit(name, script, there, saved, restarted, kept):
-    """`baristore openjit APP [script]` (a Shortcut on the Home Screen opens
-    an app with JIT). An app that is only attached and detached is done here,
-    or by the running store. One BariStore must serve while it runs needs the
-    Picture in Picture, which only a tap can start: the page then opens with
-    that one button."""
+def open_jit(name, script, there):
+    """`baristore openjit APP [script]`: a Shortcut on the Home Screen opens
+    an app with JIT, through the running store or here. Here, a served app is
+    served until it detaches or quits before the command ends (a Shortcut's
+    window keeps it)."""
     from . import app as app_mod
     from .device import jit
     e = app_mod.installed_app(name)
@@ -270,21 +269,17 @@ def open_jit(name, script, there, saved, restarted, kept):
     if script is not None and script not in jit.SCRIPTS:
         say(USAGE)
         return 1
-    chosen = script or state.settings()["jit_scripts"].get(e.bundle_id) or jit.script_for(e.name, e.bundle_id)
-    request = {"action": "jit", "bundle_id": e.bundle_id, "name": e.name, "script": chosen}
-    if chosen != jit.DETACH:
-        fragment = "#jit=%s&script=%s" % (e.bundle_id, chosen)
-        if there:
-            show_page(there.url() + fragment)
-            return 0
-        return serve(saved, restarted, {} if kept is None else kept, fragment)
     failing = "Can't open %s with JIT" % e.name
     if there:
-        return follow_there(there, request, failing)
+        return follow_there(there, {"action": "jit", "bundle_id": e.bundle_id, "name": e.name, "script": script or ""},
+                            failing)
     held.start()
     store = app_mod.App()
-    store.spawn("JIT for %s" % e.name, None, lambda a: a.enable_jit(e.bundle_id, chosen))
-    return follow_here(store, failing)
+    store.spawn("JIT for %s" % e.name, None, lambda a: a.enable_jit(e.bundle_id, script))
+    code = follow_here(store, failing)
+    for t in jit.serving():
+        t.join()
+    return code
 
 
 def update():
@@ -392,7 +387,7 @@ def read_lines(lines):
             return
 
 
-def serve(saved, restarted, kept, fragment=""):
+def serve(saved, restarted, kept):
     """The store: serves the page until it is quit (Options › Quit, quit or
     Ctrl-C in its window) or updated (then main() answers UPDATED). The
     window's lines come from one reader kept across builds (launcher.py): a
@@ -420,7 +415,7 @@ def serve(saved, restarted, kept, fragment=""):
     threading.Thread(target=server.watch, daemon=True, name="watch").start()
     log("baristore %s %s on port %d" % (VERSION, "started again" if restarted else "starting", port))
     if not restarted:
-        show_page(running.url() + fragment)
+        show_page(running.url())
         say(style(GREEN, "▶") + " " + style(BOLD, "BariStore runs in this window."))
         say(style(DIM, "Type quit to close it, log for"))
         say(style(DIM, "its log."))

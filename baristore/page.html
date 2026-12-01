@@ -216,13 +216,21 @@ nav.tabs button:active svg { transform: scale(.9); }
 nav.tabs svg { transition: transform .2s var(--spring); }
 nav.tabs .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; border-radius: 999px; pointer-events: none;
   background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 28%, transparent);
-  transition: transform .5s var(--spring), width .5s var(--spring); }
+  transition: transform .5s var(--spring), width .5s var(--spring), scale .3s var(--spring); }
+nav.tabs { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* Held and slid, the lens follows the finger, a little bigger, as iOS 26's does. */
+nav.tabs.dragging .lens { transition: scale .3s var(--spring), width .3s var(--spring); scale: 1.08;
+  background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .sheet-bg { background: rgba(0,0,0,.3); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
   padding: calc(28px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
 .sheet { border-radius: 30px; background: color-mix(in srgb, var(--raised) 86%, transparent);
   backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%);
   box-shadow: 0 20px 60px rgba(0,0,0,.3), inset 0 0 0 .5px var(--glass-edge); animation: up .45s var(--spring); }
 @keyframes up { from { transform: translateY(70px) scale(.98); opacity: .5; } to { transform: none; opacity: 1; } }
+.sheet-bg.closing { animation: fadeout .26s ease-in forwards; pointer-events: none; }
+.sheet-bg.closing .sheet { animation: down .28s cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes fadeout { to { opacity: 0; } }
+@keyframes down { to { transform: translateY(90px) scale(.97); opacity: 0; } }
 .sheet-head, .sheet-foot { border-color: color-mix(in srgb, var(--line) 55%, transparent); }
 .sheet-foot { padding-bottom: 14px; }
 .toast { border-radius: 999px; padding: 10px 18px; background: color-mix(in srgb, var(--text) 80%, transparent);
@@ -444,9 +452,9 @@ function login() {
 }
 
 // ---------------------------------------------------------------- Picture in Picture
-// iOS stops a-Shell when it is not in front unless it plays something. Three tasks go on behind another app:
-// pairing (Settings), Install to LiveContainer of an added IPA (LiveContainer downloads it from BariStore) and
-// JIT (BariStore serves the app's requests while it runs). Their tap starts a Picture in Picture of this canvas:
+// iOS stops a-Shell when it is not in front unless it plays something. Two tasks go on behind another app:
+// pairing (Settings) and Install to LiveContainer of an added IPA (LiveContainer downloads it from BariStore). JIT
+// needs none: its app asks for its memory as it starts (owner, 1.2.4-alpha.2). Their tap starts a Picture in Picture of this canvas:
 // it keeps a-Shell running and shows how the task goes, the pairing code above all (a-Shell cannot post
 // notifications). a-Shell's web view plays video only full screen on an iPhone (no allowsInlineMediaPlayback):
 // so Picture in Picture is asked for on the paused video first, then it plays (inside the Picture in Picture);
@@ -528,7 +536,7 @@ function toPip() {
     else if (pipVid.requestPictureInPicture) pipVid.requestPictureInPicture().catch(() => {});
   } catch (e) {}
 }
-/** Called straight from a tap: kind "pair", "lc" or "jit". */
+/** Called straight from a tap: kind "pair" or "lc". */
 function startPip(kind) {
   pipWanted = kind; pipSince = Date.now(); pipDoneAt = 0;
   pipDraw(); toPip(); pipVid.play().catch(() => {});
@@ -544,18 +552,27 @@ function stopPip() {
     }
   } catch (e) {}
 }
+let pipShown = false;
 function inPip() {
-  return pipVid.webkitPresentationMode === "picture-in-picture" || document.pictureInPictureElement === pipVid;
+  return pipShown || pipVid.webkitPresentationMode === "picture-in-picture" || document.pictureInPictureElement === pipVid;
 }
+pipVid.addEventListener("enterpictureinpicture", () => { pipShown = true; renderSheet(); });
+pipVid.addEventListener("leavepictureinpicture", () => { pipShown = false; renderSheet(); });
 // An iPhone opens its full-screen player when a video plays outside Picture in Picture: back into it while it is
 // wanted, out of it otherwise.
 pipVid.addEventListener("webkitpresentationmodechanged", () => {
-  if (pipVid.webkitPresentationMode === "fullscreen") {
+  const mode = pipVid.webkitPresentationMode;
+  pipShown = mode === "picture-in-picture";
+  if (mode === "fullscreen") {
     if (pipWanted) toPip(); else pipVid.webkitSetPresentationMode("inline");
   }
   renderSheet();       // its "Show Picture in Picture" button comes and goes
 });
-pipVid.addEventListener("leavepictureinpicture", () => renderSheet());
+setInterval(() => {
+  if (!pipKind()) return;
+  if (pipVid.webkitPresentationMode !== undefined) pipShown = pipVid.webkitPresentationMode === "picture-in-picture";
+  renderSheet();
+}, 1000);
 // WebKit pauses the video once a-Shell leaves the front (owner, 1.2.4-alpha.1: the Picture in Picture stayed, paused):
 // a muted video may play again without a tap, and while it plays a-Shell keeps running.
 function keepPlaying() { if (pipWanted && inPip() && pipVid.paused) pipVid.play().catch(() => {}); }
@@ -565,7 +582,7 @@ setInterval(keepPlaying, 1000);
 /** The kind of Picture in Picture the running task wants (a page opened again knows it from the task's request). */
 function pipKind() {
   const t = S?.task;
-  return t && !t.done ? pipWanted || PIP_ACTIONS[t.retry?.action] || "" : "";
+  return t && !t.done ? pipWanted || PIP_ACTIONS[t.action] || "" : "";
 }
 /** After each answer: the Picture in Picture ends a few seconds after its task (once its end was seen). */
 function pipFollow() {
@@ -582,7 +599,7 @@ async function actWithPip(kind, action, extra) {
   if (!r.ok) { stopPip(); toast(r.message); }
   return r;
 }
-const PIP_ACTIONS = { pair: "pair", lc_install_local: "lc", jit: "jit" };
+const PIP_ACTIONS = { pair: "pair", lc_install_local: "lc" };
 function startPairing() { actWithPip("pair", "pair"); }
 
 // ---------------------------------------------------------------- featured
@@ -1146,7 +1163,7 @@ function appMenuSheet(id) {
       </div>
       <div class="card">
         <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('refresh',{bundle_id:this.dataset.id,name:this.dataset.name})">Refresh</button></div>
-        <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();actWithPip('jit','jit',{bundle_id:this.dataset.id,name:this.dataset.name})">Open with JIT</button></div>
+        <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('jit',{bundle_id:this.dataset.id,name:this.dataset.name})">Open with JIT</button></div>
         ${jitScriptRow(i)}
         ${lc ? `<div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('lc_certificate',{bundle_id:this.dataset.id,name:this.dataset.name})">Give it the certificate</button></div>` : ""}
         ${PAIRING_KINDS.includes(i.kind) ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="closeSheet();act('place_pairing',{bundle_id:this.dataset.id})">Give it the pairing file again</button></div>` : ""}
@@ -1160,8 +1177,8 @@ const JIT_NAMES = { universal: "Universal", legacy: "Legacy", detach: "Attach on
 function jitScriptRow(i) {
   const saved = (S.settings.jit_scripts || {})[i.bundle_id] || "";
   const opt = (v, label) => `<option value="${v}"${saved === v ? " selected" : ""}>${label}</option>`;
-  return `<div class="row"><div class="grow"><div>JIT script</div><div class="muted small">Universal or Legacy keep serving the
-      app while it runs, as StikDebug does.</div></div>
+  return `<div class="row"><div class="grow"><div>JIT script</div><div class="muted small">As StikDebug's: Universal or Legacy
+      answer the app's JIT requests.</div></div>
     <select class="pick" data-id="${esc(i.bundle_id)}" onchange="setJitScript(this.dataset.id, this.value)" aria-label="JIT script">
       ${opt("", "Automatic: " + (JIT_NAMES[i.jit_auto] || "Attach only"))}${opt("universal", "Universal")}${opt("legacy", "Legacy")}${opt("detach", "Attach only")}</select></div>`;
 }
@@ -1170,23 +1187,6 @@ function setJitScript(id, value) {
   if (value) m[id] = value; else delete m[id];
   S.settings.jit_scripts = m;
   act("settings", { settings: { jit_scripts: m } });
-}
-/** `baristore openjit APP` for an app BariStore serves while it runs: the page opens with one button, since only a
- *  tap may start the Picture in Picture that keeps BariStore running. */
-function jitFromAddress() {
-  const m = /^#jit=([^&]+)(?:&script=(\w+))?/.exec(location.hash);
-  if (!m || !S) return;
-  history.replaceState(null, "", location.pathname);
-  const id = decodeURIComponent(m[1]), i = (S.installed || []).find((x) => x.bundle_id === id);
-  if (i) openSheet({ kind: "jitask", id, name: i.name, script: m[2] || "" });
-}
-function jitAskSheet() {
-  return {
-    title: `Open ${sheet.name} with JIT`,
-    body: `<p class="muted">${esc(sheet.name)} needs BariStore while it runs. A Picture in Picture keeps BariStore running:
-      leave it open while you use ${esc(sheet.name)}.</p>`,
-    foot: `<button class="btn" onclick="const s = sheet; closeSheet(); actWithPip('jit', 'jit', { bundle_id: s.id, name: s.name, script: s.script })">Open with JIT</button>`,
-  };
 }
 /** My Apps › an app › Increased Memory Limit or its icon, after the install. Both are in the app's signature:
  *  with its IPA still here BariStore signs it again at once (its data stays); without it, the change is kept for
@@ -1300,8 +1300,7 @@ function shortcutsSheet() {
           <select class="pick" onchange="sheet.app=this.value;renderSheet()" aria-label="App">${apps.map((a) =>
             `<option value="${esc(a.bundle_id)}"${a === pick ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
           ${run(1, "baristore openjit " + pick.bundle_id, "Yes")}</div>
-        <p class="muted small">Name it after the app, then ⓘ › Add to Home Screen. An app BariStore serves while it runs (an
-        emulator, LiveContainer) shows BariStore's page first: one tap starts it and the Picture in Picture.</p>`
+        <p class="muted small">Name it after the app, then ⓘ › Add to Home Screen. One tap starts the app with JIT.</p>`
         : `<div class="empty">Install an app first.</div>` };
   }
   return { title: "Shortcuts", foot,
@@ -1524,7 +1523,7 @@ async function quit() {
   await act("quit");
   stopPip();
   document.body.classList.remove("locked");
-  $(".sheet-bg")?.remove();
+  $("#sheetbg")?.remove();
   $("#tabs").hidden = true;
   $("#root").innerHTML = `<div class="wrap"><div class="empty" style="padding-top:30vh"><img src="logo.png" alt="" width="56"><p>BariStore is closed.<br>${START_AGAIN}</p></div></div>`;
   S = null;
@@ -1612,7 +1611,6 @@ function sheetParts() {
     case "local": return { key: "local", closable: true, ...localSheet(sheet.ipa) };
     case "certs": return { key: "certs", closable: true, ...certsSheet() };
     case "shortcuts": return { key: "shortcuts" + (sheet.page || ""), closable: true, ...shortcutsSheet() };
-    case "jitask": return { key: "jitask", closable: true, ...jitAskSheet() };
     case "enterprise": return { key: "enterprise", closable: true, ...enterpriseSheet() };
     case "p12": return { key: "p12", closable: true, ...p12Sheet() };
     case "share": return { key: "share", closable: true, title: sheet.title, body: `<p class="muted">${esc(sheet.note)}</p>`,
@@ -1622,10 +1620,19 @@ function sheetParts() {
 }
 function renderSheet() {
   const p = sheetParts();
-  let bg = $(".sheet-bg");
-  if (!p) { if (bg) bg.remove(); document.body.classList.remove("locked"); return; }
+  let bg = $("#sheetbg");
+  if (!p) {
+    // Out as it came in: the sheet slides down and the backdrop fades, then both go.
+    if (bg && !bg.classList.contains("closing")) {
+      bg.classList.add("closing");
+      setTimeout(() => { if (bg.classList.contains("closing")) bg.remove(); }, 280);
+    }
+    document.body.classList.remove("locked");
+    return;
+  }
+  if (bg && bg.classList.contains("closing")) bg.classList.remove("closing");
   if (!bg) {
-    bg = document.createElement("div"); bg.className = "sheet-bg"; bg.innerHTML = '<div class="sheet"></div>';
+    bg = document.createElement("div"); bg.id = "sheetbg"; bg.className = "sheet-bg"; bg.innerHTML = '<div class="sheet"></div>';
     document.body.appendChild(bg);
     bg.addEventListener("click", (e) => { if (e.target === bg && bg.dataset.closable === "1") closeSheet(); });
   }
@@ -1693,8 +1700,45 @@ function placeLens() {
   lens.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 window.addEventListener("resize", placeLens);
+/** The tab under `x`, else the nearest. */
+function tabAt(x) {
+  const tabs = [...$("#tabs").querySelectorAll("button")];
+  const mid = (b) => { const r = b.getBoundingClientRect(); return (r.left + r.right) / 2; };
+  return tabs.reduce((best, b) => Math.abs(mid(b) - x) < Math.abs(mid(best) - x) ? b : best, tabs[0]);
+}
+// The lens can be held and slid to another tab (owner, 1.2.4-alpha.2); a tap still taps its button.
+let lensDrag = null, dragEndedAt = 0;
+$("#tabs").addEventListener("pointerdown", (e) => { lensDrag = { x0: e.clientX, id: e.pointerId, moved: false }; });
+$("#tabs").addEventListener("pointermove", (e) => {
+  const d = lensDrag, nav = $("#tabs"), lens = nav.querySelector(".lens");
+  if (!d || e.pointerId !== d.id || !lens) return;
+  if (!d.moved) {
+    if (Math.abs(e.clientX - d.x0) < 8) return;
+    d.moved = true;
+    nav.setPointerCapture(e.pointerId);
+    nav.classList.add("dragging");
+  }
+  const r = nav.getBoundingClientRect(), w = lens.offsetWidth;
+  const x = Math.max(6, Math.min(r.width - 6 - w, e.clientX - r.left - w / 2));
+  lens.style.transform = `translateX(${x}px)`;
+  const under = tabAt(e.clientX);
+  nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === under));
+});
+function endLensDrag(e) {
+  const d = lensDrag;
+  if (!d || e.pointerId !== d.id) return;
+  lensDrag = null;
+  if (!d.moved) return;
+  $("#tabs").classList.remove("dragging");
+  const under = tabAt(e.clientX);
+  if (under && under.dataset.t !== tab) switchTab(under.dataset.t); else render();
+  dragEndedAt = Date.now();
+}
+$("#tabs").addEventListener("pointerup", endLensDrag);
+$("#tabs").addEventListener("pointercancel", endLensDrag);
 document.fonts?.ready.then(placeLens);
 function switchTab(t) {
+  if (Date.now() - dragEndedAt < 300 && !lensDrag && t !== tab) return;   // the click a slide leaves behind
   const changed = tab !== t;
   tab = t;
   render();
@@ -1770,8 +1814,6 @@ async function loadCatalog() {
 }
 (async () => {
   await poll();
-  jitFromAddress();
-  window.addEventListener("hashchange", jitFromAddress);
   await loadCatalog();
   act("catalog_refresh").then(() => setTimeout(loadCatalog, 800));
   check();
