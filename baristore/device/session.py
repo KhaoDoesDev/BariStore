@@ -26,10 +26,9 @@ from .tcp import Reassembler, Stack, TcpError
 LOOPBACK = "10.7.0.1"
 PAIRING_PORT = 49152
 
-NO_WIFI = ("Not on Wi-Fi: join Wi-Fi and try again (installing and refreshing need it: on mobile data the "
-           "device's services do not answer through LocalDevVPN).")
-NO_VPN = "LocalDevVPN is not connected: open it and tap Connect."
-NO_ROUTE = "No connection to the device: turn on Wi-Fi and connect LocalDevVPN."
+NO_WIFI = "Not on Wi-Fi. Join Wi-Fi and try again."
+NO_VPN = "LocalDevVPN is not connected. Open it and tap Connect."
+NO_ROUTE = "No connection to the device. Join Wi-Fi and connect LocalDevVPN."
 
 
 class OpenError(Exception):
@@ -198,7 +197,7 @@ def endpoint():
                 return LOOPBACK, found
             if all(k == SILENT for _, k in results):
                 raise NoRoute(NO_ROUTE)
-    raise OpenError("LocalDevVPN is connected, but the device does not answer. Restart the device and try again.")
+    raise OpenError("The device does not answer through LocalDevVPN: restart the device and try again.")
 
 
 class Tunnel:

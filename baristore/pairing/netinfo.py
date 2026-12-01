@@ -136,7 +136,7 @@ def discover():
             for a in i["inet6"]:
                 if a.lower().startswith("fe80"):
                     info["v6"] = a.split("%")[0]
-    if info["wifi"] is None and info["route"] and not info["route"].startswith("10.7."):
+    if not ifaces and info["route"] and not info["route"].startswith("10.7."):
         info["wifi"] = {"iface": "?", "addr": info["route"], "mask": "255.255.255.0",
                         "broadcast": _broadcast(info["route"], "255.255.255.0")}
         info["how"] += " + route"

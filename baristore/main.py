@@ -1,14 +1,17 @@
 """The `baristore` command in a-Shell.
 
-    baristore            open the store
-    baristore refresh    refresh apps
-    baristore update     update BariStore
-    baristore log        print the log
+    baristore                 open the store
+    baristore refresh         refresh apps
+    baristore openjit APP     open an app with JIT (its identifier)
+    baristore update          update BariStore
+    baristore log             print the log
     baristore --version
 
 The store runs in the a-Shell window it was started in and shows its page
 in that window's own web view (`internalbrowser`). Typed in that window
-while it runs: Return quits, `log` prints the log. A `baristore` run in
+while it runs: `quit` quits, `log` prints the log. An empty line does
+nothing: a Shortcut's Execute Command can send one after the command
+(owner, 1.2.4-alpha.1: the store quit the moment it started). A `baristore` run in
 another window (a Shortcut opens one when a command already runs) finds the
 running store and shows its page there; `baristore refresh` asks it to
 refresh. As Open Minis's supervisor did, the store makes its page's listener
@@ -30,6 +33,8 @@ UPDATED = 75        # main()'s answer when the store is to start again into a ne
 
 USAGE = """baristore           open the store
 baristore refresh   refresh apps
+baristore openjit APP [universal|legacy|detach]
+                    open an app with JIT
 baristore update    update BariStore
 baristore log       print the log
 baristore --version"""
@@ -115,8 +120,7 @@ def local_network_first():
     if _ask_local_network(wifi):
         return
     say(style(BOLD + ";" + CYAN, "Local Network"))
-    lines("Pairing needs it: tap Allow when a-Shell asks. Not asked? Turn it on: Settings › Privacy & Security › "
-          "Local Network › a-Shell.")
+    lines("Pairing needs it: tap Allow, or turn it on in Settings › Privacy & Security › Local Network.")
     say()
     say(style(BOLD, "Then press Return."))
     read_line()
@@ -142,9 +146,9 @@ def _ask_local_network(addr):
 
 
 class Running:
-    """Where the store answers: "<port> <key>" in ~/.baristore/running. A new
-    start keeps both while the port is free, so a page left open finds the
-    store again."""
+    """Where the store answers: "<port> <key>" in ~/.baristore/running, kept
+    from one run to the next (while the port is free), so a page left open,
+    or restored by a-Shell after iOS ended it, finds the next run."""
 
     def __init__(self, port, key):
         self.port, self.key = port, key
@@ -205,8 +209,20 @@ def show_page(url):
         say(url)
 
 
+def leave_group_folder():
+    """A command a Shortcut runs starts in a-Shell's shared App Group folder:
+    the window then stays there after BariStore. Documents instead, where the
+    terminal starts."""
+    try:
+        if "/Shared/AppGroup/" in os.getcwd():
+            os.chdir(os.path.dirname(state.home()))
+    except OSError:
+        pass
+
+
 def main(argv, restarted=False, kept=None):
     os.makedirs(state.home(), exist_ok=True)
+    leave_group_folder()
     command = argv[0] if argv else None
     if command in ("--version", "-V"):
         say("baristore %s" % VERSION)
@@ -215,13 +231,15 @@ def main(argv, restarted=False, kept=None):
         from . import app, doctor
         say(doctor.report(app.App(), False))
         return 0
-    if command not in (None, "refresh", "update"):
+    if command not in (None, "refresh", "update", "openjit") or (command == "openjit" and len(argv) < 2):
         say(USAGE)
         return 0
     running = Running.load()
     there = running if running and running.ask("api/ping") else None
     if command == "refresh":
         return refresh_there(there) if there else refresh()
+    if command == "openjit":
+        return open_jit(argv[1], argv[2] if len(argv) > 2 else None, there, running, restarted, kept)
     if command == "update":
         if there:
             say(style(BOLD, "BariStore is running:"))
@@ -235,6 +253,38 @@ def main(argv, restarted=False, kept=None):
         show_page(there.url())
         return 0
     return serve(running, restarted, {} if kept is None else kept)
+
+
+def open_jit(name, script, there, saved, restarted, kept):
+    """`baristore openjit APP [script]` (a Shortcut on the Home Screen opens
+    an app with JIT). An app that is only attached and detached is done here,
+    or by the running store. One BariStore must serve while it runs needs the
+    Picture in Picture, which only a tap can start: the page then opens with
+    that one button."""
+    from . import app as app_mod
+    from .device import jit
+    e = app_mod.installed_app(name)
+    if e is None:
+        say("Can't open %s with JIT: BariStore did not install it." % name)
+        return 1
+    if script is not None and script not in jit.SCRIPTS:
+        say(USAGE)
+        return 1
+    chosen = script or state.settings()["jit_scripts"].get(e.bundle_id) or jit.script_for(e.name, e.bundle_id)
+    request = {"action": "jit", "bundle_id": e.bundle_id, "name": e.name, "script": chosen}
+    if chosen != jit.DETACH:
+        fragment = "#jit=%s&script=%s" % (e.bundle_id, chosen)
+        if there:
+            show_page(there.url() + fragment)
+            return 0
+        return serve(saved, restarted, {} if kept is None else kept, fragment)
+    failing = "Can't open %s with JIT" % e.name
+    if there:
+        return follow_there(there, request, failing)
+    held.start()
+    store = app_mod.App()
+    store.spawn("JIT for %s" % e.name, None, lambda a: a.enable_jit(e.bundle_id, chosen))
+    return follow_here(store, failing)
 
 
 def update():
@@ -252,85 +302,85 @@ def update():
     return 0
 
 
-class Shown:
-    """What a task the window follows has shown: a line per step (a step with
-    a percentage again only past another quarter), and its end."""
-
-    def __init__(self):
-        self.step, self.quarter = None, None
-
-    def task(self, task):
-        """Shows what is new in `task`; whether it ended."""
-        if not task:
-            return False
-        if task.get("done"):
-            error = task.get("error") or ""
-            say("%s %s" % (style(GREEN, "✓") if not error else style(RED, "✗"), style(BOLD, "Refresh all")))
-            lines(error or task.get("step") or "Done.")
-            return True
-        step = task.get("step") or ""
-        key = "".join(c for c in step if not c.isdigit())
-        quarter = task["progress"] // 25 if isinstance(task.get("progress"), int) else None
-        if step and (key != self.step or (quarter or 0) > (self.quarter or 0)):
-            lines(step, DIM)
-            self.step, self.quarter = key, quarter
-        return False
+def one_line(text):
+    return " ".join(str(text).split())
 
 
-def refresh():
-    """`baristore refresh` with no store running: Refresh all, without the
-    page (the Refresh all Shortcut, docs/shortcut.md). A question it asks
-    (a certificate to revoke, an App ID to reuse) needs the page: it is
-    answered with Cancel."""
-    from . import app
-    log("baristore %s refreshing all apps, without the page" % VERSION)
-    say(style(BOLD, "BariStore: Refresh all"))
-    held.start()
-    store = app.App()
-    store.spawn("Refreshing all apps", None, lambda a: a.refresh_all())
-    shown = Shown()
+def ended(task, failing, asked=None):
+    """The answer of a task the command followed, in one plain line (a
+    Shortcut gets the command's output: owner, 1.2.4-alpha.1); whether it
+    went well."""
+    error = task.get("error") or ""
+    if asked:
+        say("%s: %s needs an answer on BariStore's page. Open BariStore and try there." % (failing, asked))
+    elif error:
+        error = one_line(error)
+        say("%s: %s" % (failing, error[:1].lower() + error[1:]))
+    else:
+        say(one_line(task.get("step") or "Done."))
+    return not error and not asked
+
+
+def follow_here(store, failing):
+    """A task of a store without the page (no store ran): its answer. A
+    question it asks (a certificate to revoke, an App ID to reuse) needs the
+    page: it is answered with Cancel and said."""
+    asked = None
     while True:
         time.sleep(0.3)
         snapshot = store.snapshot()
         q = snapshot.get("question")
         if q:
-            lines(q.get("title") or "A question", BOLD)
-            lines("It needs BariStore's page: open BariStore and refresh there.")
+            asked = q.get("title") or "A question"
             store.answer(q["id"], None)
-        if shown.task(snapshot.get("task")):
-            return 0 if not snapshot["task"].get("error") else 1
+        task = snapshot.get("task")
+        if task and task.get("done"):
+            return 0 if ended(task, failing, asked) else 1
 
 
-def refresh_there(r):
-    """`baristore refresh` while a store runs: that store refreshes, and its
-    steps show here as they come."""
+def follow_there(r, request, failing):
+    """A task of the running store: started there, its answer here; its page
+    shows a question it asks."""
     if (r.ask("api/ping") or {}).get("busy"):
-        say(style(BOLD, "BariStore is busy with a task."))
-        say("Refresh once it ends.")
-        show_page(r.url())
-        return 0
-    say(style(BOLD, "BariStore: Refresh all"))
-    if r.ask("api/action", {"action": "refresh_all"}, timeout=8) is None:
-        say("BariStore did not answer.")
+        say("%s: BariStore is busy with another task." % failing)
         return 1
-    shown, lost, asked = Shown(), 0, False
+    if (r.ask("api/action", request, timeout=8) or {}).get("ok") is not True:
+        say("%s: BariStore did not answer." % failing)
+        return 1
+    lost, asked = 0, False
     while True:
         time.sleep(0.5)
         snapshot = r.ask("api/state", timeout=8)
         if snapshot is None:
             lost += 1
             if lost == 10:
-                say("BariStore stopped answering.")
+                say("%s: BariStore stopped answering." % failing)
                 return 1
             continue
         lost = 0
         if snapshot.get("question") and not asked:
             asked = True
-            lines(snapshot["question"].get("title") or "A question", BOLD)
-            lines("Answer it on BariStore's page.")
             show_page(r.url())
-        if shown.task(snapshot.get("task")):
-            return 0
+        task = snapshot.get("task")
+        if task and task.get("done"):
+            return 0 if ended(task, failing) else 1
+
+
+def refresh():
+    """`baristore refresh` with no store running: Refresh all, without the
+    page (the Refresh all Shortcut, docs/shortcut.md; in the background too,
+    where a-Shell gives the output to Shortcuts)."""
+    from . import app
+    log("baristore %s refreshing all apps, without the page" % VERSION)
+    held.start()
+    store = app.App()
+    store.spawn("Refreshing all apps", None, lambda a: a.refresh_all())
+    return follow_here(store, "Can't refresh")
+
+
+def refresh_there(r):
+    """`baristore refresh` while a store runs: that store refreshes."""
+    return follow_there(r, {"action": "refresh_all"}, "Can't refresh")
 
 
 def read_lines(lines):
@@ -342,9 +392,9 @@ def read_lines(lines):
             return
 
 
-def serve(saved, restarted, kept):
-    """The store: serves the page until it is quit (Options › Quit, Return
-    or Ctrl-C in its window) or updated (then main() answers UPDATED). The
+def serve(saved, restarted, kept, fragment=""):
+    """The store: serves the page until it is quit (Options › Quit, quit or
+    Ctrl-C in its window) or updated (then main() answers UPDATED). The
     window's lines come from one reader kept across builds (launcher.py): a
     reader of the build before would take a Return meant for this one."""
     from . import app as app_mod
@@ -370,10 +420,10 @@ def serve(saved, restarted, kept):
     threading.Thread(target=server.watch, daemon=True, name="watch").start()
     log("baristore %s %s on port %d" % (VERSION, "started again" if restarted else "starting", port))
     if not restarted:
-        show_page(running.url())
+        show_page(running.url() + fragment)
         say(style(GREEN, "▶") + " " + style(BOLD, "BariStore runs in this window."))
-        say(style(DIM, "Return here quits it; log"))
-        say(style(DIM, "prints its log."))
+        say(style(DIM, "Type quit to close it, log for"))
+        say(style(DIM, "its log."))
     store.refresh_catalog()
 
     typed = kept.get("lines")
@@ -391,20 +441,21 @@ def serve(saved, restarted, kept):
                 line = typed.get_nowait()
             except queue.Empty:
                 continue
-            # Return quits, "log" prints the log, anything else gets a hint;
-            # at the input's end (no window: the store was started without
-            # one) nothing quits.
+            # "quit" quits, "log" prints the log, other words get a hint; an
+            # empty line and the input's end do nothing.
             if line is None:
                 continue
             word = line.strip()
-            if word in ("", "q", "quit", "exit"):
+            if not word:
+                continue
+            if word in ("q", "quit", "exit"):
                 event = "quit"
                 break
             if word in ("log", "baristore log"):
                 from . import doctor
                 say(doctor.report(store, False))
             else:
-                lines("BariStore is running here: Return quits it, log prints its log.")
+                lines("BariStore runs here: quit closes it, log prints its log.")
     except KeyboardInterrupt:
         event = "quit"
     server.stop()
@@ -414,9 +465,5 @@ def serve(saved, restarted, kept):
         say(style(GREEN, "✓") + " BariStore updated; starting it.")
         return UPDATED
     log("quit")
-    try:
-        os.remove(state.path("running"))
-    except OSError:
-        pass
     say("BariStore closed. Type baristore to open it again.")
     return 0

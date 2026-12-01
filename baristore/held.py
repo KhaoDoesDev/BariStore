@@ -1,25 +1,21 @@
-"""iOS suspends a-Shell in the background (when nothing it plays keeps it
-running: only pairing has its Picture in Picture) and takes its sockets,
-the tunnel to the device too. BariStore notices afterwards: a ticker whose
-second took 5 s or more (the wall clock goes on while a-Shell is stopped).
-The log, the page (once) and the error of a task that failed meanwhile say
-why."""
+"""iOS suspends a-Shell in the background (when no Picture in Picture keeps
+it running) and takes its sockets, the tunnel to the device too. BariStore
+notices afterwards: a ticker whose second took 5 s or more (the wall clock
+goes on while a-Shell is stopped). The log says so, and so does a task that
+failed meanwhile; nothing else does (owner, 1.2.4-alpha.1: a stop with no
+task cut short needs no notice)."""
 
 import threading
 import time
 
 from .log import line as log
 
-WHY = ("iOS stops a-Shell when it is not in front: keep a-Shell open while BariStore works (switch to another app "
-       "only once a task is done).")
+WHY = "Keep a-Shell open until BariStore is done."
 
 
 class Hold:
     def __init__(self, number, secs, at):
         self.number, self.secs, self.at = number, secs, at     # at: when it ended (wall time)
-
-    def json(self):
-        return {"number": self.number, "secs": self.secs, "at": int(self.at * 1000)}
 
 
 _last = None

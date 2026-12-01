@@ -79,7 +79,7 @@ def download_and_replace(step):
         raise RuntimeError("download failed: %s" % e) from e
     step("Checking the new build")
     new = app_dir() + ".new"
-    shutil.rmtree(new, ignore_errors=True)
+    state.remove_tree(new)
     try:
         unpack(data, new)
         with open(os.path.join(new, "baristore", "__init__.py"), encoding="utf-8") as f:
@@ -93,13 +93,13 @@ def download_and_replace(step):
                         py_compile.compile(os.path.join(root, name), cfile=os.path.join(scratch, "c.pyc"),
                                            doraise=True)
     except (RuntimeError, OSError, tarfile.TarError, py_compile.PyCompileError) as e:
-        shutil.rmtree(new, ignore_errors=True)
+        state.remove_tree(new)
         raise RuntimeError("the new build is not usable (%s); nothing was changed" % e) from e
     old = app_dir() + ".old"
-    shutil.rmtree(old, ignore_errors=True)
+    state.remove_tree(old)
     os.rename(app_dir(), old)
     os.rename(new, app_dir())
-    shutil.rmtree(old, ignore_errors=True)
+    state.remove_tree(old)
     # The command in ~/Documents/bin, as install.sh puts it there.
     command = os.path.join(os.path.dirname(state.home()), "bin", "baristore")
     if os.path.isfile(command):

@@ -64,6 +64,71 @@ class Jit(unittest.TestCase):
         self.assertEqual(jit.script_for("MeloNX"), jit.UNIVERSAL_JS)
         self.assertEqual(jit.script_for("UTM"), jit.LEGACY_JS)
         self.assertEqual(jit.script_for("Delta"), jit.DETACH)
+        # Names without case and accents; LiveContainer serves the apps inside it.
+        self.assertEqual(jit.script_for("MeloCafé"), jit.UNIVERSAL_JS)
+        self.assertEqual(jit.script_for("henge"), jit.UNIVERSAL_JS)
+        self.assertEqual(jit.script_for("LiveContainer", "com.kdt.livecontainer.ABCDE12345"), jit.UNIVERSAL_JS)
+
+
+class FakeGdb:
+    """debugserver as the served app sees it: scripted stops, memory with one
+    instruction per stop's pc, and every packet BariStore sent."""
+
+    def __init__(self, stops, code):
+        self.stops, self.code, self.sent = list(stops), code, []
+
+    def command(self, packet, timeout=20):
+        self.sent.append(packet)
+        if packet == "c":
+            return self.stops.pop(0)
+        if packet.startswith("m"):
+            return self.code[int(packet[1:].split(",")[0], 16)].to_bytes(4, "little").hex()
+        if packet.startswith("_M"):
+            return "7000000000"
+        return "OK"
+
+    def send_raw(self, data):
+        self.sent += [p.split("#")[0] for p in data.decode().split("$") if p]
+
+    def response(self, timeout=20):
+        return "OK"
+
+
+def stop(pc, x0=0, x1=0, x16=0, sig="05"):
+    r = lambda n, v: "%s:%s;" % (n, jit.le_hex(v))
+    return "T%sthread:1a;%s%s%s%s" % (sig, r("00", x0), r("01", x1), r("10", x16), r("20", pc))
+
+
+BRK = lambda imm: 0xD4200000 | (imm << 5)
+
+
+class Serve(unittest.TestCase):
+    def test_universal(self):
+        code = {0x100: BRK(0xF00D), 0x200: BRK(0xF00D), 0x300: 0xD503201F, 0x400: BRK(1), 0x500: BRK(0xF00D)}
+        gdb = FakeGdb([stop(0x100, 0, 0x8000, 1),          # a region, allocated by debugserver
+                       stop(0x200, 0x9000000, 0x4000, 1),  # a region at the app's address
+                       stop(0x300, sig="0b"),             # a signal of the app's own
+                       stop(0x400),                       # a brk of its own: its SIGTRAP goes back
+                       stop(0x500, x16=0)], code)         # detach
+        self.assertEqual(jit.serve(gdb, jit.UNIVERSAL_JS), "detached")
+        sent = gdb.sent
+        self.assertIn("_M8000,rx", sent)
+        self.assertIn("M7000000000,1:69", sent)
+        self.assertIn("M7000004000,1:69", sent)                   # one byte in each 16 KB page
+        self.assertIn("P0=%s;thread:1a;" % jit.le_hex(0x7000000000), sent)
+        self.assertIn("M9000000,1:69", sent)
+        self.assertIn("vCont;S0b:1a", sent)
+        self.assertIn("vCont;S05:1a", sent)
+        self.assertNotIn("P20=%s;thread:1a;" % jit.le_hex(0x404), sent)
+        self.assertIn("P20=%s;thread:1a;" % jit.le_hex(0x504), sent)
+
+    def test_the_app_quits(self):
+        self.assertEqual(jit.serve(FakeGdb(["W00"], {}), jit.UNIVERSAL_JS), "ended")
+
+    def test_legacy_one_region(self):
+        gdb = FakeGdb([stop(0x100, 0x5000000, 0x4000)], {0x100: BRK(0x69)})
+        self.assertEqual(jit.serve(gdb, jit.LEGACY_JS), "detached")
+        self.assertIn("M5000000,1:69", gdb.sent)
 
 
 def psk_server_context():

@@ -38,8 +38,8 @@ class WrongPassword(LoginError):
     Apple is throttling, or did not believe the anisette identity."""
 
     def __str__(self):
-        return ("Apple rejected the email or password (%s). If you are sure they are right, Apple may be limiting "
-                "sign-ins: wait a while before trying again" % self.args[0])
+        return ("Apple rejected the email or password (%s). If they are right, Apple may be limiting sign-ins: "
+                "wait a while" % self.args[0])
 
 
 class IdentityRefused(LoginError):
@@ -61,10 +61,8 @@ class NoCode(LoginError):
     """Apple asked for a code and could not send one: another client may get one."""
 
     def __str__(self):
-        return ("Apple asked for a verification code but could not send one (%s), whichever client BariStore "
-                "signed in as. If this Apple ID has no trusted phone number or Apple device (one made without a "
-                "phone, say), add a phone number at account.apple.com (Sign-In and Security), or sign in with it "
-                "once on an iPhone, iPad or Mac; else wait a while and try again" % self.args[0])
+        return ("Apple could not send a verification code (%s). Add a trusted phone number at account.apple.com, "
+                "or wait a while and try again" % self.args[0])
 
 
 class Stop(LoginError):

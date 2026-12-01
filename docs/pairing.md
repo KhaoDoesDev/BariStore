@@ -305,6 +305,15 @@ the device sends M1. How it must be done, and why:
    state poll and 250 ms drawing go on behind Settings.
 8. **Its end.** A few seconds after its task ends the video is paused and leaves
    Picture in Picture (paused first, so an iPhone opens no player).
+9. **Paused behind other apps.** Without the sound, WebKit paused the video as
+   a-Shell left the front: the Picture in Picture stayed, paused, until the
+   owner tapped play (1.2.4-alpha.1). A muted video may play without a tap, so
+   the page plays it again on `pause`, on leaving the front and every second
+   while it is in Picture in Picture (never outside it). Back in a-Shell, iOS
+   may close the Picture in Picture: the task's sheet then offers **Show Picture
+   in Picture**, a tap that starts it again.
+10. **Its look.** BariStore's blue, its logo and name at the top left, the system
+    font; before the code, where to go in Settings.
 
 Device results: with play-first the iPhone opened the video full screen (iPad
 went straight to Picture in Picture); with Picture-in-Picture-first the iPhone

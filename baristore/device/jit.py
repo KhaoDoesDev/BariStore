@@ -34,11 +34,18 @@ DDI_IDENTIFIER = "com.apple.MobileAsset.DDI"
 # The four payloads a cryptex install pushes besides the ticket.
 PAYLOADS = ("Cryptex1,GenericDmg", "Cryptex1,GenericTrustCache", "Cryptex1,CryptexInfoPlist",
             "Cryptex1,GenericVolume")
-# Apps StikDebug serves with universal.js (they ask for JIT through brk).
+# Apps StikDebug serves with universal.js (they ask for JIT through brk;
+# StikDebug/SUPPORTED_APPS.md, read 2026-12-01, and main's list).
 UNIVERSAL = ("Amethyst", "Andarium", "MeloNX", "XeniOS", "MeloCafe", "Manic EMU", "DukeX", "TachyonU", "touchHLE",
              "HyperHLE", "Applesauce", "RPCS3", "AetherPS4", "Husk", "Utsuro", "Henge")
 # Apps StikDebug serves with legacy.js (one `brk #0x69` region request).
 LEGACY = ("UTM", "DolphiniOS", "Flycast", "ARMSX2 iOS")
+# LiveContainer runs its apps in its own process: an emulator inside it asks
+# for JIT through LiveContainer's, which StikDebug then serves with
+# universal.js (SUPPORTED_APPS.md: "assign the script indicated below").
+# Attaching and detaching only, as BariStore did, left them without JIT
+# (owner, 1.2.4-alpha.1: Henge and AetherPS4 in LiveContainer).
+SERVED_HOSTS = ("com.kdt.livecontainer",)
 
 
 class JitError(Exception):
@@ -398,45 +405,61 @@ def prepare_region(gdb, start, size):
 DETACH, UNIVERSAL_JS, LEGACY_JS = "detach", "universal", "legacy"
 
 
-def script_for(name):
-    if name in UNIVERSAL:
+SCRIPTS = (DETACH, UNIVERSAL_JS, LEGACY_JS)
+
+
+def _plain(name):
+    """A name compared without case and accents ("MeloCafé" is "melocafe")."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c)).casefold().strip()
+
+
+def script_for(name, bundle_id=""):
+    if bundle_id.startswith(SERVED_HOSTS):
         return UNIVERSAL_JS
-    if name in LEGACY:
+    if _plain(name) in {_plain(n) for n in UNIVERSAL}:
+        return UNIVERSAL_JS
+    if _plain(name) in {_plain(n) for n in LEGACY}:
         return LEGACY_JS
     return DETACH
 
 
 def serve(gdb, script):
-    """Serves the app's JIT requests until it detaches (or the one legacy one)."""
+    """Serves the app's JIT requests until it detaches (or the one legacy one):
+    "detached", or "ended" when the app quit meanwhile."""
     served = 0
     while True:
         stop = gdb.command("c", timeout=24 * 3600)
         tid, pc = thread_of(stop), register(stop, "20")
         if tid is None or pc is None:
             if stop.startswith(("W", "X")):
-                raise JitError("the app quit")
+                return "ended"
             continue
         word = gdb.command("m%x,4" % pc)
         try:
             insn = int.from_bytes(bytes.fromhex(word[:8]), "little")
         except ValueError:
             insn = 0
-        if insn & 0xFFE0001F != 0xD4200000:
-            # Not a brk: hand the signal back to the app.
+        immediate = (insn >> 5) & 0xFFFF
+        ours = insn & 0xFFE0001F == 0xD4200000 and (
+            (script == LEGACY_JS and immediate == 0x69) or (script == UNIVERSAL_JS and immediate in (0xF00D, 0x69, 0x68)))
+        if not ours:
+            # Not a request: the signal goes back to the app, as without a
+            # debugger (a brk of its own included: kept, it would trap again
+            # at once, forever).
             if len(stop) >= 3:
                 gdb.command("vCont;S%s:%s" % (stop[1:3], tid))
             continue
-        immediate = (insn >> 5) & 0xFFFF
         x0, x1, x16 = (register(stop, r) or 0 for r in ("00", "01", "10"))
         skip = "P20=%s;thread:%s;" % (le_hex(pc + 4), tid)     # moves the thread past the brk
         if script == LEGACY_JS and immediate == 0x69:
             prepare_region(gdb, x0, x1)
             gdb.command(skip)
-            return
+            return "detached"
         if script == UNIVERSAL_JS and immediate == 0xF00D:
             gdb.command(skip)
             if x16 == 0:
-                return
+                return "detached"
             if x16 == 1 and (x0 or x1):
                 page = x0
                 if page == 0:
@@ -449,16 +472,26 @@ def serve(gdb, script):
                 gdb.command("P0=%s;thread:%s;" % (le_hex(page), tid))
                 served += 1
                 log("jit: region %d ready at %#x (%d bytes)" % (served, page, x1))
-            else:
-                log("jit: command %d is not supported (needs StikDebug's script engine)" % x16)
+            elif x16 == 2:
+                log("jit: the app sent a script of its own (StikDebug's script engine): not run")
+            elif x16 != 1:
+                log("jit: command %d is unknown" % x16)
         elif script == UNIVERSAL_JS and immediate == 0x69:
             gdb.command(skip)
             gdb.command("P0=%s;thread:%s;" % (le_hex(0xE0000069), tid))
+        elif script == UNIVERSAL_JS and immediate == 0x68:
+            # A script of the app's own for StikDebug's JavaScript engine (brk
+            # #0x68, or command 2): BariStore runs none; the app goes on.
+            gdb.command(skip)
+            log("jit: the app sent a script of its own (StikDebug's script engine): not run")
 
 
-def enable(session, bundle_id, name, progress):
-    """Enables JIT for `bundle_id` (`name`: its display name) and starts it."""
-    script = script_for(name)
+def enable(session, bundle_id, name, progress, script=None):
+    """Enables JIT for `bundle_id` (`name`: its display name) and starts it;
+    `script` (DETACH, UNIVERSAL_JS, LEGACY_JS) chosen by the user, else from
+    StikDebug's lists."""
+    script = script if script in SCRIPTS else script_for(name, bundle_id)
+    log("jit: %s with %s" % (bundle_id, script))
     progress("Starting %s" % name)
     # An app that is only attached and detached starts running: one started
     # stopped stayed frozen after the detach (owner: JITProbe hung).
@@ -477,15 +510,19 @@ def enable(session, bundle_id, name, progress):
             raise JitError("debugserver did not answer")
         if attach.startswith("E"):
             raise JitError("debugserver could not attach (%s)." % attach)
+        how = "detached"
         if script != DETACH:
-            progress("%s is running; serving its JIT requests" % name)
-            serve(gdb, script)
-        try:
-            gdb.command("D")
-        except (TimeoutError, OSError):
-            pass
+            progress("%s is running with JIT. Keep the Picture in Picture open while you use it." % name)
+            how = serve(gdb, script)
+        if how != "ended":
+            try:
+                gdb.command("D")
+            except (TimeoutError, OSError):
+                pass
     finally:
         conn.close()
+    if how == "ended":
+        return "%s was closed." % name
     if script == DETACH:
         # Attach and detach is all JIT took before iOS 26. On iPhones with
         # TXM it only marks the app as debugged: memory becomes executable

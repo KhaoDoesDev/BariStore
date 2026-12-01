@@ -317,8 +317,7 @@ def fit_app_ids(ctx, apps, main, ids, sh, status):
             raise out_of_ids()
         # Ask which App ID of an app that is gone the new one takes.
         labels = ["%s (%s)" % (a.name, a.identifier) for a in free]
-        message = ("This app needs %d new App IDs and %d of %d are left. Reuse the App ID of an app that is not on "
-                   "this device (one your other device uses keeps working there until its next refresh):"
+        message = ("This app needs %d new App IDs; %d of %d are left. Reuse one of an app not on this device:"
                    % (missing(), left, portal_mod.FREE_APP_IDS))
         pick = ctx.ask("Not enough App IDs", message, labels + ["Cancel"])
         if pick not in labels:
@@ -357,18 +356,15 @@ def certificate(portal, team, ask):
     another = any(c.name == portal_mod.MACHINE_NAME for c in certs)
     options = labels + ([IMPORT_INSTEAD] if another else []) + ["Cancel"]
     if another:
-        message = ("Your Apple ID has no room for another development certificate, and its BariStore certificate "
-                   "is not this device's: BariStore on another device (or before a reset) signs with it. Revoking "
-                   "it stops the apps signed with it there. To use BariStore on both devices, export the "
-                   "certificate on that device (Options › Apple ID › Certificates › Export) and import it here.")
+        message = ("No room for another certificate. BariStore's is another device's: revoking it stops that "
+                   "device's apps. To share it, export it there (Certificates › Export) and import it here.")
     else:
-        message = ("Your Apple ID already has %d development certificates, the most Apple allows. Revoke one so "
-                   "BariStore can make its own? Apps signed with it stop opening until they are installed again."
-                   % len(certs))
+        message = ("Your Apple ID has %d certificates, the most Apple allows. Revoke one? Its apps stop opening "
+                   "until installed again." % len(certs))
     pick = ask("No room for a certificate", message, options)
     if pick == IMPORT_INSTEAD:
-        raise InstallError("Nothing was revoked. On the other device: Options › Apple ID › Certificates › Export. "
-                           "Here: Options › Apple ID › Certificates › Import, then try again.")
+        raise InstallError("Nothing was revoked. Export the certificate on the other device and import it here "
+                           "(Options › Apple ID › Certificates).")
     if pick not in labels:
         raise InstallError("Cancelled: no certificate was revoked.")
     c = certs[labels.index(pick)]

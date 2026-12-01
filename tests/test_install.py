@@ -96,6 +96,12 @@ class Install(unittest.TestCase):
         self.assertEqual(r.stdout.decode().strip(), "baristore %s" % version_now())
         r = subprocess.run([command, "nonsense"], capture_output=True, env=self.env(), timeout=30)
         self.assertIn("baristore refresh", r.stdout.decode())
+        # One plain line, as a Shortcut gets it.
+        r = subprocess.run([command, "refresh"], capture_output=True, env=self.env(), timeout=60)
+        self.assertEqual((r.stdout.decode(), r.returncode), ("No apps to refresh.\n", 0))
+        r = subprocess.run([command, "openjit", "com.example.none"], capture_output=True, env=self.env(), timeout=60)
+        self.assertEqual((r.stdout.decode(), r.returncode),
+                         ("Can't open com.example.none with JIT: BariStore did not install it.\n", 1))
         # Again: the newest build in place of the installed one.
         marker = os.path.join(self.docs, ".baristore", "app", "baristore", "old-file")
         open(marker, "w").close()

@@ -49,7 +49,7 @@ def report(app, checks):
     add("home", state.home())
     info = netinfo.discover()
     wifi = info.get("wifi") or {}
-    add("Wi-Fi", "%s on %s" % (wifi.get("addr"), wifi.get("iface")) if wifi else "none")
+    add("Wi-Fi", "%s on %s" % (wifi.get("addr"), wifi.get("iface")) if wifi else "not joined")
     add("LocalDevVPN", "%s" % (info.get("vpn") or {}).get("addr", "no tunnel seen"))
     why = session.route()
     add("connection", "Wi-Fi and LocalDevVPN" if why is None else why)

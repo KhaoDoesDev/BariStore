@@ -40,7 +40,7 @@ publishes. Used to complete code-signing chains and to trust Apple's servers.
 | [LiveContainer/LiveContainer](https://github.com/LiveContainer/LiveContainer) | AGPL-3.0 | behaviour only: its `livecontainer://certificate?cert=…&password=…` import, its `livecontainer://install?url=…` and `livecontainer://source?url=…` links, where it keeps its sources (`LCAltStoreSourceURLs`), that plain LiveContainer reads no pairing file, and that its ZSign opens a .p12 with OpenSSL 3 |
 | [nanofuxion/Whetstone](https://github.com/nanofuxion/Whetstone) | MIT | what its JITProbe tests (RWX, RW→RX, MAP_JIT), to explain its result after JIT |
 | FrizzleM/SideInstaller | non-commercial | documented behaviour only: where SideStore / LiveContainer / AltStore read a pairing file; which client info Apple accepts (Oct–Nov 2026) |
-| StikDebug/StikDebug | AGPL-3.0 | behaviour only: pairing-file destination, which DDI and where from, the JIT flow and what universal.js / legacy.js do (reimplemented, not copied) |
+| StikDebug/StikDebug | AGPL-3.0 | behaviour only: pairing-file destination, which DDI and where from, the JIT flow and what Scripts/universal.js / legacy.js do, which app gets which script (SUPPORTED_APPS.md, read 2026-12-01), LiveContainer's apps served through its process (reimplemented, not copied) |
 | [doronz88/DeveloperDiskImage](https://github.com/doronz88/DeveloperDiskImage) | Apple's images | downloaded at use time, not redistributed |
 | RFC 6762/6763, 5054, 5869, 8439, 8032, 5246, 4279, 9293, 9113 | | mDNS and DNS-SD, SRP, HKDF, ChaCha20-Poly1305, Ed25519, TLS 1.2 and its PSK suites, TCP, HTTP/2 |
 

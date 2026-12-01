@@ -1,52 +1,72 @@
 # BariStore Shortcuts (a-Shell)
 
-Two Shortcuts, made once in the **Shortcuts** app:
+Made once in the **Shortcuts** app with a-Shell's **Execute Command** action. BariStore shows the same steps in
+Options › About › Shortcuts, with each command ready to copy.
 
-- **BariStore** on the Home Screen: one tap opens a-Shell with the store.
-- **Refresh all**: one tap refreshes every app BariStore installed, without opening the store.
+- [BariStore on the Home Screen](#baristore-on-the-home-screen): one tap opens the store.
+- [Refresh all](#refresh-all): renews every app, in the background too.
+- [Refresh by itself](#refresh-by-itself): an automation runs Refresh all for you.
+- [Open an app with JIT](#open-an-app-with-jit): one tap starts an app with JIT.
 
-Both use a-Shell's **Execute Command** action.
+Execute Command's **Show More** has **Open the app to execute the commands?**: **Yes** brings a-Shell to the front
+and runs the command in its terminal; **No** runs it in the background and gives its output to the Shortcut.
 
 ## BariStore on the Home Screen
 
-1. Open **Shortcuts** and tap **+**.
-2. Add the action **Execute Command** (a-Shell). **Command**: `baristore`
-3. Name the Shortcut **BariStore**.
-4. Tap the Shortcut's **ⓘ** › **Add to Home Screen**.
+1. **Connect LocalDevVPN** (LocalDevVPN). Optional: LocalDevVPN then needs no tap.
+2. **Wait**: 1 second (with step 1).
+3. **Execute Command** (a-Shell): `baristore`, Open the app: **Yes**.
 
-Optional, fewer taps: add **Connect LocalDevVPN** (LocalDevVPN) as the first action, then **Wait** 1 second.
-LocalDevVPN is then connected before BariStore starts, and you do not have to open LocalDevVPN first.
+Name it **BariStore**, then ⓘ › **Add to Home Screen**. Tapped while BariStore runs, it shows the running store;
+no second BariStore starts.
 
 ## Refresh all
 
-Free Apple ID apps last 7 days. This Shortcut renews them all in one tap, and keeps their data.
+Free Apple ID apps last 7 days. This renews them all in one tap and keeps their data.
 
-1. Open **Shortcuts** and tap **+**.
-2. Add these three actions, in this order:
-   1. **Connect LocalDevVPN** (LocalDevVPN)
-   2. **Wait**: 1 second (LocalDevVPN needs a moment to connect)
-   3. **Execute Command** (a-Shell). **Command**: `baristore refresh`
-3. Name the Shortcut **Refresh all**. Add it to the Home Screen too, or run it from the Shortcuts widget.
+1. **Connect LocalDevVPN** (LocalDevVPN)
+2. **Wait**: 1 second (LocalDevVPN needs a moment)
+3. **Execute Command** (a-Shell): `baristore refresh`, Open the app: **No**
+4. **Show Result** (optional): shows BariStore's answer.
 
-a-Shell comes to the front and its terminal shows each step and how it went: "3 apps refreshed for 7 more days", or
-what went wrong. Keep a-Shell open until it ends: iOS stops a-Shell when it is not in front. When BariStore is
-already running, that BariStore does the refresh and the terminal shows its steps.
+It answers in one line: "All apps are refreshed for 7 more days.", or why not ("Can't refresh: not on Wi-Fi. Join
+Wi-Fi and try again."). When BariStore is already running, that BariStore does the refresh.
 
-Good to know:
-
-- Refresh needs Wi-Fi with LocalDevVPN connected, as installing does: on mobile data the device's services do not
-  answer through LocalDevVPN.
+- Refresh needs Wi-Fi with LocalDevVPN connected, as installing does.
 - An app signed with BariStore's current certificate only gets new profiles: nothing is downloaded, signed or
-  uploaded, and it takes seconds. Others are signed and installed again over themselves, still keeping their data.
-- When Apple asks something only you can answer (a certificate to revoke, an App ID to reuse), the refresh
-  stops and says so. Open BariStore and tap **Refresh all** in My Apps.
-- You can also type `baristore refresh` in a-Shell.
+  uploaded, and it takes seconds. Others are signed and installed again over themselves, still keeping their data
+  (better with Open the app: Yes: the background has less memory and time).
+- When Apple asks something only you can answer (a certificate to revoke, an App ID to reuse), the refresh stops
+  and says so. Open BariStore and tap **Refresh all** in My Apps.
+
+## Refresh by itself
+
+Make the Refresh all Shortcut first. Then **Shortcuts › Automation › New Automation**:
+
+1. **When**: Time of Day, Daily (or When Charger Is Connected). Choose **Run Immediately**.
+2. **Get Network Details**: Network Wi-Fi, Detail Network Name.
+3. **If** Network Details **has any value**: off Wi-Fi it does nothing.
+4. Inside the If: **Run Shortcut**: Refresh all.
+
+Once a day keeps 7-day apps going.
+
+## Open an app with JIT
+
+1. **Execute Command** (a-Shell): `baristore openjit` and the app's identifier, Open the app: **Yes**. For example
+   `baristore openjit com.kdt.livecontainer.ABCDE12345` (Options › Shortcuts › Open an app with JIT gives it for
+   each app).
+
+Name it after the app, then ⓘ › **Add to Home Screen**.
+
+- An app that only needs to be marked as debugged starts at once.
+- An app BariStore serves while it runs (an emulator; LiveContainer, for the apps inside it) opens BariStore's page
+  first: one tap starts it and the Picture in Picture that keeps BariStore running. Keep it open while you use the
+  app.
+- The script (as StikDebug's: universal or legacy) is chosen in My Apps › the app › JIT script, or given after the
+  identifier: `baristore openjit APP universal`.
 
 ## How the Shortcuts behave
 
-- **Execute Command** runs the command in a-Shell, which comes to the front. When a command already runs in that
-  window, a-Shell opens another window for it.
-- Tap **BariStore** while BariStore runs: the new window shows the running store's page, and no second BariStore
-  starts.
-- BariStore runs until you quit it: Options › Quit BariStore, or Return in its window. **Refresh all** ends when the
-  refresh does.
+- With Open the app: Yes, a-Shell comes to the front. When a command already runs in that window, a-Shell opens
+  another window for it.
+- BariStore runs until you quit it: Options › Quit BariStore, or type `quit` in its window.

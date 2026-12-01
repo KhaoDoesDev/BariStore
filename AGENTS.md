@@ -8,9 +8,10 @@ Store). rootshell, where BariStore 1.2.x runs, had its WebAssembly runtime
 removed by its developer in a version not yet released (owner, 2026-11-29), so
 the app may leave the App Store; a-Shell is the fallback platform.
 
-This branch holds the whole a-Shell build, **1.2.4-alpha.1** (owner,
+This branch holds the whole a-Shell build, **1.2.4-alpha.2** (owner,
 2026-12-01: "1.2.4 alpha 1 olarak ashell branchına tamamlanmış ve gerektiğinde
-main'e taşınmaya hazır"): BariStore with nothing missing and nothing different
+main'e taşınmaya hazır"; alpha.2 has the fixes and wishes from the owner's
+first device test): BariStore with nothing missing and nothing different
 from main, in Python. It is ready to replace main's code when rootshell goes;
 until then only this branch is touched. How it works:
 `docs/how-it-works.md`; pairing: `docs/pairing.md`; Shortcuts:
@@ -39,14 +40,17 @@ ported, not code to run).
   Install to LiveContainer of an added IPA (LiveContainer downloads it from
   BariStore) and JIT (BariStore serves the app's requests while it runs). Every
   other task needs a-Shell in front; a stop is noticed and said (`held.py`).
+  WebKit pauses the video when a-Shell leaves the front (owner, alpha.1): the
+  page plays it again (a muted video needs no tap); when iOS closes the
+  Picture in Picture, the task sheet offers to show it again.
 - Installed with one line (owner: "tek curl | sh linki"):
   `curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh`.
   The code in `~/Documents/.baristore/app` (`$HOME` cannot be written in
   a-Shell), the command in `~/Documents/bin/baristore`; no `cd`, no `exit`, no
   `python3 -c` in the script (§ a-Shell). The script does not start the store
   (it would read the pipe, not the terminal): it says to type `baristore`.
-- README is not touched on this branch (owner, 2026-11-29: "readme'ye hiç bir
-  şey yazma"); it is main's. Moving to main needs an a-Shell README.
+- README is a-Shell's on this branch since 1.2.4-alpha.2 (owner, 2026-12-01:
+  "Readme'yi de yaz a-Shell'e göre"; before that it was main's, untouched).
 - The pairing code is made when the device sends pair-setup M1 and shown in
   Picture in Picture (a-Shell cannot post notifications) and on the page.
 - The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in this
@@ -57,6 +61,23 @@ ported, not code to run).
   commits in English; the owner talks Turkish.
 - The page and messages say "device", never "iPhone" (main's rule).
 - Device tests come in batches the owner runs; keep their effort low.
+- Messages short and plain (owner, 2026-12-01: "kısa ve öz olmalı. Lazımda
+  logdan bakar zaten"): what happened and what to do, no explanation in
+  parentheses; the log has the rest. A stop with no task cut short says
+  nothing. Command answers (`refresh`, `openjit`) are one plain line: a
+  Shortcut gets them as its result.
+- An empty line in the store's window does nothing (`quit` quits): a
+  Shortcut's Execute Command sent one, and the store quit as it started.
+  The page's address (`running`) is kept across runs.
+- JIT as StikDebug: universal.js / legacy.js behaviour, StikDebug's app lists,
+  LiveContainer served with universal (its apps ask through its process;
+  owner's report: Henge and AetherPS4 in LiveContainer had no JIT), a script
+  per app in My Apps; `baristore openjit APP [script]` for Shortcuts.
+- An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
+  Apple ID (owner, 2026-12-01), `enterprise.py`.
+- The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
+  what floats (tab bar, sheets, toast); OLED black option. The logo is
+  `logo.png` (rendered from `logo.svg`, which stays as its source).
 
 ## From main 1.2.x (ported) and what stayed rootshell's
 
@@ -136,8 +157,16 @@ successful try; pairing without it is untested.
   iPhone a video's `play()` opens the full-screen player; on an iPad it plays
   inline.
 - Commands BariStore runs: `ifconfig`, `internalbrowser`, `openurl`,
-  `isForeground` (all through `subprocess.run(..., capture_output=True)`);
-  `TERM_PROGRAM=a-Shell` says BariStore runs in a-Shell.
+  `isForeground`, `pbcopy` (all through `subprocess.run(..., capture_output=True)`);
+  `TERM_PROGRAM=a-Shell` says BariStore runs in a-Shell. After `openurl`,
+  iOS stops a-Shell at once, so a gap in time also says the app opened
+  (alpha.1 said LiveContainer did not open when it had).
+- Shortcuts' Execute Command with "Open the app: No" runs the command in
+  a-Shell's extension, stdout and stderr together as the Shortcut's result
+  (Refresh all ran so on the owner's device); a command started from a
+  Shortcut begins in the App Group folder (BariStore moves to Documents).
+- `shutil.rmtree` is not used: Clear cache, which used it, never answered on
+  the device and the store stopped; `state.remove_tree` deletes name by name.
 - Shortcuts' Execute Command runs a command that is not one of a-Shell's
   "local" ones in the app (it comes to the front); when a command already runs
   in the window, a-Shell opens another window for it.
@@ -187,15 +216,20 @@ script. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`.
   installed stores update to what this branch's `__init__.py` says.
 - Say "untested on device" until the owner confirms.
 
-## Untested on device (1.2.4-alpha.1)
+## On device
 
-Everything but the pairing ways above: the store in a-Shell's browser and its
-terminal window; the Picture in Picture alone (no sound) keeping a-Shell
-running behind Settings, LiveContainer and a JIT app, and its end; the install
-line (bsdtar, the `#!` command in `~/Documents/bin`); `openurl` for
-LiveContainer and Shortcuts and `isForeground`; Wi-Fi from `ifconfig` at every
-check; the port search; the tunnel, TLS-PSK and TCP in Python on the device and
-their speed; signing speed in Python; sign-in and the second factor's ways;
-refresh, install, JIT, LiveContainer; Execute Command Shortcuts; the update and
-the restart into it; the listener made again after a suspension; saving an
-export when the browser gives no share sheet.
+Seen working by the owner (1.2.4-alpha.1, their device, iPhone14,5): the
+install line, the store in a-Shell's browser, pairing with the Picture in
+Picture (play tapped by hand after leaving a-Shell), sign-in, install and
+signing (about a second), Refresh all from a Shortcut in the background,
+Clear stored IPAs, the running store found again by the Shortcut, LiveContainer
+receiving the certificate.
+
+Untested on device (1.2.4-alpha.2): the Picture in Picture playing on by
+itself and its Show again button; the page's address kept across runs and
+Try again; Clear cache with `remove_tree`; `openurl` detection by the time gap;
+the JIT scripts (LiveContainer served with universal; Henge, AetherPS4);
+`baristore openjit`; the one-line command answers; the enterprise certificate;
+OLED black and the glass look on the device; the black area after coming back
+(repainted now); the update and the restart into it; the listener made again
+after a suspension; saving an export when the browser gives no share sheet.

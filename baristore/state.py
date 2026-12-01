@@ -32,6 +32,27 @@ def exports():
     return d
 
 
+def remove_tree(path):
+    """Deletes a folder and everything in it, one name at a time. Not
+    shutil.rmtree: Clear cache, which used it, never answered in a-Shell and
+    the whole store stopped (owner, 1.2.4-alpha.1); its dir_fd calls (openat,
+    unlinkat, fdopendir) are what nothing else in BariStore does."""
+    for root, dirs, files in os.walk(path, topdown=False):
+        for name in files + dirs:
+            p = os.path.join(root, name)
+            try:
+                if name in dirs and not os.path.islink(p):
+                    os.rmdir(p)
+                else:
+                    os.remove(p)
+            except OSError:
+                pass
+    try:
+        os.rmdir(path)
+    except OSError:
+        pass
+
+
 def write_private(target, data):
     """Writes `data` whole or not at all (pairing records, sessions, keys):
     to a file beside it, then in its place, readable by this user only."""
@@ -63,8 +84,8 @@ def read_text(name, default=""):
 # What settings.json may hold, with the defaults: the page's theme, the
 # install defaults, whether setup is done, the anisette server chosen in
 # Options ("" = automatic) and the anisette servers the user added.
-DEFAULTS = {"theme": "system", "increased_memory": False, "remove_extensions": False,
-            "setup_done": False, "anisette": "", "anisette_servers": []}
+DEFAULTS = {"theme": "system", "oled": False, "increased_memory": False, "remove_extensions": False,
+            "setup_done": False, "anisette": "", "anisette_servers": [], "jit_scripts": {}}
 
 _settings_lock = threading.Lock()
 

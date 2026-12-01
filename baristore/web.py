@@ -138,8 +138,8 @@ class Handler(BaseHTTPRequestHandler):
         app = self.server.web.app
         if route == "/":
             return self._send(200, pkgutil.get_data(__package__, "page.html"), "text/html; charset=utf-8")
-        if route == "/logo.svg":
-            return self._send(200, pkgutil.get_data(__package__, "logo.svg"), "image/svg+xml")
+        if route == "/logo.png":
+            return self._send(200, pkgutil.get_data(__package__, "logo.png"), "image/png", "private, max-age=604800")
         if route == "/icon":
             q = urllib.parse.parse_qs(query)
             url = (q.get("u") or [""])[0]
@@ -378,6 +378,14 @@ def action(app, r, web):
             if not email or not password:
                 return {"ok": False, "message": "Enter your Apple ID email and password"}
             return started("Signing in", lambda a: a.login(email, password), retry=False)
+        if name == "enterprise":
+            try:
+                return ok(app.use_enterprise(_s(r, "p12"), _s(r, "password"), _s(r, "profile")))
+            except TaskError as e:
+                return {"ok": False, "message": str(e)}
+        if name == "enterprise_stop":
+            app.stop_enterprise()
+            return ok("stopped")
         if name == "sign_out":
             app.sign_out()
             return ok("signed out")
@@ -417,8 +425,7 @@ def action(app, r, web):
             if app.set_app_options(bid, r.get("increased_memory") is True, icon):
                 return started("Signing %s again" % title, lambda a: a.sign_again(bid),
                                {"action": "sign_again", "bundle_id": bid, "name": title})
-            return ok("Saved: %s gets it with its next update. BariStore no longer has its IPA and downloads "
-                      "nothing for this." % title)
+            return ok("Saved: %s gets it with its next update." % title)
         if name == "sign_again":
             bid = _s(r, "bundle_id")
             return started("Signing %s again" % _s(r, "name"), lambda a: a.sign_again(bid))
@@ -438,8 +445,8 @@ def action(app, r, web):
             bid = _s(r, "bundle_id")
             return started("Deleting %s" % _s(r, "name"), lambda a: a.delete_app(bid))
         if name == "jit":
-            bid = _s(r, "bundle_id")
-            return started("JIT for %s" % _s(r, "name"), lambda a: a.enable_jit(bid))
+            bid, script = _s(r, "bundle_id"), _s(r, "script") or None
+            return started("JIT for %s" % _s(r, "name"), lambda a: a.enable_jit(bid, script))
         if name == "app_ids":
             app.load_app_ids()
             return ok()
@@ -483,8 +490,7 @@ def action(app, r, web):
             def export(a):
                 f = a.export_certificate()
                 a.offer_next({"label": "Share the file", "share": f})
-                return ("BariStore-Certificate.p12 is ready. BariStore on your other device (Certificates › Import) "
-                        "and other apps that import it ask for this password:")
+                return "BariStore-Certificate.p12 is ready. Its password:"
             return started("Exporting the certificate", export)
         if name == "import_certificate":
             data, password = _s(r, "base64"), _s(r, "password")
@@ -501,6 +507,9 @@ def action(app, r, web):
         if name == "reset":
             app.reset()
             return ok("reset")
+        if name == "copy":
+            from . import ashell
+            return ok("Copied." if ashell.copy(_s(r, "text")) else "")
         if name == "open_shortcuts":
             return ok("opened" if app.open_app("shortcuts://") else "")
         if name == "quit":

@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>BariStore</title>
-<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="logo.png" type="image/png">
+<link rel="apple-touch-icon" href="logo.png">
 <style>
 :root {
   --brand: #15337F; --brand-soft: #E4EAF8; --accent: #15337F;
@@ -19,6 +20,17 @@
 :root[data-theme="dark"] {
   --bg: #0A0F1E; --card: #131A2E; --raised: #182038; --text: #EEF1F8; --muted: #9AA3B8; --line: #263052;
   --chip: #1F2846; --brand-soft: #1B2A55; --accent: #9DB4FF; --warn: #E8A33D; --shadow: none; color-scheme: dark; }
+/* Options › Appearance › Black background: dark mode on pure black (OLED). */
+@media (prefers-color-scheme: dark) { :root[data-oled]:not([data-theme="light"]) {
+  --bg: #000; --card: #0E0F14; --raised: #13141A; --chip: #1B1D25; --line: #22242E; --brand-soft: #141B33; } }
+:root[data-theme="dark"][data-oled] { --bg: #000; --card: #0E0F14; --raised: #13141A; --chip: #1B1D25; --line: #22242E; --brand-soft: #141B33; }
+select.pick { appearance: none; -webkit-appearance: none; font: inherit; font-size: 14px; color: var(--accent); background: var(--chip);
+  border: 0; border-radius: 999px; padding: 6px 12px; max-width: 48%; font-weight: 600; }
+.cmd { display: flex; align-items: center; gap: 8px; background: var(--chip); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.cmd code { flex: 1; min-width: 0; font: 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
+.nav-row + .nav-row { border-top: 1px solid var(--line); }
+.nav-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; width: 100%; text-align: left; }
+.nav-row .chev { color: var(--muted); font-size: 20px; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -175,10 +187,55 @@ input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
 /* The Picture in Picture source: rendered (never inside anything hidden), but too small and faint to see. */
 #pipwrap { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; overflow: hidden; opacity: .02; pointer-events: none; }
 #pipwrap canvas, #pipwrap video { width: 2px; height: 2px; }
+/* ---- Liquid Glass, as iOS 26 draws it: glass only on what floats (the tab bar, sheets, the toast), so the page stays
+   light; springs, and a press on everything that can be tapped. */
+:root { --glass: color-mix(in srgb, var(--card) 64%, transparent); --glass-edge: rgba(255,255,255,.6);
+  --glass-shade: 0 10px 32px rgba(10,27,77,.16), 0 1px 3px rgba(10,27,77,.08); --spring: cubic-bezier(.2,.9,.25,1.12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glass-edge: rgba(255,255,255,.14); --glass-shade: 0 10px 32px rgba(0,0,0,.55); } }
+:root[data-theme="dark"] { --glass-edge: rgba(255,255,255,.14); --glass-shade: 0 10px 32px rgba(0,0,0,.55); }
+body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+.card, .tile { border-radius: 22px; }
+.card, .tile { box-shadow: var(--shadow), inset 0 0 0 .5px color-mix(in srgb, var(--line) 70%, transparent); }
+.hero { border-radius: 26px; box-shadow: 0 14px 34px rgba(10,27,77,.24), inset 0 1px 0 rgba(255,255,255,.2); }
+.btn { border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 8px 18px rgba(21,51,127,.2); }
+.btn.secondary, .btn.danger { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--line) 80%, transparent); }
+.btn, .pill, .cat, .tile, .nav-row, .link, .seg button, .gear, .sheet-close, select.pick {
+  transition: transform .2s var(--spring), background-color .2s, color .2s, opacity .2s; }
+.btn:active, .pill:active, .cat:active, .nav-row:active, .link:active, .seg button:active, .gear:active, .sheet-close:active,
+  select.pick:active { transform: scale(.95); }
+.tile:active { transform: scale(.97); }
+.seg { border-radius: 999px; padding: 3px; }
+.seg button { border-radius: 999px; }
+.search, .field { border-radius: 14px; }
+nav.tabs { left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px)); padding: 6px; border: 0; border-radius: 999px; background: var(--glass);
+  backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--glass-shade), inset 0 0 0 .5px var(--glass-edge), inset 0 1px 0 var(--glass-edge); justify-content: space-between; }
+nav.tabs button { flex: 1; position: relative; z-index: 1; padding: 6px 0 5px; border-radius: 999px; transition: color .3s; }
+nav.tabs button:active svg { transform: scale(.9); }
+nav.tabs svg { transition: transform .2s var(--spring); }
+nav.tabs .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; border-radius: 999px; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: transform .5s var(--spring), width .5s var(--spring); }
+.sheet-bg { background: rgba(0,0,0,.3); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  padding: calc(28px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
+.sheet { border-radius: 30px; background: color-mix(in srgb, var(--raised) 86%, transparent);
+  backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: 0 20px 60px rgba(0,0,0,.3), inset 0 0 0 .5px var(--glass-edge); animation: up .45s var(--spring); }
+@keyframes up { from { transform: translateY(70px) scale(.98); opacity: .5; } to { transform: none; opacity: 1; } }
+.sheet-head, .sheet-foot { border-color: color-mix(in srgb, var(--line) 55%, transparent); }
+.sheet-foot { padding-bottom: 14px; }
+.toast { border-radius: 999px; padding: 10px 18px; background: color-mix(in srgb, var(--text) 80%, transparent);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); bottom: calc(104px + env(safe-area-inset-bottom));
+  animation: pop .4s var(--spring); }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, 12px) scale(.92); } }
+.view-enter > .wrap { animation: rise .4s var(--spring); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 </head>
 <body>
-<div id="pipwrap"><canvas id="pipcv" width="640" height="352"></canvas><video id="pipvid" muted playsinline webkit-playsinline></video></div>
+<div id="pipwrap"><canvas id="pipcv" width="640" height="352"></canvas><video id="pipvid" muted playsinline webkit-playsinline autopictureinpicture></video></div>
 <div id="root"></div>
 <nav class="tabs" id="tabs" hidden></nav>
 <script>
@@ -186,8 +243,7 @@ input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
 const T = location.pathname.replace(/\/$/, "");
 let S = null, C = { apps: [], sources: [], suggested: [], refreshing: false };
 /** What to do when BariStore stopped: this page is a-Shell's own browser, over the terminal BariStore ran in. */
-const START_AGAIN = "Tap the terminal button at the top left and type <b>baristore</b> (or tap the BariStore Shortcut): "
-  + "the store opens again.";
+const START_AGAIN = "Type <b>baristore</b> in a-Shell, or tap the BariStore Shortcut.";
 let tab = "featured", query = "", detail = null, sheet = null;
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -210,7 +266,7 @@ async function act(action, extra = {}) {
     return j;
   } catch (e) {
     poll();
-    return { ok: false, message: "BariStore does not answer. If it does not come back, " + START_AGAIN.replace(/<\/?b>/g, "").replace(/^T/, "t") };
+    return { ok: false, message: "BariStore does not answer. " + START_AGAIN.replace(/<\/?b>/g, "") };
   }
 }
 function toast(msg) {
@@ -222,8 +278,10 @@ function toast(msg) {
 // ---------------------------------------------------------------- helpers
 function applyTheme(t) {
   t = t || S?.settings?.theme || "system";
-  if (t === "system") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", t);
+  const r = document.documentElement;
+  if (t === "system") r.removeAttribute("data-theme");
+  else r.setAttribute("data-theme", t);
+  if (S?.settings?.oled) r.setAttribute("data-oled", ""); else r.removeAttribute("data-oled");
 }
 function iconUrl(u) { return u ? "icon?u=" + encodeURIComponent(u) : ""; }
 function iconHtml(app, big) {
@@ -311,8 +369,8 @@ const tabIcons = {
 const GEAR = tabIcons.options;
 /** The logo and the title; with buttons, they take the top row (as iOS's toolbars) and the title goes under them. */
 function header(title, extra = "") {
-  return extra ? `<header class="top"><img src="logo.svg" alt=""><div class="grow"></div>${extra}</header><h1 class="large">${title}</h1>`
-    : `<header class="top"><img src="logo.svg" alt=""><h1>${title}</h1></header>`;
+  return extra ? `<header class="top"><img src="logo.png" alt=""><div class="grow"></div>${extra}</header><h1 class="large">${title}</h1>`
+    : `<header class="top"><img src="logo.png" alt=""><h1>${title}</h1></header>`;
 }
 function toggleRow(id, label, note, on, disabled) {
   return `<div class="row"><div class="grow"><div>${label}</div><div class="muted small">${note}</div></div>
@@ -321,11 +379,12 @@ function toggleRow(id, label, note, on, disabled) {
 }
 function toggled(id, value) {
   if (id.startsWith("opt:")) { opts[id.slice(4)] = value; renderSheet(); return; }
+  if (S?.settings) { S.settings[id] = value; applyTheme(); }
   act("settings", { settings: { [id]: value } });
 }
 
 // ---------------------------------------------------------------- setup
-function needsSetup() { return S && (!S.setup.paired || !S.setup.signed_in || !S.settings.setup_done); }
+function needsSetup() { return S && (!S.setup.paired || !(S.setup.signed_in || S.setup.enterprise) || !S.settings.setup_done); }
 
 function pairingHow() {
   return `<ol class="how small">
@@ -338,7 +397,7 @@ function pairingHow() {
 
 function setupView() {
   const st = S.setup;
-  const vpn = st.vpn === true, paired = st.paired, signed = st.signed_in;
+  const vpn = st.vpn === true, paired = st.paired, signed = st.signed_in || !!st.enterprise;
   const step = !paired ? (vpn ? 2 : 1) : !signed ? 3 : 4;
   const li = (n, title, body) => `<li class="${n < step ? "done" : n === step ? "now" : ""}"><div class="grow"><b>${title}</b>${n === step ? `<div class="muted small" style="margin-top:4px">${body}</div>` : ""}</div></li>`;
   const s1 = st.vpn == null && !vpnMessage ? `Checking Wi-Fi and LocalDevVPN…`
@@ -355,13 +414,14 @@ function setupView() {
      <input class="field" id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Apple ID email" value="${esc(st.email)}">
      <input class="field" id="password" type="password" autocomplete="current-password" placeholder="Password">
      <button class="btn" onclick="login()">Sign in</button>
-     <div class="small muted" style="margin-top:10px">Your password stays on this device and is never saved.</div>`;
+     <div class="small muted" style="margin-top:10px">Your password stays on this device and is never saved.</div>
+     <button class="link" style="text-align:center;margin-top:6px" onclick="openSheet({kind:'enterprise'})">Use an enterprise certificate instead</button>`;
   return `<div class="wrap">
-    <header class="top"><img src="logo.svg" alt=""><div class="grow"><div style="font-weight:700;font-size:20px">BariStore</div><div class="muted small">Set up this device</div></div></header>
+    <header class="top"><img src="logo.png" alt=""><div class="grow"><div style="font-weight:700;font-size:20px">BariStore</div><div class="muted small">Set up this device</div></div></header>
     <div class="card pad"><ol class="steps">
       ${li(1, "Wi-Fi and LocalDevVPN", s1)}
       ${li(2, `Pair this device`, s2)}
-      ${li(3, "Apple ID", s3)}
+      ${li(3, st.enterprise ? "Enterprise certificate" : "Apple ID", s3)}
       ${li(4, "Done", `<button class="btn" onclick="act('settings',{settings:{setup_done:true}})">Open the store</button>`)}
     </ol></div>
     ${paired ? `<div class="small muted" style="text-align:center">Paired with ${esc(st.device_name || "this device")}</div>` : ""}
@@ -394,19 +454,28 @@ function login() {
 const pipCv = $("#pipcv"), pipCtx = pipCv.getContext("2d"), pipVid = $("#pipvid");
 let pipWanted = "", pipSince = 0, pipDoneAt = 0, pipTick = 0;
 pipVid.srcObject = pipCv.captureStream(8);        // attached at load, not played
-/** What the Picture in Picture shows: [background, lines ([text, px, monospace]), progress or null]. */
+const pipLogo = new Image();
+pipLogo.src = "logo.png";
+const PIP_FONT = '-apple-system, "SF Pro Display", system-ui, sans-serif';
+const PIP_GOOD = "#7CE3A1", PIP_BAD = "#FF9A8F";
+/** What the Picture in Picture shows: lines [text, px, colour, weight] and a progress (null, -1: going on). */
 function pipFace() {
   const t = S?.task, step = t?.step || "";
+  const L = (text, px, colour = "#fff", weight = 700) => [text, px, colour, weight];
   if (pipWanted === "pair") {
-    if (t?.done && t.error) return ["#5b1313", [["NOT PAIRED", 64, true], ["See a-Shell", 34]], null];
-    if (step.startsWith("Paired with") || (t?.done && !t.error)) return ["#0d4a2c", [["PAIRED", 90, true]], null];
-    if (S?.pairing_code) return ["#0a2a55", [["PAIRING CODE", 34, true], [S.pairing_code, 110, true]], null];
-    if (step.startsWith("Wrong code")) return ["#5b1313", [["WRONG CODE", 60, true], ["TAP AGAIN", 34, true]], null];
-    return ["#1c1c1c", [["WAITING FOR", 44, true], ["SETTINGS", 64, true]], null];
+    if (t?.done && t.error) return [[L("Not paired", 56, PIP_BAD), L("See BariStore for why.", 26, "rgba(255,255,255,.8)", 500)], null];
+    if (step.startsWith("Paired with") || (t?.done && !t.error)) return [[L("✓ Paired", 76, PIP_GOOD)], null];
+    if (S?.pairing_code) {
+      const c = S.pairing_code;
+      return [[L("Pairing code", 28, "rgba(255,255,255,.75)", 600), L(c.slice(0, 3) + " " + c.slice(3), 112)], null];
+    }
+    if (step.startsWith("Wrong code")) return [[L("Wrong code", 60, PIP_BAD), L("Tap Pair with BariStore again.", 26, "#fff", 500)], null];
+    return [[L("Settings › Privacy & Security", 28, "#fff", 600), L("› Developer Mode", 28, "#fff", 600),
+      L("Tap Pair with BariStore", 34)], null];
   }
-  if (!t) return ["#1c1c1c", [["BariStore", 44]], null];
-  const bg = t.done ? (t.error ? "#5b1313" : "#0d4a2c") : "#0a2a55";
-  return [bg, [[t.title, 40], [t.error || step || "Working…", 30]], t.done ? null : t.progress ?? -1];
+  if (!t) return [[L("BariStore", 44)], null];
+  if (t.done) return [[L(t.title, 36), L(t.error || step || "Done.", 26, t.error ? PIP_BAD : PIP_GOOD, 600)], null];
+  return [[L(t.title, 36), L(step || "Working…", 26, "rgba(255,255,255,.85)", 500)], t.progress ?? -1];
 }
 /** Splits `text` into lines no wider than `width` in the context's font (at most `max` lines). */
 function pipWrap(text, width, max) {
@@ -421,26 +490,36 @@ function pipWrap(text, width, max) {
   if (out.length > max) { out.length = max; out[max - 1] += " …"; }
   return out;
 }
+/** BariStore's look: its blue, its logo and name at the top left, the system font. */
 function pipDraw() {
-  const [bg, lines, pct] = pipFace(), c = pipCtx, W = pipCv.width, H = pipCv.height;
+  const [lines, pct] = pipFace(), c = pipCtx, W = pipCv.width, H = pipCv.height;
+  const bg = c.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#1A3D96"); bg.addColorStop(1, "#0A1B4D");
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
-  c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle";
+  const glow = c.createRadialGradient(W * .2, 0, 0, W * .2, 0, W * .9);
+  glow.addColorStop(0, "rgba(255,255,255,.16)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = glow; c.fillRect(0, 0, W, H);
+  if (pipLogo.complete && pipLogo.naturalWidth) c.drawImage(pipLogo, 24, 20, 44, 44);
+  c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "middle";
+  c.font = `700 28px ${PIP_FONT}`; c.fillText("BariStore", 78, 43);
+  c.textAlign = "center";
   const rows = [];
-  for (const [text, px, mono] of lines) {
-    const font = `700 ${px}px ${mono ? 'ui-monospace, "SF Mono", Menlo, monospace' : "-apple-system, system-ui, sans-serif"}`;
+  for (const [text, px, colour, weight] of lines) {
+    const font = `${weight} ${px}px ${PIP_FONT}`;
     c.font = font;
-    for (const r of pipWrap(text, W - 60, mono ? 1 : 3)) rows.push([r, px, font]);
+    for (const r of pipWrap(text, W - 64, px > 60 ? 1 : 2)) rows.push([r, px, colour, font]);
   }
-  const bar = pct != null ? 40 : 0;
-  let y = (H - bar - rows.reduce((h, [, px]) => h + px * 1.3, 0)) / 2;
-  for (const [r, px, font] of rows) { c.font = font; c.fillText(r, W / 2, y + px * .65); y += px * 1.3; }
+  const top = 76, bottom = pct != null ? 56 : 20;
+  let y = top + (H - top - bottom - rows.reduce((h, [, px]) => h + px * 1.25, 0)) / 2;
+  for (const [r, px, colour, font] of rows) { c.font = font; c.fillStyle = colour; c.fillText(r, W / 2, y + px * .62); y += px * 1.25; }
   if (pct != null) {
-    c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(60, H - 50, W - 120, 10);
+    const x0 = 64, w = W - 128, yb = H - 44;
+    c.fillStyle = "rgba(255,255,255,.22)"; c.fillRect(x0, yb, w, 8);
     c.fillStyle = "#fff";
-    if (pct >= 0) c.fillRect(60, H - 50, (W - 120) * Math.min(pct, 100) / 100, 10);
-    else c.fillRect(60 + ((Date.now() / 4) % (W - 120 - 120)), H - 50, 120, 10);
+    if (pct >= 0) c.fillRect(x0, yb, w * Math.min(pct, 100) / 100, 8);
+    else c.fillRect(x0 + ((Date.now() / 4) % (w - 110)), yb, 110, 8);
   }
-  c.fillStyle = (Date.now() / 500 | 0) % 2 ? "#000" : "#010101"; c.fillRect(0, 0, 1, 1);   // a new frame each time
+  c.fillStyle = (Date.now() / 500 | 0) % 2 ? "#0A1B4D" : "#0A1B4E"; c.fillRect(W - 1, H - 1, 1, 1);   // a new frame each time
 }
 setInterval(() => { if (pipWanted || ++pipTick % 4 === 0) pipDraw(); }, 250);
 function toPip() {
@@ -459,16 +538,35 @@ function stopPip() {
   pipWanted = "";
   pipVid.pause();
   try {
-    if (pipVid.webkitPresentationMode === "picture-in-picture") pipVid.webkitSetPresentationMode("inline");
-    else if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+    if (inPip()) {
+      if (pipVid.webkitPresentationMode === "picture-in-picture") pipVid.webkitSetPresentationMode("inline");
+      else document.exitPictureInPicture().catch(() => {});
+    }
   } catch (e) {}
+}
+function inPip() {
+  return pipVid.webkitPresentationMode === "picture-in-picture" || document.pictureInPictureElement === pipVid;
 }
 // An iPhone opens its full-screen player when a video plays outside Picture in Picture: back into it while it is
 // wanted, out of it otherwise.
 pipVid.addEventListener("webkitpresentationmodechanged", () => {
-  if (pipVid.webkitPresentationMode !== "fullscreen") return;
-  if (pipWanted) toPip(); else pipVid.webkitSetPresentationMode("inline");
+  if (pipVid.webkitPresentationMode === "fullscreen") {
+    if (pipWanted) toPip(); else pipVid.webkitSetPresentationMode("inline");
+  }
+  renderSheet();       // its "Show Picture in Picture" button comes and goes
 });
+pipVid.addEventListener("leavepictureinpicture", () => renderSheet());
+// WebKit pauses the video once a-Shell leaves the front (owner, 1.2.4-alpha.1: the Picture in Picture stayed, paused):
+// a muted video may play again without a tap, and while it plays a-Shell keeps running.
+function keepPlaying() { if (pipWanted && inPip() && pipVid.paused) pipVid.play().catch(() => {}); }
+pipVid.addEventListener("pause", () => setTimeout(keepPlaying, 50));
+document.addEventListener("visibilitychange", () => { if (document.hidden) { keepPlaying(); setTimeout(keepPlaying, 500); } });
+setInterval(keepPlaying, 1000);
+/** The kind of Picture in Picture the running task wants (a page opened again knows it from the task's request). */
+function pipKind() {
+  const t = S?.task;
+  return t && !t.done ? pipWanted || PIP_ACTIONS[t.retry?.action] || "" : "";
+}
 /** After each answer: the Picture in Picture ends a few seconds after its task (once its end was seen). */
 function pipFollow() {
   if (!pipWanted || Date.now() - pipSince < 3000) return;
@@ -980,7 +1078,7 @@ function updatesSheet() {
       <div class="grow"><div class="ell" style="font-weight:600">${esc(u.name)}</div>
       <div class="ell muted small">${(u.from || "").length + u.to.length > 22 ? esc(u.to) : `${esc(u.from || "?")} → ${esc(u.to)}`}</div></div>
       <button class="pill" data-id="${esc(u.bundle_id)}" data-name="${esc(u.name)}" onclick="closeSheet();act('update_app',{bundle_id:this.dataset.id,name:this.dataset.name})">Update</button></div>`).join("");
-  const self = S.self_update ? `<div class="row"><img src="logo.svg" alt="" width="56" height="56" style="border-radius:14px">
+  const self = S.self_update ? `<div class="row"><img src="logo.png" alt="" width="56" height="56" style="border-radius:14px">
       <div class="grow"><div style="font-weight:600">BariStore</div><div class="muted small">A newer build is out (${esc(S.version)} now)</div></div>
       <button class="pill" onclick="closeSheet();act('update')">Update</button></div>` : "";
   const body = sheet.checking ? `<div class="empty">Checking your sources…<div class="bar indet"><i></i></div></div>`
@@ -1049,10 +1147,45 @@ function appMenuSheet(id) {
       <div class="card">
         <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('refresh',{bundle_id:this.dataset.id,name:this.dataset.name})">Refresh</button></div>
         <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();actWithPip('jit','jit',{bundle_id:this.dataset.id,name:this.dataset.name})">Open with JIT</button></div>
+        ${jitScriptRow(i)}
         ${lc ? `<div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('lc_certificate',{bundle_id:this.dataset.id,name:this.dataset.name})">Give it the certificate</button></div>` : ""}
         ${PAIRING_KINDS.includes(i.kind) ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="closeSheet();act('place_pairing',{bundle_id:this.dataset.id})">Give it the pairing file again</button></div>` : ""}
         <div class="row"><button class="link bad" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="deleteApp(this.dataset.id, this.dataset.name)">Delete app</button></div>
       </div>`,
+  };
+}
+const JIT_NAMES = { universal: "Universal", legacy: "Legacy", detach: "Attach only" };
+/** The app's JIT script, as StikDebug's: universal.js and legacy.js answer the app's requests while it runs (an
+ *  emulator, LiveContainer's apps), "Attach only" marks it debugged and lets go. Automatic: StikDebug's lists. */
+function jitScriptRow(i) {
+  const saved = (S.settings.jit_scripts || {})[i.bundle_id] || "";
+  const opt = (v, label) => `<option value="${v}"${saved === v ? " selected" : ""}>${label}</option>`;
+  return `<div class="row"><div class="grow"><div>JIT script</div><div class="muted small">Universal or Legacy keep serving the
+      app while it runs, as StikDebug does.</div></div>
+    <select class="pick" data-id="${esc(i.bundle_id)}" onchange="setJitScript(this.dataset.id, this.value)" aria-label="JIT script">
+      ${opt("", "Automatic: " + (JIT_NAMES[i.jit_auto] || "Attach only"))}${opt("universal", "Universal")}${opt("legacy", "Legacy")}${opt("detach", "Attach only")}</select></div>`;
+}
+function setJitScript(id, value) {
+  const m = { ...(S.settings.jit_scripts || {}) };
+  if (value) m[id] = value; else delete m[id];
+  S.settings.jit_scripts = m;
+  act("settings", { settings: { jit_scripts: m } });
+}
+/** `baristore openjit APP` for an app BariStore serves while it runs: the page opens with one button, since only a
+ *  tap may start the Picture in Picture that keeps BariStore running. */
+function jitFromAddress() {
+  const m = /^#jit=([^&]+)(?:&script=(\w+))?/.exec(location.hash);
+  if (!m || !S) return;
+  history.replaceState(null, "", location.pathname);
+  const id = decodeURIComponent(m[1]), i = (S.installed || []).find((x) => x.bundle_id === id);
+  if (i) openSheet({ kind: "jitask", id, name: i.name, script: m[2] || "" });
+}
+function jitAskSheet() {
+  return {
+    title: `Open ${sheet.name} with JIT`,
+    body: `<p class="muted">${esc(sheet.name)} needs BariStore while it runs. A Picture in Picture keeps BariStore running:
+      leave it open while you use ${esc(sheet.name)}.</p>`,
+    foot: `<button class="btn" onclick="const s = sheet; closeSheet(); actWithPip('jit', 'jit', { bundle_id: s.id, name: s.name, script: s.script })">Open with JIT</button>`,
   };
 }
 /** My Apps › an app › Increased Memory Limit or its icon, after the install. Both are in the app's signature:
@@ -1092,7 +1225,10 @@ function optionsView() {
   return `<div class="wrap">
     ${header("Options")}
     <h2>Apple ID</h2>
-    <div class="card">${st.signed_in ? `<div class="row"><div class="grow"><div class="ell">${esc(st.email)}</div><div class="muted small">${esc(st.team_name || st.team)}</div></div></div>
+    <div class="card">${st.enterprise ? `<div class="row"><div class="grow"><div class="ell">${esc(st.enterprise.team_name)}</div>
+        <div class="muted small">Enterprise certificate · until ${esc(dateText(st.enterprise.expires, true))}</div></div></div>
+      <div class="row"><button class="link bad" onclick="ask({title:'Stop using it?', message:'BariStore forgets the enterprise certificate and signs with an Apple ID again. Installed apps stay.', ok:'Stop using it', danger:true, run:()=>act('enterprise_stop')})">Stop using the enterprise certificate</button></div>`
+      : st.signed_in ? `<div class="row"><div class="grow"><div class="ell">${esc(st.email)}</div><div class="muted small">${esc(st.team_name || st.team)}</div></div></div>
       <div class="row"><button class="link" onclick="openCertificates()">Certificates</button></div>
       ${anisette}
       <div class="row"><button class="link bad" onclick="ask({title:'Sign out?', message:'BariStore forgets this Apple ID session. Installed apps stay.', ok:'Sign out', danger:true, run:()=>act('sign_out')})">Sign out</button></div>`
@@ -1109,6 +1245,7 @@ function optionsView() {
     </div>
     <h2>Appearance</h2>
     <div class="seg">${seg("system", "System")}${seg("light", "Light")}${seg("dark", "Dark")}</div>
+    <div class="card">${toggleRow("oled", "Black background", "Dark mode on pure black, for OLED screens.", set.oled)}</div>
     <h2>About</h2>
     <div class="card">
       <div class="row"><div class="grow">BariStore</div><div class="muted">${esc(S.version)}</div></div>
@@ -1123,24 +1260,58 @@ function optionsView() {
     <p class="small muted" style="text-align:center">MIT licence. No accounts, no analytics: BariStore talks only to Apple, the anisette server and the sources you add.</p>
   </div>`;
 }
-/** Options › About › Shortcuts: the two Shortcuts (docs/shortcut.md), made with a-Shell's Execute Command. */
+/** Options › About › Shortcuts: a short menu, a page per Shortcut (docs/shortcut.md), made with a-Shell's Execute
+ *  Command. Commands are copied with a tap (a-Shell's pbcopy: its browser's clipboard API does not work). */
+const SHORTCUTS = [
+  ["home", "BariStore on the Home Screen", "One tap opens the store."],
+  ["refresh", "Refresh all", "Renews every app, in the background too."],
+  ["auto", "Refresh by itself", "An automation runs Refresh all for you."],
+  ["jit", "Open an app with JIT", "One tap starts an app with JIT."],
+];
 function shortcutsSheet() {
-  const step = (n, what, more) => `<div class="row"><b style="color:var(--accent);width:14px">${n}</b><div class="grow">${what}
+  const page = sheet.page || "";
+  const step = (n, what, more) => `<div class="row"><b style="color:var(--accent);width:16px">${n}</b><div class="grow">${what}
     ${more ? `<div class="muted small">${more}</div>` : ""}</div></div>`;
-  const shell = (cmd) => step(3, "<b>Execute Command</b> (a-Shell)", `Command: <code style="white-space:nowrap">${cmd}</code>`);
-  return {
-    title: "Shortcuts",
-    body: `<p class="muted small">Make them once in the Shortcuts app (+, then Add Action).</p>
-      <h3 style="margin:14px 0 6px">BariStore on the Home Screen</h3>
-      <div class="card">${step(1, "Connect LocalDevVPN", "Optional: LocalDevVPN then needs no tap.")}
-        ${step(2, "Wait: 1 second", "Optional, with step 1.")}${shell("baristore")}</div>
-      <p class="muted small">Name it BariStore, then ⓘ › Add to Home Screen. One tap opens a-Shell with the store.</p>
-      <h3 style="margin:14px 0 6px">Refresh all</h3>
-      <div class="card">${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 1 second", "LocalDevVPN needs a moment to connect.")}
-        ${shell("baristore refresh")}</div>
-      <p class="muted small">Refreshes every app on Wi-Fi without opening the store (or in the store, when it runs); a-Shell's terminal shows how it went.</p>`,
-    foot: `<button class="btn" onclick="openShortcuts()">Open Shortcuts</button>`,
-  };
+  const cmd = (text) => `<div class="cmd"><code>${esc(text)}</code><button class="pill quiet" data-t="${esc(text)}" onclick="copyText(this.dataset.t)">Copy</button></div>`;
+  const run = (n, command, open) => step(n, "<b>Execute Command</b> (a-Shell)", `${cmd(command)}Show More › Open the app: <b>${open}</b>`);
+  const back = `<button class="sheet-close" onclick="sheet.page='';renderSheet()" aria-label="Back">‹</button>`;
+  const foot = `<button class="btn secondary" onclick="openShortcuts()">Open Shortcuts</button>`;
+  if (page === "home") return { head: `${back}<h2>BariStore on the Home Screen</h2>`, foot,
+    body: `<div class="card">${step(1, "Connect LocalDevVPN", "Optional: LocalDevVPN then needs no tap.")}${step(2, "Wait: 1 second", "With step 1.")}
+      ${run(3, "baristore", "Yes")}</div>
+      <p class="muted small">Name it BariStore, then ⓘ › Add to Home Screen. Tapped while BariStore runs, it shows the running store.</p>` };
+  if (page === "refresh") return { head: `${back}<h2>Refresh all</h2>`, foot,
+    body: `<div class="card">${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 1 second", "LocalDevVPN needs a moment.")}
+      ${run(3, "baristore refresh", "No")}${step(4, "Show Result", "Optional: shows BariStore's answer.")}</div>
+      <p class="muted small">It runs in the background and answers in one line: "All apps are refreshed for 7 more days.", or why
+      not. It needs Wi-Fi. A question only you can answer (a certificate to revoke) waits for BariStore's page.</p>` };
+  if (page === "auto") return { head: `${back}<h2>Refresh by itself</h2>`, foot,
+    body: `<p class="muted small">Make the Refresh all Shortcut first. Then in Shortcuts › Automation › New Automation:</p>
+      <div class="card">${step(1, "When: Time of Day, Daily", "Or When Charger Is Connected. Choose Run Immediately.")}
+      ${step(2, "Get Network Details", "Network: Wi-Fi, Detail: Network Name.")}
+      ${step(3, "If Network Details has any value", "Refresh needs Wi-Fi: off Wi-Fi it does nothing.")}
+      ${step(4, "Run Shortcut: Refresh all", "Inside the If.")}</div>
+      <p class="muted small">Apps from a free Apple ID last 7 days: once a day keeps them going.</p>` };
+  if (page === "jit") {
+    const apps = (S.installed || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const pick = apps.find((a) => a.bundle_id === sheet.app) || apps[0];
+    return { head: `${back}<h2>Open an app with JIT</h2>`, foot,
+      body: apps.length ? `<div class="card"><div class="row"><div class="grow">App</div>
+          <select class="pick" onchange="sheet.app=this.value;renderSheet()" aria-label="App">${apps.map((a) =>
+            `<option value="${esc(a.bundle_id)}"${a === pick ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
+          ${run(1, "baristore openjit " + pick.bundle_id, "Yes")}</div>
+        <p class="muted small">Name it after the app, then ⓘ › Add to Home Screen. An app BariStore serves while it runs (an
+        emulator, LiveContainer) shows BariStore's page first: one tap starts it and the Picture in Picture.</p>`
+        : `<div class="empty">Install an app first.</div>` };
+  }
+  return { title: "Shortcuts", foot,
+    body: `<p class="muted small">Made once in the Shortcuts app with a-Shell's Execute Command.</p>
+      <div class="card">${SHORTCUTS.map(([k, t, d]) => `<button class="nav-row" data-k="${k}" onclick="sheet.page=this.dataset.k;renderSheet()">
+        <div class="grow"><div style="font-weight:600">${t}</div><div class="muted small">${d}</div></div><span class="chev">›</span></button>`).join("")}</div>` };
+}
+async function copyText(text) {
+  const r = await act("copy", { text });
+  toast(r.ok && r.message ? "Copied." : "Select it and copy it.");
 }
 async function openShortcuts() {
   const r = await act("open_shortcuts");
@@ -1288,6 +1459,47 @@ function pickP12() {
   input.addEventListener("cancel", () => input.remove());
   input.click();
 }
+/** Setup › Use an enterprise certificate: its .p12 (and password) and its .mobileprovision. Nothing goes to Apple. */
+function pickFile(accept, then) {
+  document.querySelectorAll("input.picker").forEach((i) => i.remove());
+  const input = document.createElement("input");
+  input.type = "file"; input.accept = accept; input.className = "picker";
+  document.body.appendChild(input);
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    input.remove();
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => then(file.name, String(reader.result).split(",")[1] || "");
+    reader.onerror = () => toast("That file cannot be read.");
+    reader.readAsDataURL(file);
+  });
+  input.addEventListener("cancel", () => input.remove());
+  input.click();
+}
+function enterpriseSheet() {
+  const file = (key, label, accept) => `<div class="row"><div class="grow"><div>${label}</div>
+      <div class="muted small ell">${esc(sheet[key + "Name"] || "Not chosen")}</div></div>
+    <button class="pill quiet" onclick="pickFile('${accept}', (n, b) => { sheet.${key}Name = n; sheet.${key} = b; renderSheet(); })">Choose</button></div>`;
+  return {
+    title: "Enterprise certificate",
+    body: `<p class="muted small">Sign apps with a certificate you have (a .p12 and the .mobileprovision made for it) instead
+      of an Apple ID. Nothing is sent to Apple. Apps last as long as the profile; JIT needs an Apple ID's certificate.</p>
+      <div class="card">${file("p12", "Certificate (.p12)", ".p12,application/x-pkcs12")}
+        ${file("profile", "Profile (.mobileprovision)", ".mobileprovision")}</div>
+      <input class="field" id="entpass" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="The .p12's password"
+        value="${esc(sheet.pass || "")}" oninput="sheet.pass = this.value">`,
+    foot: `<button class="btn" onclick="useEnterprise()">Use it</button>`,
+  };
+}
+async function useEnterprise() {
+  const password = sheet.pass || "";
+  if (!sheet.p12 || !sheet.profile) { toast("Choose the .p12 and the profile."); return; }
+  const r = await act("enterprise", { p12: sheet.p12, password, profile: sheet.profile });
+  if (!r.ok) { toast(r.message); return; }
+  closeSheet();
+  toast(r.message);
+}
 function p12Sheet() {
   return {
     title: "Import a certificate",
@@ -1314,7 +1526,7 @@ async function quit() {
   document.body.classList.remove("locked");
   $(".sheet-bg")?.remove();
   $("#tabs").hidden = true;
-  $("#root").innerHTML = `<div class="wrap"><div class="empty" style="padding-top:30vh"><img src="logo.svg" alt="" width="56"><p>BariStore is closed.<br>${START_AGAIN}</p></div></div>`;
+  $("#root").innerHTML = `<div class="wrap"><div class="empty" style="padding-top:30vh"><img src="logo.png" alt="" width="56"><p>BariStore is closed.<br>${START_AGAIN}</p></div></div>`;
   S = null;
 }
 let cacheBytes = null, ipaBytes = null;
@@ -1357,6 +1569,8 @@ function taskSheet(task) {
       ${task.error ? `<div class="notice bad" style="white-space:pre-wrap">${esc(task.error)}</div>` : `<p>${esc(task.step || "Working…")}</p>`}
       ${task.done && task.next?.share?.password ? `<div class="secret">${esc(task.next.share.password)}</div>` : ""}
       ${task.done ? "" : `<div class="bar ${pct == null ? "indet" : ""}"><i style="width:${pct ?? 35}%"></i></div>`}
+      ${pipKind() && !inPip() ? `<button class="btn secondary" onclick="startPip(pipKind())">Show Picture in Picture</button>
+        <div class="muted small" style="margin-top:6px">It keeps BariStore running while you are in another app.</div>` : ""}
       ${pairing ? pairingHow() : ""}`,
     foot: task.done ? `${task.error && task.retry ? `<button class="btn" onclick="retry()">Try again</button>` : ""}
       ${!task.error && task.next ? `<button class="btn" onclick="nextStep()">${esc(task.next.label)}</button>` : ""}
@@ -1397,13 +1611,10 @@ function sheetParts() {
     case "upload": return { key: "upload", ...uploadSheet() };
     case "local": return { key: "local", closable: true, ...localSheet(sheet.ipa) };
     case "certs": return { key: "certs", closable: true, ...certsSheet() };
-    case "shortcuts": return { key: "shortcuts", closable: true, ...shortcutsSheet() };
+    case "shortcuts": return { key: "shortcuts" + (sheet.page || ""), closable: true, ...shortcutsSheet() };
+    case "jitask": return { key: "jitask", closable: true, ...jitAskSheet() };
+    case "enterprise": return { key: "enterprise", closable: true, ...enterpriseSheet() };
     case "p12": return { key: "p12", closable: true, ...p12Sheet() };
-    case "held": return { key: "held", closable: true, title: "BariStore was stopped",
-      body: `<p class="muted">iOS stopped a-Shell in the background for ${esc(sheet.secs)} s, and BariStore with it: a task
-        that ran then may have failed. Keep a-Shell open while BariStore works: only pairing, Install to LiveContainer
-        and JIT keep it running behind other apps, with their Picture in Picture.</p>`,
-      foot: `<button class="btn" onclick="closeSheet()">OK</button>` };
     case "share": return { key: "share", closable: true, title: sheet.title, body: `<p class="muted">${esc(sheet.note)}</p>`,
       foot: `<button class="btn" onclick="shareFile(sheet.file)">Share</button>` };
   }
@@ -1463,16 +1674,31 @@ function render() {
     if (root.dataset.html !== html) { root.innerHTML = html; root.dataset.html = html; hydrate(root); }
   }
   tabs.hidden = setup;
-  const nav = ["featured", "apps", "options"].map((t) =>
-    `<button class="${tab === t ? "on" : ""}" data-t="${t}" onclick="switchTab(this.dataset.t)">${tabIcons[t]}${t === "featured" ? "Featured" : t === "apps" ? "My Apps" : "Options"}</button>`).join("");
-  if (tabs.dataset.html !== nav) { tabs.innerHTML = nav; tabs.dataset.html = nav; }
+  // Made once; a tab change moves the glass lens under the tab instead of drawing the bar again.
+  if (!tabs.dataset.made) {
+    tabs.innerHTML = '<span class="lens"></span>' + ["featured", "apps", "options"].map((t) =>
+      `<button data-t="${t}" onclick="switchTab(this.dataset.t)">${tabIcons[t]}${t === "featured" ? "Featured" : t === "apps" ? "My Apps" : "Options"}</button>`).join("");
+    tabs.dataset.made = "1";
+  }
+  tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  if (!setup) placeLens();
   renderSheet();
   loadAppIds();
 }
 let selfChecked = false;
+function placeLens() {
+  const on = $("#tabs button.on"), lens = $("#tabs .lens");
+  if (!on || !lens || !on.offsetWidth) return;
+  lens.style.width = on.offsetWidth + "px";
+  lens.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+window.addEventListener("resize", placeLens);
+document.fonts?.ready.then(placeLens);
 function switchTab(t) {
+  const changed = tab !== t;
   tab = t;
   render();
+  if (changed) { const root = $("#root"); root.classList.remove("view-enter"); void root.offsetWidth; root.classList.add("view-enter"); }
   window.scrollTo(0, 0);
   if (t === "options") loadCacheSize();
   // Once per page: is a newer BariStore published?
@@ -1487,7 +1713,7 @@ async function loadAppIds(forSheet) {
   appIdsLoading = false;
   if (!r.ok) { appIdsError = r.message || "Could not load the App IDs."; render(); }
 }
-let lastState = "", failures = 0, boot = null, polling = false, heldShown = 0;
+let lastState = "", failures = 0, boot = null, polling = false;
 async function poll() {
   if (polling) return;
   polling = true;
@@ -1499,11 +1725,6 @@ async function poll() {
     if (failures) { failures = 0; stopped(false); }
     const text = JSON.stringify({ ...s, log: null });
     S = s;
-    // iOS stopped a-Shell in the background: why, once, when nothing else is shown.
-    if (s.held && s.held.number !== heldShown && !s.task && !s.question && !sheet) {
-      heldShown = s.held.number;
-      if (Date.now() - s.held.at < 600000) { sheet = { kind: "held", secs: s.held.secs }; renderSheet(); }
-    }
     if (text !== lastState) { lastState = text; render(); }
   } catch (e) {
     // Starting again into a new build (after an update), making its listener again (after iOS took it), or gone.
@@ -1524,10 +1745,23 @@ function stopped(on) {
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.innerHTML = `<div class="card pad" style="max-width:340px;margin:16px;text-align:center">
-    <img src="logo.svg" alt="" width="56"><h2 style="margin:10px 0 6px">${long ? "BariStore stopped"
+    <img src="logo.png" alt="" width="56"><h2 style="margin:10px 0 6px">${long ? "BariStore stopped"
       : updated ? `Updated to ${esc(updated)}` : "Reconnecting…"}</h2>
-    <p class="muted small">${long ? START_AGAIN : updated ? "BariStore is starting again." : "BariStore answers again in a moment."}</p>
-    ${long ? '<button class="btn" onclick="location.reload()">Try again</button>' : '<div class="bar indet"><i></i></div>'}</div>`;
+    <p class="muted small">${long ? START_AGAIN : updated ? "Starting the new build." : "One moment."}</p>
+    ${long ? '<button class="btn" onclick="tryAgain()">Try again</button>' : '<div class="bar indet"><i></i></div>'}</div>`;
+}
+/** The page keeps asking while BariStore does not answer (a new run answers at the same address): Try again only
+ *  asks at once. A reload would show a blank page while nothing answers. */
+function tryAgain() {
+  failures = 2;
+  stopped(true);
+  poll();
+}
+/** Back in front, WebKit sometimes leaves part of the page unpainted (black) until it is touched: paint it again. */
+function repaint() {
+  const r = document.documentElement;
+  r.style.transform = "translateZ(0)";
+  requestAnimationFrame(() => requestAnimationFrame(() => { r.style.transform = ""; }));
 }
 async function loadCatalog() {
   try { C = await api("/api/catalog"); } catch (e) { return; }
@@ -1536,12 +1770,15 @@ async function loadCatalog() {
 }
 (async () => {
   await poll();
+  jitFromAddress();
+  window.addEventListener("hashchange", jitFromAddress);
   await loadCatalog();
   act("catalog_refresh").then(() => setTimeout(loadCatalog, 800));
   check();
   setInterval(() => { if (S || failures) poll(); }, 900);
-  // Back from the background: ask at once instead of at the next tick.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  // Back from the background: ask at once instead of at the next tick, and paint the page again.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); repaint(); } });
+  window.addEventListener("pageshow", repaint);
   // Setup's first step moves on by itself once LocalDevVPN answers.
   setInterval(() => {
     if (S && needsSetup() && !S.setup.paired && S.setup.vpn !== true && !S.task) check();
