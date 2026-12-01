@@ -31,7 +31,8 @@
 >   `baristore-aarch64` and `.sha256`.
 > - No chat links in commits (owner, 2026-12-01): a message ends with
 >   `Co-Authored-By` only, never `Claude-Session:`; the links were taken out
->   of the earlier commits then (SHAs and the v1.0.1–v1.1.2 tags changed).
+>   of the earlier commits then (new SHAs; the v1.0.1–v1.1.2 tags stayed on
+>   the old commits, as that session could not push tags).
 > - Linux-verified for 1.1.3: the switch file made by this build's running
 >   store natively from a home written by its own writers, and taken by
 >   main's a-Shell store, every file read back there; the page in Playwright
