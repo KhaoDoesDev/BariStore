@@ -123,13 +123,24 @@ alabilmeli"):
   screenshots are the a-Shell page's (Playwright on a running store with the
   real catalog, 390×844 at 2x; the picks and App IDs filled in, as GitHub's
   API and Apple cannot be reached from where they were made).
-  The website's Shortcuts (owner, 2026-12-01: "about shortcuts diye
-  tıklayınca açılan bir menü olsun seçilerek hangi shortcut olduğu
-  seçilsin"): an **About Shortcuts** button opens a menu of the four
-  (BariStore on the Home Screen, Refresh all, Refresh by itself, Open an app
-  with JIT); the one picked shows below it with its steps, Open Shortcuts and
-  its part of docs/shortcut.md. The install step's button and the nav's
-  Shortcuts open that menu.
+  The website's Shortcuts (owner, 2026-12-01, after a drop-down menu that
+  was "çok saçma": "bu kartlar kaydırılabilsin, yukarıdan da yan yana duran
+  butonlardan seçilebilsin"): the four (Home Screen, Refresh all, Refresh by
+  itself, Open with JIT) as cards that scroll sideways (swipe, snapping),
+  and buttons side by side above them: a button scrolls to its card, a
+  swipe moves the button along. Each card: its steps, Open Shortcuts, its
+  part of docs/shortcut.md.
+- Texts short and plain (owner, 2026-12-01: "sadece ve mantıklı
+  açıklamalar"): "a-Shell or a-Shell mini" with their links and
+  LocalDevVPN's in the same sentence, nothing about sizes or reading one
+  for the other; nothing said twice (README's switching note is only the
+  one at the top); README's Use points to docs/shortcut.md; What it does
+  says "Enterprise certificate support" (it signs alongside an Apple ID,
+  not instead of one).
+- Shortcuts that start at once wait for LocalDevVPN (owner, 2026-12-01):
+  Refresh all and Open an app with JIT are Connect LocalDevVPN, Wait 3
+  seconds, then Execute Command (docs/shortcut.md, the website, the page's
+  Options › Shortcuts); the Home Screen one keeps its optional 1 second.
 - The pairing code is made when the device sends pair-setup M1 and shown in
   Picture in Picture (a-Shell cannot post notifications) and on the page.
 - The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in
@@ -344,6 +355,18 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+Fixed in 1.3.1 (two users' reports on 1.3.0, 2026-12-01: "sending code to
+text and getting this error", "BariStore failed: TypeError: 'Headers' object
+is not iterable"): `http.Client.request` made a JSON request's headers again
+with `Headers(headers)`, which could not go through a Headers: every request
+with `json=` and GrandSlam's headers failed, which are the text-message and
+call codes only (PUT /auth/verify/phone when Apple asks for a text or the
+user picks Text/Call, POST …/securitycode for the code). The tests' fake
+Apple had its own put/post and never ran the real client:
+test_apple.py's SecondFactorOverHttp now runs the real client and
+GrandSlam's headers against a local server playing those endpoints (it
+fails on 1.3.0 with that very error).
 
 Untested on device (1.3.0): the switch from Open Minis 1.1.3 and rootshell
 1.2.4 (their notice and Switch to a-Shell, the file saved through Safari's or

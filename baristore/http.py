@@ -84,6 +84,8 @@ class Headers:
 
     def __init__(self, pairs=()):
         self.pairs = []
+        if isinstance(pairs, Headers):
+            pairs = pairs.pairs
         for k, v in (pairs.items() if isinstance(pairs, dict) else pairs):
             self[k] = v
 
@@ -237,13 +239,17 @@ class Client:
         return release
 
     def request(self, method, url, headers=None, body=None, json=None, timeout=None, redirects=10):
-        """The answer's head; read its body with `read`, `json`, `chunk`."""
+        """The answer's head; read its body with `read`, `json`, `chunk`.
+        `headers`: Headers, a dict or pairs (the caller's are never changed).
+        1.3.0 made a JSON request's Headers again from Headers, which it could
+        not go through: every text-message or call code (PUT and POST
+        /auth/verify/phone…) failed with "'Headers' object is not
+        iterable"."""
+        headers = headers.copy() if isinstance(headers, Headers) else Headers(headers or {})
         if json is not None:
             body = _json.dumps(json, separators=(",", ":")).encode()
-            headers = Headers(headers or {})
             if "Content-Type" not in headers:
                 headers["Content-Type"] = "application/json"
-        headers = headers.copy() if isinstance(headers, Headers) else Headers(headers or {})
         if self.user_agent and "User-Agent" not in headers:
             headers["User-Agent"] = self.user_agent
         if "Accept-Encoding" not in headers:

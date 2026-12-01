@@ -62,26 +62,18 @@ section { padding: 56px 0 0; }
 .minis { display: inline-block; margin-bottom: 44px; color: #fff; opacity: .7; font-size: 13px; }
 .minis:hover { opacity: 1; }
 
-/* Shortcuts: About Shortcuts opens a menu; the one picked shows below it */
-.scmenu { position: relative; margin-top: 22px; display: inline-block; }
-.scbtn { border: 0; cursor: pointer; font: inherit; font-weight: 650; }
-.scbtn svg { width: 16px; height: 16px; transition: transform .2s; }
-.scbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
-.sclist { position: absolute; z-index: 5; top: calc(100% + 8px); left: 0; width: 320px; max-width: calc(100vw - 32px);
-  background: var(--card); border-radius: 16px; box-shadow: 0 12px 40px rgba(10,27,77,.22); padding: 6px; display: grid;
-  border: 1px solid var(--line); }
-.sclist[hidden] { display: none; }
-.sclist button { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 0; background: none;
-  color: var(--text); font: inherit; font-weight: 650; font-size: 16px; padding: 10px 12px; border-radius: 12px;
-  cursor: pointer; }
-.sclist button:hover, .sclist button:focus-visible { background: var(--chip); outline: none; }
-.sclist button span { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }
-.sclist button::before { content: ""; flex: none; width: 18px; color: var(--accent); }
-.sclist button[aria-checked="true"]::before { content: "✓"; }
-.shortcut { background: var(--card); border-radius: 18px; padding: 20px; box-shadow: var(--shadow); display: flex;
-  flex-direction: column; gap: 12px; margin-top: 16px; max-width: 620px; }
-.shortcut[hidden] { display: none; }
-.shortcut .links { margin-top: 0; }
+/* Shortcuts: buttons side by side pick a card; the cards scroll sideways (swipe), the button follows */
+.sctabs { display: flex; gap: 8px; margin-top: 22px; overflow-x: auto; scrollbar-width: none; }
+.sctabs::-webkit-scrollbar { display: none; }
+.sctabs button { flex: none; border: 0; cursor: pointer; font: inherit; font-weight: 650; font-size: 15px;
+  padding: 9px 16px; border-radius: 999px; background: var(--chip); color: var(--text); }
+.sctabs button[aria-selected="true"] { background: var(--brand); color: #fff; }
+.sccards { position: relative; display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+  margin: 14px -16px 0; padding: 4px 16px 14px; scroll-padding: 0 16px; scrollbar-width: none; }
+.sccards::-webkit-scrollbar { display: none; }
+.shortcut { flex: none; width: min(440px, calc(100vw - 56px)); scroll-snap-align: start; background: var(--card);
+  border-radius: 18px; padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
+.shortcut .links { margin-top: auto; padding-top: 4px; }
 .shortcut p { color: var(--muted); font-size: 15px; }
 .actions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: a; }
 .actions li { counter-increment: a; font-size: 15px; background: var(--chip); border-radius: 12px; padding: 9px 12px; }
@@ -158,7 +150,7 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
 <header class="hero">
   <div class="wrap">
     <nav class="nav"><img src="logo.png" alt=""><span>BariStore</span><span class="grow"></span>
-      <a href="#shortcuts" data-open-shortcuts>Shortcuts</a>&nbsp;&nbsp;<a href="https://github.com/barismd/BariStore">GitHub</a></nav>
+      <a href="#shortcuts">Shortcuts</a>&nbsp;&nbsp;<a href="https://github.com/barismd/BariStore">GitHub</a></nav>
     <div class="hero-grid">
       <div>
         <h1>An app store for iPhone and iPad.<br>No computer needed.</h1>
@@ -215,9 +207,9 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
     </div>
     <div class="steps">
       <div class="step"><div><h3>Before you install</h3>
-        <p class="muted">Install <a href="https://apps.apple.com/app/id1473805438">a-Shell</a> or <a href="https://apps.apple.com/app/id1543537943">a-Shell mini</a>, whichever you like
-        (mini is smaller: about 400 MB instead of 2.3 GB; BariStore works the same in both), and LocalDevVPN from the
-        App Store. Below, read a-Shell mini where it says a-Shell if that is the one you took. Then:</p>
+        <p class="muted">Install <a href="https://apps.apple.com/app/id1473805438">a-Shell</a> or
+        <a href="https://apps.apple.com/app/id1543537943">a-Shell mini</a>, and
+        <a href="https://apps.apple.com/app/id6755608044">LocalDevVPN</a>, from the App Store. Then:</p>
         <ul class="muted">
           <li><b>Developer Mode on:</b> Settings › Privacy &amp; Security › Developer Mode › On, then Restart and confirm.
             Not listed there? It appears once BariStore starts pairing: turn it on then.</li>
@@ -231,79 +223,74 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
         <p class="muted" style="margin-top:8px">Then type <b>baristore</b>: the store opens in a-Shell. Later, type it
         again, or use a Shortcut:</p>
         <div class="links">
-          <a class="btn solid" href="#shortcuts" data-open-shortcuts>About Shortcuts</a>
+          <a class="btn solid" href="#shortcuts">Shortcuts</a>
         </div></div></div>
       <div class="step"><div><h3>Follow the setup</h3>
         <p class="muted">Pair: Settings › Privacy &amp; Security › Developer Mode shows <b>Pair with BariStore</b>; after
         your passcode, type the code a Picture in Picture shows over Settings, then come back to a-Shell. Then sign in
-        with your Apple ID. That is all. BariStore runs until you quit it (Options › Quit BariStore).</p>
-        <p class="muted" style="margin-top:8px"><b>Coming from Open Minis or rootshell?</b> Make the switch file there
-        (Options › Switch to a-Shell) and tap <b>Switching from another version?</b> at the bottom of the setup page:
-        no setup, no pairing, no sign-in. <a href="https://github.com/barismd/BariStore/blob/main/docs/switching.md">How</a>.</p></div></div>
+        with your Apple ID. That is all. BariStore runs until you quit it (Options › Quit BariStore).</p></div></div>
     </div>
   </section>
 
   <section id="shortcuts">
     <h2>One tap from the Home Screen</h2>
-    <p class="lead">Shortcuts made once in the Shortcuts app with a-Shell's <b>Execute Command</b> action. Pick one to
-    see how.</p>
-    <div class="scmenu">
-      <button class="btn solid scbtn" id="scbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sclist">About Shortcuts
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="sclist" id="sclist" role="menu" hidden>
-        <button type="button" role="menuitemradio" aria-checked="true" data-sc="home"><div>BariStore on the Home Screen<span>One tap opens the store</span></div></button>
-        <button type="button" role="menuitemradio" aria-checked="false" data-sc="refresh"><div>Refresh all<span>Renews every app in the background</span></div></button>
-        <button type="button" role="menuitemradio" aria-checked="false" data-sc="auto"><div>Refresh by itself<span>An automation refreshes every day</span></div></button>
-        <button type="button" role="menuitemradio" aria-checked="false" data-sc="jit"><div>Open an app with JIT<span>One tap starts an app with JIT</span></div></button>
-      </div>
+    <p class="lead">Made once in the Shortcuts app with the Execute Command action of a-Shell (or a-Shell mini).</p>
+    <div class="sctabs" role="tablist" aria-label="Shortcuts">
+      <button type="button" role="tab" aria-selected="true" aria-controls="sc-home" data-sc="home">Home Screen</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="sc-refresh" data-sc="refresh">Refresh all</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="sc-auto" data-sc="auto">Refresh by itself</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="sc-jit" data-sc="jit">Open with JIT</button>
     </div>
-    <div class="shortcut" data-sc="home">
-      <h3>BariStore on the Home Screen</h3>
-      <p>Opens the store in a-Shell. Tapped while BariStore runs, it shows the running store.</p>
-      <ol class="actions">
-        <li class="opt">Connect LocalDevVPN <span class="muted">(optional: LocalDevVPN then needs no tap)</span></li>
+    <div class="sccards" id="sccards">
+      <div class="shortcut" id="sc-home" data-sc="home">
+        <h3>BariStore on the Home Screen</h3>
+        <p>One tap opens the store.</p>
+        <ol class="actions">
+        <li class="opt">Connect LocalDevVPN <span class="muted">(optional)</span></li>
         <li class="opt">Wait 1 second <span class="muted">(with step 1)</span></li>
-        <li>Execute Command (a-Shell): <code>baristore</code>, Open the app: Yes</li>
-      </ol>
-      <p>Name it BariStore, then ⓘ › Add to Home Screen.</p>
-      <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
-        <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#baristore-on-the-home-screen">Full guide</a></div>
-    </div>
-    <div class="shortcut" data-sc="refresh" hidden>
-      <h3>Refresh all</h3>
-      <p>Renews every app for another 7 days in the background, without opening anything, and keeps their data. It
-      answers in one line: "All apps are refreshed for 7 more days." Needs Wi-Fi with LocalDevVPN, as installing does.</p>
-      <ol class="actions">
+        <li>Execute Command: <code>baristore</code>, Open the app: Yes</li>
+        </ol>
+        <p>Name it BariStore, then ⓘ › Add to Home Screen.</p>
+        <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
+          <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#baristore-on-the-home-screen">Full guide</a></div>
+      </div>
+      <div class="shortcut" id="sc-refresh" data-sc="refresh">
+        <h3>Refresh all</h3>
+        <p>Renews every app for 7 more days in the background, without opening anything.</p>
+        <ol class="actions">
         <li>Connect LocalDevVPN</li>
-        <li>Wait 1 second</li>
-        <li>Execute Command (a-Shell): <code>baristore refresh</code>, Open the app: No</li>
+        <li>Wait 3 seconds</li>
+        <li>Execute Command: <code>baristore refresh</code>, Open the app: No</li>
         <li class="opt">Show Result <span class="muted">(optional)</span></li>
-      </ol>
-      <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
-        <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#refresh-all">Full guide</a></div>
-    </div>
-    <div class="shortcut" data-sc="auto" hidden>
-      <h3>Refresh by itself</h3>
-      <p>Make Refresh all first. Then Shortcuts › Automation › New Automation; once a day keeps 7-day apps going.</p>
-      <ol class="actions">
-        <li>When: Time of Day, Daily (or When Charger Is Connected), Run Immediately</li>
+        </ol>
+        <p>Needs Wi-Fi with LocalDevVPN, as installing does.</p>
+        <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
+          <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#refresh-all">Full guide</a></div>
+      </div>
+      <div class="shortcut" id="sc-auto" data-sc="auto">
+        <h3>Refresh by itself</h3>
+        <p>An automation runs Refresh all every day. Make Refresh all first.</p>
+        <ol class="actions">
+        <li>Automation › New Automation: Time of Day, Daily, Run Immediately</li>
         <li>Get Network Details: Wi-Fi, Network Name</li>
-        <li>If Network Details has any value <span class="muted">(off Wi-Fi it does nothing)</span></li>
+        <li>If Network Details has any value</li>
         <li>Inside the If: Run Shortcut: Refresh all</li>
-      </ol>
-      <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
-        <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#refresh-by-itself">Full guide</a></div>
-    </div>
-    <div class="shortcut" data-sc="jit" hidden>
-      <h3>Open an app with JIT</h3>
-      <p>Starts an app with JIT at once, as StikDebug does: an emulator, or LiveContainer for the apps inside it.
-      BariStore's Options › Shortcuts gives the command for each app.</p>
-      <ol class="actions">
-        <li>Execute Command (a-Shell): <code>baristore openjit</code> and the app's identifier, Open the app: Yes</li>
-      </ol>
-      <p>Name it after the app, then ⓘ › Add to Home Screen.</p>
-      <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
-        <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#open-an-app-with-jit">Full guide</a></div>
+        </ol>
+        <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
+          <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#refresh-by-itself">Full guide</a></div>
+      </div>
+      <div class="shortcut" id="sc-jit" data-sc="jit">
+        <h3>Open an app with JIT</h3>
+        <p>One tap starts an app with JIT. BariStore's Options › Shortcuts gives the command for each app.</p>
+        <ol class="actions">
+        <li>Connect LocalDevVPN</li>
+        <li>Wait 3 seconds</li>
+        <li>Execute Command: <code>baristore openjit</code> and the app's identifier, Open the app: Yes</li>
+        </ol>
+        <p>Name it after the app, then ⓘ › Add to Home Screen.</p>
+        <div class="links"><a class="btn solid" href="shortcuts://">Open Shortcuts</a>
+          <a class="btn quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#open-an-app-with-jit">Full guide</a></div>
+      </div>
     </div>
   </section>
 
@@ -332,7 +319,7 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
       <div>
         <h2>Questions</h2>
         <details><summary>Do apps still expire after 7 days?</summary>
-          <p>Yes, that is Apple's rule for free Apple IDs. BariStore shows the days and hours left; Refresh all renews every app in seconds, and their data stays. The <a href="#shortcuts" data-open-shortcuts="refresh">Refresh all Shortcut</a> does it in the background, every day if you like.</p></details>
+          <p>Yes, that is Apple's rule for free Apple IDs. BariStore shows the days and hours left; Refresh all renews every app in seconds, and their data stays. The <a href="#shortcuts" data-sc-go="refresh">Refresh all Shortcut</a> does it in the background, every day if you like.</p></details>
         <details><summary>How many apps can I install?</summary>
           <p>Apple allows 3 at a time on a free Apple ID (BariStore itself does not count). LiveContainer, one tap away in Featured, runs many apps inside one.</p></details>
         <details><summary>Can I use it on my iPhone and my iPad with one Apple ID?</summary>
@@ -344,8 +331,7 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
         <details><summary>What if something goes wrong?</summary>
           <p>Options › Log gives a report without passwords or keys. Open an issue on GitHub with it.</p></details>
         <details><summary>a-Shell or a-Shell mini?</summary>
-          <p>Either: BariStore works the same in both. a-Shell mini is much smaller (about 400 MB instead of 2.3 GB);
-          a-Shell has more for other uses (TeX, Node, a C compiler, more Python packages).</p></details>
+          <p>Either: BariStore works the same in both. a-Shell mini is smaller.</p></details>
         <details><summary>I use BariStore in Open Minis or rootshell. What now?</summary>
           <p>It keeps working, and it updates itself to its last build (1.1.3 in Open Minis, 1.2.4 in rootshell), but
           it can no longer be installed there, and new features, fixes and support come only here, in a-Shell and
@@ -364,34 +350,39 @@ footer { margin-top: 72px; padding: 28px 0 calc(36px + env(safe-area-inset-botto
 </footer>
 
 <script>
-// About Shortcuts: a menu of the Shortcuts; the one picked shows below it.
-const scbtn = document.getElementById("scbtn"), sclist = document.getElementById("sclist");
-function scMenu(open) {
-  sclist.hidden = !open;
-  scbtn.setAttribute("aria-expanded", String(open));
-  if (open) (sclist.querySelector('[aria-checked="true"]') || sclist.querySelector("button")).focus();
+// Shortcuts: a button shows its card; swiping the cards moves the button along.
+const sccards = document.getElementById("sccards"), sctabs = [...document.querySelectorAll(".sctabs button")];
+function scSelect(name) {
+  sctabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.sc === name)));
+  sctabs.find((b) => b.dataset.sc === name)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
-function scPick(name) {
-  sclist.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.sc === name)));
-  document.querySelectorAll(".shortcut[data-sc]").forEach((p) => { p.hidden = p.dataset.sc !== name; });
-  scMenu(false);
-  scbtn.focus();
+// A button's own scroll does not move the button: the card it shows may not reach the start.
+let scPinnedUntil = 0;
+function scShow(name) {
+  const card = document.getElementById("sc-" + name);
+  scPinnedUntil = Date.now() + 900;
+  sccards.scrollTo({ left: card.offsetLeft - parseFloat(getComputedStyle(sccards).paddingLeft), behavior: "smooth" });
+  scSelect(name);
 }
-scbtn.addEventListener("click", (e) => { e.stopPropagation(); scMenu(sclist.hidden); });
-sclist.addEventListener("click", (e) => { const b = e.target.closest("button[data-sc]"); if (b) scPick(b.dataset.sc); });
-sclist.addEventListener("keydown", (e) => {
-  const items = [...sclist.querySelectorAll("button")], i = items.indexOf(document.activeElement);
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
+sctabs.forEach((b) => b.addEventListener("click", () => scShow(b.dataset.sc)));
+let scFrame = 0;
+sccards.addEventListener("scroll", () => {
+  cancelAnimationFrame(scFrame);
+  scFrame = requestAnimationFrame(() => {
+    if (Date.now() < scPinnedUntil) return;
+    const at = sccards.scrollLeft + parseFloat(getComputedStyle(sccards).paddingLeft);
+    const cards = [...sccards.children];
+    const near = cards.reduce((a, c) => Math.abs(c.offsetLeft - at) < Math.abs(a.offsetLeft - at) ? c : a, cards[0]);
+    // At the end, the last card, even when it cannot reach the start.
+    const end = sccards.scrollLeft + sccards.clientWidth >= sccards.scrollWidth - 2;
+    scSelect((end ? cards[cards.length - 1] : near).dataset.sc);
+  });
 });
-document.addEventListener("click", (e) => { if (!sclist.hidden && !sclist.contains(e.target)) scMenu(false); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sclist.hidden) { scMenu(false); scbtn.focus(); } });
-// Links to the Shortcuts open the menu there, or show the one they name.
-document.querySelectorAll("[data-open-shortcuts]").forEach((a) => a.addEventListener("click", (e) => {
-  e.preventDefault(); e.stopPropagation();
-  const name = a.dataset.openShortcuts;
-  if (name) scPick(name);
+// A link to one Shortcut: to the section, showing that card.
+document.querySelectorAll("[data-sc-go]").forEach((a) => a.addEventListener("click", (e) => {
+  e.preventDefault();
   document.getElementById("shortcuts").scrollIntoView({ behavior: "smooth" });
-  if (!name) setTimeout(() => scMenu(true), 450);
+  scShow(a.dataset.scGo);
 }));
 document.getElementById("copy").addEventListener("click", async () => {
   const b = document.getElementById("copy");

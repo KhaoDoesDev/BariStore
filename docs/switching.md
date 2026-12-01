@@ -2,9 +2,8 @@
 
 BariStore first ran in **Open Minis**, then in **rootshell**. Apple removed Open Minis from the App Store, and
 rootshell 1.0.18 took out the WebAssembly runtime BariStore ran in. BariStore now runs in
-[a-Shell](https://apps.apple.com/app/id1473805438) or [a-Shell mini](https://apps.apple.com/app/id1543537943) (version 1.3.0 and newer; it works the same in both, mini is
-smaller): this is where its updates, fixes, new features and support go on. Below, read a-Shell mini where it
-says a-Shell if that is the one you take.
+[a-Shell](https://apps.apple.com/app/id1473805438) or [a-Shell mini](https://apps.apple.com/app/id1543537943)
+(1.3.0 and newer): its updates, fixes, new features and support go on there.
 
 ## Still using BariStore in Open Minis or rootshell?
 
@@ -27,19 +26,19 @@ to do again, and your apps keep running.
    better in a-Shell** at the start; tap **Switch easily** (or **Options › Switch to a-Shell**, always at the top).
 2. Choose a new password (at least 10 characters) and tap **Make the file**.
 3. Tap **Save the file**, then **Save to Files** › **On My iPhone** (or iPad) › **a-Shell** (or **a-Shell
-   mini**). No share sheet? Tap
-   **Copy it instead**.
-4. Install [a-Shell](https://apps.apple.com/app/id1473805438) or [a-Shell mini](https://apps.apple.com/app/id1543537943) from the App Store, open it and run:
+   mini**). No share sheet? Tap **Copy it instead**.
+4. Install [a-Shell](https://apps.apple.com/app/id1473805438) or
+   [a-Shell mini](https://apps.apple.com/app/id1543537943) from the App Store, open it and run:
 
    ```sh
    curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
    ```
 
 5. Type `baristore`. At the bottom of the setup page tap **Switching from another version?** The file saved in
-   a-Shell's folder is already chosen (or **Choose the file**, or **Paste it**). Type the password and tap
+   the app's folder is already chosen (or **Choose the file**, or **Paste it**). Type the password and tap
    **Switch**.
-6. Done: the store opens with your apps. A file BariStore found in a-Shell's folder is deleted by itself; delete
-   one you saved elsewhere. From then on use BariStore in a-Shell; the old one can be deleted.
+6. Done: the store opens with your apps. A file BariStore found in the app's folder is deleted by itself; delete
+   one you saved elsewhere. From then on use this BariStore; the old one can be deleted.
 
 LocalDevVPN and Developer Mode stay as they were. Make the file when you are ready to switch: apps installed in
 the old BariStore after it are not in it.

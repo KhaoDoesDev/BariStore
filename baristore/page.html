@@ -1398,7 +1398,7 @@ function shortcutsSheet() {
       ${run(3, "baristore", "Yes")}</div>
       <p class="muted small">Name it BariStore, then ⓘ › Add to Home Screen. Tapped while BariStore runs, it shows the running store.</p>` };
   if (page === "refresh") return { head: `${back}<h2>Refresh all</h2>`, foot,
-    body: `<div class="card">${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 1 second", "LocalDevVPN needs a moment.")}
+    body: `<div class="card">${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 3 seconds", "The refresh starts at once: LocalDevVPN must be connected by then.")}
       ${run(3, "baristore refresh", "No")}${step(4, "Show Result", "Optional: shows BariStore's answer.")}</div>
       <p class="muted small">It runs in the background and answers in one line: "All apps are refreshed for 7 more days.", or why
       not. It needs Wi-Fi. A question only you can answer (a certificate to revoke) waits for BariStore's page.</p>` };
@@ -1416,7 +1416,8 @@ function shortcutsSheet() {
       body: apps.length ? `<div class="card"><div class="row"><div class="grow">App</div>
           <select class="pick" onchange="sheet.app=this.value;renderSheet()" aria-label="App">${apps.map((a) =>
             `<option value="${esc(a.bundle_id)}"${a === pick ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
-          ${run(1, "baristore openjit " + pick.bundle_id, "Yes")}</div>
+          ${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 3 seconds", "JIT starts at once: LocalDevVPN must be connected by then.")}
+          ${run(3, "baristore openjit " + pick.bundle_id, "Yes")}</div>
         <p class="muted small">Name it after the app, then ⓘ › Add to Home Screen. One tap starts the app with JIT.</p>`
         : `<div class="empty">Install an app first.</div>` };
   }

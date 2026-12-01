@@ -1,8 +1,7 @@
 # BariStore Shortcuts (a-Shell, a-Shell mini)
 
-Made once in the **Shortcuts** app with a-Shell's **Execute Command** action (in a-Shell mini, a-Shell mini's: the
-same action, under its name). BariStore shows the same steps in
-Options › About › Shortcuts, with each command ready to copy.
+Made once in the **Shortcuts** app with the **Execute Command** action of a-Shell (or a-Shell mini). BariStore
+shows the same steps in Options › About › Shortcuts, with each command ready to copy.
 
 - [BariStore on the Home Screen](#baristore-on-the-home-screen): one tap opens the store.
 - [Refresh all](#refresh-all): renews every app, in the background too.
@@ -26,7 +25,7 @@ no second BariStore starts.
 Free Apple ID apps last 7 days. This renews them all in one tap and keeps their data.
 
 1. **Connect LocalDevVPN** (LocalDevVPN)
-2. **Wait**: 1 second (LocalDevVPN needs a moment)
+2. **Wait**: 3 seconds (the refresh starts at once: LocalDevVPN must be connected by then)
 3. **Execute Command** (a-Shell): `baristore refresh`, Open the app: **No**
 4. **Show Result** (optional): shows BariStore's answer.
 
@@ -53,12 +52,15 @@ Once a day keeps 7-day apps going.
 
 ## Open an app with JIT
 
-1. **Execute Command** (a-Shell): `baristore openjit` and the app's identifier, Open the app: **Yes**. For example
+1. **Connect LocalDevVPN** (LocalDevVPN)
+2. **Wait**: 3 seconds (JIT starts at once: LocalDevVPN must be connected by then)
+3. **Execute Command** (a-Shell): `baristore openjit` and the app's identifier, Open the app: **Yes**. For example
    `baristore openjit com.kdt.livecontainer.ABCDE12345` (Options › Shortcuts › Open an app with JIT gives it for
    each app).
 
 Name it after the app, then ⓘ › **Add to Home Screen**.
 
+- JIT needs Wi-Fi with LocalDevVPN connected, as installing does.
 - The app starts with JIT at once. An app that asks for its JIT memory (an emulator; LiveContainer, for the apps
   inside it) is answered as it starts, as StikDebug does; nothing has to stay open.
 - The script (as StikDebug's: universal or legacy) is chosen in My Apps › the app › JIT script, or given after the
