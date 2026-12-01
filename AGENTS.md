@@ -8,59 +8,102 @@ Store). rootshell, where BariStore 1.2.x runs, had its WebAssembly runtime
 removed by its developer in a version not yet released (owner, 2026-11-29), so
 the app may leave the App Store; a-Shell is the fallback platform.
 
-This branch holds only what is a-Shell's: today the **pairing**, which works on
-the device (§ Pairing). The a-Shell build of the rest of BariStore is to be
-written here, in a new session (owner, 2026-11-30). Everything BariStore does
-and why (Apple sign-in, anisette, App IDs, signing, installing, refresh, JIT,
-the store, the page) is on `main`, in Rust, with its decisions in main's
-AGENTS.md: read it with `git show main:AGENTS.md` and the code with
-`git show main:src/<file>`. Read it as behaviour to port, not as code to run.
+This branch holds the whole a-Shell build, **1.2.4-alpha.1** (owner,
+2026-12-01: "1.2.4 alpha 1 olarak ashell branchına tamamlanmış ve gerektiğinde
+main'e taşınmaya hazır"): BariStore with nothing missing and nothing different
+from main, in Python. It is ready to replace main's code when rootshell goes;
+until then only this branch is touched. How it works:
+`docs/how-it-works.md`; pairing: `docs/pairing.md`; Shortcuts:
+`docs/shortcut.md`. main's design notes: `git show main:AGENTS.md` (behaviour
+ported, not code to run).
 
 ## Decisions (owner)
 
+- **Open Minis 1.1.2 is the base for the platform side** (owner, 2026-12-01:
+  rootshell's port removed or over-changed things, "reconnecting", "restart
+  itself"): the store runs until it is quit, makes its listener again when it
+  stops answering, the page shows "Reconnecting…", and after an update it starts
+  again into the new build at the same address. **Every fix and feature of main
+  1.2.0–1.2.3 that is not rootshell's own is here** (list below).
 - **Python** (a-Shell's Python 3.13). Read in holzschu/a-shell (BSD-3,
   2026-11-29): the only runtimes in a-Shell with BSD sockets are Python and
   Node (full a-Shell only, jitless V8); its WebAssembly (`wasm`, `wasm3`,
   `wasmkit`) has no sockets, so main's Rust/wasm program cannot run there; Lua,
-  JavaScriptCore and Perl have no sockets or no crypto. Python has every socket
-  option, threads, `http.server`, `ssl`, `ctypes` and `cryptography` (checked on
-  the owner's device).
+  JavaScriptCore and Perl have no sockets or no crypto. Only the standard
+  library, `cryptography` and Pillow (both shipped with a-Shell): nothing is
+  installed with pip.
+- **No audio** (owner, 2026-12-01: "audio kullanmayacağız"). Only what goes on
+  behind another app needs a-Shell running in the background, and a Picture in
+  Picture keeps it running and shows the task: pairing (the code; owner: "PiP
+  aynı zamanda kod göndermeye de yarayacak"), and, by the same reasoning,
+  Install to LiveContainer of an added IPA (LiveContainer downloads it from
+  BariStore) and JIT (BariStore serves the app's requests while it runs). Every
+  other task needs a-Shell in front; a stop is noticed and said (`held.py`).
 - Installed with one line (owner: "tek curl | sh linki"):
   `curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh`.
-  Into Documents/BariStore (owner: `$HOME` cannot be written in a-Shell); no
-  `cd` and no `exit` in the script (§ a-Shell).
+  The code in `~/Documents/.baristore/app` (`$HOME` cannot be written in
+  a-Shell), the command in `~/Documents/bin/baristore`; no `cd`, no `exit`, no
+  `python3 -c` in the script (§ a-Shell). The script does not start the store
+  (it would read the pipe, not the terminal): it says to type `baristore`.
 - README is not touched on this branch (owner, 2026-11-29: "readme'ye hiç bir
-  şey yazma"); it is main's.
+  şey yazma"); it is main's. Moving to main needs an a-Shell README.
 - The pairing code is made when the device sends pair-setup M1 and shown in
-  Picture in Picture (a-Shell cannot post notifications; owner: "canlı yayın").
-  No sound, speech, terminal output or clipboard for the code by default
-  (owner: Settings takes it on a number pad).
-- The Pairing Lab (every way side by side, checks, reports) did its job and was
-  removed (owner, 2026-11-30: "test kısımlarını sil"); it is in this branch's
-  history, commit `fc1d13c` (`ashell/pairlab/`), should a way need checking
-  again. The branch was `backup`, renamed `ashell` the same day.
+  Picture in Picture (a-Shell cannot post notifications) and on the page.
+- The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in this
+  branch's history (`fc1d13c`, `ashell/pairlab/`); the pairing tool that
+  followed it (`ashell/pair.py`) up to `2dc00dd`. Its pairing record
+  (`~/Documents/BariStore/data/pairing.plist`) is taken over at the first start.
 - Commits are the owner's (barismd) with Claude as co-author. Code, comments,
   commits in English; the owner talks Turkish.
 - The page and messages say "device", never "iPhone" (main's rule).
 - Device tests come in batches the owner runs; keep their effort low.
 
+## From main 1.2.x (ported) and what stayed rootshell's
+
+Ported (not in Open Minis 1.1.2): the second factor's ways (each trusted number
+texted or called, the devices, again; a 412 naming the number Apple has;
+-22979/-22981 keep the last code; a refusal before any choice is NoCode so the
+other client is tried; an Apple ID with nowhere to send a code is NoCode at
+once); `au=repair` is signed in (an Apple ID without a second factor; it wins
+over hsc 409); the current-Mac client claim and the advertised one, Android
+anisette servers refused, anisette servers chosen and added in Options; the
+Shortcuts (`baristore`, `baristore refresh`, here a-Shell's Execute Command);
+`baristore refresh` in the terminal or in the running store; why iOS stopped
+the store, said once on the page, in the log and in a task that failed
+meanwhile; Local Network asked before the first pairing; Wi-Fi checked at
+every connection (1.2.0 kept the start's answer); no knocking on every port on
+mobile data or with LocalDevVPN off (1.2.0/1.2.1); certificate export/import
+(.p12) and the certificate list; LiveContainer's certificate, its sources and
+Install to LiveContainer (from a source, and of an added IPA); custom App IDs
+and reusing one; app icons the user picks; Increased Memory Limit; beta tracks
+and updates; one task at a time (here a busy store says so).
+
+Left out as rootshell's own: its WebAssembly runtime and everything built for
+it (the async runtime, knocking on its own port before accept, 64 KB answer
+slots), Location Diary Mode, quitting after 3 idle minutes and the ⏻ button,
+OSC links and notifications, `.rootshellrc`, `ifconfig.txt`, rootshell's
+Bonjour lookup for the RemotePairing port (here: the port found last time, then
+the Open Minis search, on Wi-Fi only), releases with a SHA-256 for updates
+(here: the branch's tarball, its version and every file checked), "open the
+store again after an update" (here it starts again by itself, as on Minis).
+
 ## Pairing (device-proven, owner's iPhone 14, iOS 27.2.1, 2026-11-30)
 
-`ashell/PAIRING.md` explains all of it with the code; read it before touching
-`ashell/pairing/`. In short: a-Shell has no multicast entitlement, so a DNS-SD
-announcement of `_remotepairing-pairable-host._tcp` is sent as a unicast
+`docs/pairing.md` explains all of it with the code; read it before touching
+`baristore/pairing/`. In short: a-Shell has no multicast entitlement, so a
+DNS-SD announcement of `_remotepairing-pairable-host._tcp` is sent as a unicast
 datagram to port 5353 of this device's own Wi-Fi IPv4 address, to the Wi-Fi
 subnet's broadcast address and to en0's own IPv6 addresses (every one of the
 twelve variants paired at full speed); mDNSResponder takes it only while its
 own question is open, so it is sent every second while Settings' Developer Mode
 page is shown; a new host identity per pairing, TTL 120 s, goodbyes at the
-end and for leftovers at the next start; a silent looping sound and a Picture in
-Picture canvas keep a-Shell running behind Settings and show the code
-(Picture in Picture requested on the paused video before `play()`, never a
-`play()` outside a tap: an iPhone opens the full-screen player otherwise).
-Loopback (127.0.0.1, ::1, fe80::1%lo0) is listed but cannot be tapped;
-LocalDevVPN, cellular, multicast, the limited broadcast, raw IP and
-DNSServiceRegister do not work (PAIRING.md § 4). LocalDevVPN was on in every
+end and for leftovers at the next start. In the proven tries a silent looping
+sound and a Picture in Picture kept a-Shell running behind Settings; this build
+uses the Picture in Picture alone (requested on the paused video before
+`play()`, never a `play()` outside a tap: an iPhone opens the full-screen
+player otherwise). Loopback (127.0.0.1, ::1, fe80::1%lo0) is listed but cannot
+be tapped; LocalDevVPN, cellular, multicast, the limited broadcast, raw IP and
+DNSServiceRegister do not work (pairing.md § 4). LocalDevVPN was on in every
 successful try; pairing without it is untested.
 
 ## a-Shell (facts we rely on)
@@ -68,26 +111,41 @@ successful try; pairing without it is untested.
 - Entitlements (a-Shell.entitlements, Info.plist): no
   `com.apple.developer.networking.multicast`, no NSBonjourServices; it has
   NSLocalNetworkUsageDescription, UIBackgroundModes audio, fetch,
-  remote-notification, and sets AVAudioSession `.playback` at launch.
+  remote-notification, and sets AVAudioSession `.playback` at launch. No
+  notification API for scripts.
 - `sh` without `-c` is dash (a piped script runs); `sh -c` is ios_system's toy
-  `sh` (no `$(…)`).
+  `sh` (no `$(…)`). ios_system joins a command's arguments and splits them
+  again (`ios_execv`): no multi-line `python3 -c`. `tar` is bsdtar.
 - `$HOME` is the app container and read-only; Documents (the terminal's start),
-  Library and tmp are writable.
+  Library and tmp are writable. `~/Documents/bin` is on PATH, and a file there
+  starting with `#!/usr/bin/env python3` runs through Python (ios_system reads
+  the first line).
 - A script piped to `sh` runs in the terminal's own shell: a `cd` in it leaves
-  the prompt there (owner, 2026-11-30: the prompt stayed in BariStore). Run
-  `python3 "$DIR/pair.py"`; the program finds its files from `__file__`.
+  the prompt there (owner, 2026-11-30).
 - a-Shell's web view drops requests it no longer needs (a poll cut short when
   a-Shell goes to the background); Python's `http.server` then prints a
   BrokenPipeError traceback in the terminal. Ignore BrokenPipeError and
   ConnectionResetError in the handler's writes and in the server's
-  `handle_error` (`pair.py`).
-- Commands that matter: `internalbrowser URL` (a-Shell's own WKWebView: media
-  keep it running; `openurl` goes to Safari and leaves a-Shell with nothing
-  playing), `ifconfig` (through `subprocess`), `pbcopy` (the web view's
-  clipboard API does not work), `play` (AVPlayerViewController, a file only;
-  a local HLS stream stayed black), `say`, `nc`, `ffmpeg`.
-- Its WKWebView sets no `allowsInlineMediaPlayback`: on an iPhone a video's
-  `play()` opens the full-screen player; on an iPad it plays inline.
+  `handle_error` (`web.py`).
+- `internalbrowser URL` loads the window's own WKWebView ("a-Shell navigator":
+  back, a terminal button that goes back to the terminal and loads its own page
+  in that web view, reload, forward). That web view allows every navigation, so
+  an app link on the page goes nowhere: other apps are opened with `openurl`
+  (`windowScene.open`), run through `subprocess`; `isForeground` says whether
+  a-Shell is in front. Its WKWebView sets no `allowsInlineMediaPlayback`: on an
+  iPhone a video's `play()` opens the full-screen player; on an iPad it plays
+  inline.
+- Commands BariStore runs: `ifconfig`, `internalbrowser`, `openurl`,
+  `isForeground` (all through `subprocess.run(..., capture_output=True)`);
+  `TERM_PROGRAM=a-Shell` says BariStore runs in a-Shell.
+- Shortcuts' Execute Command runs a command that is not one of a-Shell's
+  "local" ones in the app (it comes to the front); when a command already runs
+  in the window, a-Shell opens another window for it.
+- Python 3.13 with every socket option, threads, `http.server`, `ssl`,
+  `ctypes`; `cryptography` 3.4.8 built without Rust (only its OpenSSL
+  bindings: no API newer than 3.4) and Pillow. Two Python interpreters can run
+  at once; a command's modules may stay loaded between runs (the launcher lets
+  them go before it imports).
 - Sockets: UDP to own addresses and the subnet broadcast go; multicast and
   255.255.255.255 send fail with EHOSTUNREACH; multicast receive works (bind
   5353 with SO_REUSEPORT, join the group); raw IP EPERM; DNSServiceRegister
@@ -99,19 +157,45 @@ successful try; pairing without it is untested.
 
 ## Layout
 
-`ashell/pairing/` the pairing (announcer, ways, mDNS, the pairable host, the
-primitives) · `ashell/pair.py` + `ashell/page.html` the page that runs it ·
-`install.sh` (at the root) the install line's script · `ashell/tests/` the protocol
-and a whole pairing against a mock device · `ashell/PAIRING.md` how it works.
+`baristore/` the package (version in `__init__.py`): `command.py` (the
+`baristore` command, copied to `~/Documents/bin`), `launcher.py` (runs it again
+into a new build), `main.py` (the commands, the window), `app.py` (the store's
+state and tasks), `web.py` (the page's server, shares), `page.html` (the page,
+its Picture in Picture), `ashell.py` (a-Shell's commands), `held.py` (iOS
+stopping a-Shell), `update.py`, `store.py`, `install.py`, `icons.py`,
+`doctor.py`, `state.py`, `log.py`, `http.py`, `der.py`, `crypto.py`, `srp.py`;
+`apple/` (anisette, GrandSlam, developer portal); `sign/` (code signature,
+bundles, zip, PKCS#12); `device/` (RemotePairing, TLS-PSK, TCP, RemoteXPC,
+session, services, JIT); `pairing/` (the pairable host, its ways, the Pair
+flow); `certs/`, `logo.svg`. `install.sh` (at the root) the install line's
+script. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`.
 
 ## Rules
 
-- `python3 -I ashell/tests/test_pairing.py` must pass on Linux. With
-  `ORACLE=<binary>` it also checks SRP, SipHash and OPACK against main's Rust
-  code (the oracle is a small Rust program over main's `src/srp.rs`,
-  `src/siphash.rs`, `src/pairing/opack.rs`).
+- Every test passes on Linux, with a-Shell's `cryptography` 3.4.8 too:
+  `for t in tests/test_*.py; do python3 -I "$t"; done`. With `ORACLE=<binary>`
+  SRP, SipHash and OPACK are checked against main's Rust code: copy them, then
+  build `tests/peers/oracle`:
+  `mkdir -p tests/peers/oracle/main-src && for f in srp.rs siphash.rs pairing/opack.rs; do git show main:src/$f > tests/peers/oracle/main-src/$(basename $f); done && (cd tests/peers/oracle && cargo build --release)`.
+  `SMOLPEER=<binary>` (`tests/peers/smolpeer`, `cargo build --release`) runs
+  the TCP stack against smoltcp; `BARISTORE_RUST=<main's baristore, native>`
+  compares signatures page for page. Check the page (every sheet, the Picture
+  in Picture faces, Reconnecting…) in Chromium after changing it.
 - No dead code, no extra files. Only what a-Shell needs lives on this branch.
-- Never commit secrets, pairing records, keys, profiles or IPAs (`ashell/data/`
-  is ignored).
-- Bump `VERSION` in `ashell/pairing/__init__.py` on every functional change.
+- Never commit secrets, pairing records, keys, profiles or IPAs.
+- Bump `VERSION` in `baristore/__init__.py` on every functional change: the
+  installed stores update to what this branch's `__init__.py` says.
 - Say "untested on device" until the owner confirms.
+
+## Untested on device (1.2.4-alpha.1)
+
+Everything but the pairing ways above: the store in a-Shell's browser and its
+terminal window; the Picture in Picture alone (no sound) keeping a-Shell
+running behind Settings, LiveContainer and a JIT app, and its end; the install
+line (bsdtar, the `#!` command in `~/Documents/bin`); `openurl` for
+LiveContainer and Shortcuts and `isForeground`; Wi-Fi from `ifconfig` at every
+check; the port search; the tunnel, TLS-PSK and TCP in Python on the device and
+their speed; signing speed in Python; sign-in and the second factor's ways;
+refresh, install, JIT, LiveContainer; Execute Command Shortcuts; the update and
+the restart into it; the listener made again after a suspension; saving an
+export when the browser gives no share sheet.

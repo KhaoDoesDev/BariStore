@@ -7,5 +7,6 @@ pairing*.plist
 *.ipa
 .DS_Store
 __pycache__/
-# pair.py keeps its pairings and live.json here
-/ashell/data/
+/tests/peers/*/target/
+/tests/peers/*/Cargo.lock
+/tests/peers/oracle/main-src/
