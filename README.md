@@ -5,44 +5,26 @@
 <p align="center"><b>An app store for iPhone and iPad that needs no computer.</b><br>
 Install, refresh and update sideloaded apps with a free Apple ID.</p>
 
-<p align="center"><a href="https://barismd.github.io/BariStore/">Website</a> ·
-<a href="#install">Install</a> ·
-<a href="https://github.com/barismd/BariStore/releases/latest">Latest release</a></p>
+<p align="center"><a href="https://github.com/barismd/BariStore#readme">BariStore for a-Shell</a> ·
+<a href="https://github.com/barismd/BariStore/blob/main/docs/switching.md">Switching to a-Shell</a> ·
+<a href="https://github.com/barismd/BariStore/releases/tag/v1.2.4">Release 1.2.4</a></p>
 
-> [!NOTE]
-> Apple removed Open Minis, the app BariStore first ran in, from the App Store. BariStore goes on in
-> [rootshell](https://apps.apple.com/app/id6755794662). Still on Open Minis?
-> [About BariStore on Open Minis](https://github.com/barismd/BariStore/tree/minis#readme).
+> [!IMPORTANT]
+> **BariStore for rootshell, kept at 1.2.4.** rootshell 1.0.18 took out the WebAssembly runtime BariStore runs in,
+> so BariStore goes on in [a-Shell](https://apps.apple.com/app/id1473805438) or
+> [a-Shell mini](https://apps.apple.com/app/id1543537943): updates, fixes, new features and support come only
+> there. **Already using it in rootshell?** It keeps working, and it updates itself to 1.2.4
+> (Options › Update BariStore, or `baristore update`). **It can no longer be installed in rootshell.**
+>
+> **Switching takes a minute:** 1.2.4's **Options › Switch to a-Shell** makes one file of everything, locked with
+> a password you choose, and BariStore in a-Shell (or a-Shell mini) takes it on its first page (**Switching from another
+> version?**): no setup, no pairing, no sign-in. [How](https://github.com/barismd/BariStore/blob/main/docs/switching.md).
 
 <p align="center">
 <img src="docs/screens/featured.jpg" width="200" alt="Featured">&nbsp;
 <img src="docs/screens/app.jpg" width="200" alt="An app">&nbsp;
 <img src="docs/screens/my-apps.jpg" width="200" alt="My Apps">
 </p>
-
-## Install
-
-**Before you install**, once (iOS 27 or newer):
-
-1. Install [rootshell](https://apps.apple.com/app/id6755794662) and
-   [LocalDevVPN](https://apps.apple.com/app/id6755608044) from the App Store.
-2. **Developer Mode: On** (Settings › Privacy & Security › Developer Mode, then Restart). Not listed? It appears
-   once BariStore starts pairing.
-3. **LocalDevVPN:** on Wi-Fi, open it and tap **Connect**.
-4. **rootshell › Settings › General:** Location Diary Mode **On**, Terminal Notifications **On**. When rootshell
-   asks for your location, tap **Allow While Using App**: without it iOS stops rootshell, and BariStore in it,
-   seconds after Safari opens (Settings › Privacy & Security › Location Services › rootshell).
-5. **rootshell › Settings › Terminal:** Open Links from Programs **On**.
-6. **Local Network:** tap **Allow** when rootshell asks (before pairing; turned down: Settings › Privacy & Security ›
-   Local Network › rootshell).
-
-**Install:** paste this line into rootshell and press Return:
-
-```sh
-sh -c "$(curl -fsSL https://barismd.github.io/BariStore/install.sh)"
-```
-
-It shows the same list; press Return and the store opens in Safari. Pairing and sign-in follow there.
 
 ## Use
 
@@ -77,7 +59,6 @@ BariStore runs in its rootshell tab and quits after 3 minutes without use, or wi
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
   certificate.
 
-More: [BariStore Shortcuts](docs/shortcut.md) · [How it works](docs/how-it-works.md) ·
-[Test builds](https://github.com/barismd/BariStore/tree/test#readme) (fixes before their release)
+More: [BariStore Shortcuts](docs/shortcut.md) · [How it works](docs/how-it-works.md)
 
 MIT licence ([LICENSE](LICENSE)). Not affiliated with Apple.

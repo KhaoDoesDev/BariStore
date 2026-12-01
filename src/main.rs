@@ -17,6 +17,7 @@ mod siphash;
 mod srp;
 mod state;
 mod store;
+mod switch;
 mod update;
 mod web;
 
@@ -448,6 +449,12 @@ async fn serve() -> Result<(), String> {
     say("BariStore runs in this tab.");
     say(&style(DIM, "It quits after 3 idle minutes,"));
     say(&style(DIM, "with ⏻ on its page or Ctrl-C."));
+    // 1.2.4, the last rootshell build: BariStore goes on in a-Shell (switch.rs).
+    if state::settings()["switch_hidden"] != true {
+        say("");
+        say(&style(&format!("{BOLD};{CYAN}"), "BariStore works better in a-Shell"));
+        say(&style(DIM, "Options › Switch to a-Shell"));
+    }
     let store = app::App::new();
     web::serve(store, listener).await;
     Ok(())

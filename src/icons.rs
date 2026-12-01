@@ -22,7 +22,8 @@ const MAX_BYTES: usize = 8 << 20;
 /// The cache's size at most: the oldest pictures go first.
 const CAP: u64 = 80 << 20;
 
-fn path(url: &str, size: u32) -> PathBuf {
+/// Where the picture at `url`, fitted into `size`, is cached.
+pub fn path(url: &str, size: u32) -> PathBuf {
     let key = if size == ICON { url.to_string() } else { format!("{url}@{size}") };
     state::path("icons").join(hex::encode(&Sha256::digest(key.as_bytes())[..12]))
 }

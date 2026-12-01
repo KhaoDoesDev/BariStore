@@ -2,7 +2,7 @@ name: Build and release
 
 on:
   push:
-    branches: [main, test]
+    branches: [rootshell]
     paths: ["src/**", "ui/**", "assets/**", "Cargo.toml", "Cargo.lock", "scripts/**", ".cargo/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
@@ -48,23 +48,18 @@ jobs:
           cp target/wasm32-wasip1/release/baristore.wasm baristore.wasm
           sha256sum baristore.wasm > baristore.wasm.sha256
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          notes="Built by CI from ${GITHUB_SHA} on $(date -u +%Y-%m-%d), for rootshell. Install: https://barismd.github.io/BariStore/ (baristore-aarch64 is 1.1.2, for Open Minis: https://github.com/barismd/BariStore/tree/minis)"
+          notes="BariStore ${version} for rootshell, its last build, from ${GITHUB_SHA} ($(date -u +%Y-%m-%d)). It keeps working and updating where it is installed, but can no longer be installed: BariStore goes on in a-Shell (https://barismd.github.io/BariStore/), and Options › Switch to a-Shell brings everything there (https://github.com/barismd/BariStore/blob/main/docs/switching.md). baristore-aarch64 is 1.1.3, Open Minis's last build, for the installs there to update."
           # v<version>: one release per version. A stable one becomes the
-          # latest release; alpha/beta/rc are prereleases, and the only kind
-          # the test branch publishes. A version built again replaces its
+          # latest release; alpha/beta/rc are prereleases. A version built again replaces its
           # release, so its tag, notes and files all belong to this build;
           # the files go up with the release (gh publishes it once they are).
           kind="--latest"; case "$version" in *-*) kind="--prerelease";; esac
-          if [ "$GITHUB_REF_NAME" != main ] && [ "$kind" = --latest ]; then
-            echo "Only main publishes a stable release; $version is not published from $GITHUB_REF_NAME."
-            exit 0
-          fi
           # Open Minis builds (1.1.x) update from the latest release's
-          # baristore-aarch64: every stable release carries 1.1.2's, the last
-          # Open Minis build, so they find themselves up to date.
+          # baristore-aarch64: every stable release carries 1.1.3's, the last
+          # Open Minis build (the minis branch publishes it as v1.1.3).
           files="baristore.wasm baristore.wasm.sha256"
           if [ "$kind" = --latest ]; then
-            gh release download v1.1.2 --pattern 'baristore-aarch64*'
+            gh release download v1.1.3 --pattern 'baristore-aarch64*'
             sha256sum -c baristore-aarch64.sha256
             files="$files baristore-aarch64 baristore-aarch64.sha256"
           fi

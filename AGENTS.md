@@ -1,5 +1,44 @@
 # AGENTS.md: BariStore
 
+> Branch `rootshell`: BariStore for rootshell, kept at **1.2.4**, its last
+> build (owner, 2026-12-01: "rootshell 1.0.18 sürümü ile WASM ve multicast'i
+> kaldırdığı için ... ana sürüm a-shell olacak"; "rootshell ve open minis
+> artık indirilemesin, ancak hala bu platformlardan birini kullanan
+> güncelleme alabilmeli"). main is BariStore for a-Shell (Python, 1.3.0+);
+> this branch holds main's history up to 1.2.3 and 1.2.4. Below: the design
+> notes as they were, true for this build.
+>
+> - **1.2.4 changes nothing else on rootshell**: at every start the page
+>   says **BariStore works better in a-Shell** (it keeps working; updates,
+>   fixes, new features and support only in a-Shell, already the best
+>   BariStore; switching is easy) with **Switch easily**, **Not now** and
+>   **Do not show again** (settings.json `switch_hidden`), and the tab says
+>   it in two lines; **Options › Switch to a-Shell** stays at the top of
+>   Options whatever was chosen. It explains the switch and its safety, has
+>   the user choose a password (10+ characters, typed twice, sent in NFC)
+>   and makes `BariStore-Switch.json` (`src/switch.rs`): everything this
+>   build keeps that a-Shell's keeps under the same names and formats,
+>   sealed with AES-256-GCM under 600 000 rounds of PBKDF2-HMAC-SHA256 (the
+>   format: main's `baristore/switch.py` and `docs/switching.md`). Save the
+>   file (share sheet, else a download) or Copy it instead. a-Shell's setup
+>   takes it under "Switching from another version?".
+> - It can no longer be installed: the website's install line installs in
+>   a-Shell only, and this branch's `docs/install.sh` only says so. Installed
+>   builds update from the newest release with a `baristore.wasm`: v1.2.4,
+>   which CI publishes from this branch (`.github/workflows/release.yml`)
+>   with 1.1.3's `baristore-aarch64` (Open Minis's updates); main's releases
+>   carry no `baristore.wasm`.
+> - No chat links in commits (owner, 2026-12-01): a message ends with
+>   `Co-Authored-By` only, never `Claude-Session:`; the links were taken out
+>   of the earlier commits then (new SHAs; the v1.2.0–v1.2.3 tags stayed on
+>   the old commits, as that session could not push tags).
+> - Linux-verified for 1.2.4: the switch file made by this build's running
+>   store natively and as WebAssembly in rootshell's worker (0.65 s, the page
+>   answering meanwhile) from a home written by its own writers, and taken by
+>   main's a-Shell store, every file read back there; the page in Playwright
+>   (notice, Not now, Do not show again, Options, password checks, Save
+>   shared or downloaded, Copy it instead). Untested on device.
+
 ## Goal
 
 An app store for iPhone/iPad that runs in **rootshell** (kitknox/rootshell,
