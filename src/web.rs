@@ -641,6 +641,15 @@ async fn action(app: &App, r: &Json) -> Json {
             app.spawn("Pairing file", Some(r.clone()), move |a| async move { a.place_pairing(&id).await });
             ok("started")
         }
+        // Options › Switch to a-Shell: everything in one file, sealed with the user's password (switch.rs).
+        "switch_export" => match tokio::task::block_in_place(|| crate::switch::make(&s(r, "password"))) {
+            Ok(file) => {
+                use base64::Engine;
+                json!({"ok": true, "file": {"name": crate::switch::NAME, "type": "application/json",
+                                            "base64": base64::engine::general_purpose::STANDARD.encode(file)}})
+            }
+            Err(e) => fail(e),
+        },
         "export_pairing" => match app.export_pairing() { Ok(file) => json!({"ok": true, "file": file}), Err(e) => fail(e) },
         "certificates" => match app.certificates().await { Ok(list) => json!({"ok": true, "list": list}), Err(e) => fail(e) },
         "revoke_certificate" => {

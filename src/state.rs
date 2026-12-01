@@ -35,10 +35,12 @@ pub fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
 
 /// What settings.json may hold, with the defaults: the page's theme, the
 /// install defaults, whether setup is done, the anisette server chosen in
-/// Options ("" = automatic) and the anisette servers the user added.
+/// Options ("" = automatic), the anisette servers the user added, and
+/// whether the page's "BariStore works better in a-Shell" was turned off
+/// (Do not show again; Options keeps Switch to a-Shell).
 fn defaults() -> serde_json::Value {
     serde_json::json!({"theme": "system", "increased_memory": false, "remove_extensions": false,
-                       "setup_done": false, "anisette": "", "anisette_servers": []})
+                       "setup_done": false, "anisette": "", "anisette_servers": [], "switch_hidden": false})
 }
 
 pub fn settings() -> serde_json::Value {

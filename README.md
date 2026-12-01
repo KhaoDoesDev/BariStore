@@ -5,16 +5,21 @@
 <p align="center"><b>An app store for iPhone and iPad that needs no computer.</b><br>
 Install, refresh and update sideloaded apps with a free Apple ID, on the device you hold.</p>
 
-<p align="center"><b>This is BariStore for Open Minis (1.1.2).</b><br>
-<a href="#install">Install</a> ·
-<a href="https://github.com/barismd/BariStore/releases/tag/v1.1.2">Release 1.1.2</a> ·
-<a href="https://github.com/barismd/BariStore">BariStore for rootshell</a></p>
+<p align="center"><b>This is BariStore for Open Minis, kept at 1.1.3.</b><br>
+<a href="https://github.com/barismd/BariStore#readme">BariStore for a-Shell</a> ·
+<a href="https://github.com/barismd/BariStore/blob/main/docs/switching.md">Switching to a-Shell</a> ·
+<a href="https://github.com/barismd/BariStore/releases/tag/v1.1.3">Release 1.1.3</a></p>
 
 > [!IMPORTANT]
-> **BariStore now goes on in [rootshell](https://apps.apple.com/app/id6755794662)**, since Apple removed Open Minis
-> from the App Store. Where Open Minis is installed, BariStore 1.1.2 keeps working and can still be installed with
-> the line below. It gets no new versions: new features and fixes come only for rootshell, so switching to it is
-> recommended: see [BariStore for rootshell](https://github.com/barismd/BariStore#install).
+> Apple removed Open Minis from the App Store, so **BariStore goes on in
+> [a-Shell](https://apps.apple.com/app/id1473805438) or [a-Shell mini](https://apps.apple.com/app/id1543537943)**:
+> updates, fixes, new features and support come only there. **Already using it in Open Minis?** It keeps working,
+> and it updates itself to 1.1.3 (Options › Update BariStore, or `baristore update`). **It can no longer be
+> installed in Open Minis.**
+>
+> **Switching takes a minute:** 1.1.3's **Options › Switch to a-Shell** makes one file of everything, locked with
+> a password you choose, and BariStore in a-Shell (or a-Shell mini) takes it on its first page (**Switching from
+> another version?**): no setup, no pairing, no sign-in. [How](https://github.com/barismd/BariStore/blob/main/docs/switching.md).
 
 <p align="center">
 <img src="docs/screens/featured.jpg" width="200" alt="Featured">&nbsp;
@@ -39,27 +44,9 @@ Install, refresh and update sideloaded apps with a free Apple ID, on the device 
 
 ## Install
 
-You need an iPhone or iPad on **iOS 27 or newer**, **Open Minis** and **[LocalDevVPN](https://apps.apple.com/app/id6755608044)**
-from the App Store, a **free Apple ID** and **Wi-Fi** with LocalDevVPN connected.
-
-Paste this into Open Minis's terminal:
-
-```sh
-wget -qO- https://raw.githubusercontent.com/barismd/BariStore/minis/docs/install.sh | sh
-```
-
-The old line (`wget -qO- https://barismd.github.io/BariStore/install.sh | sh`) still works in Open Minis and gives
-the same 1.1.2.
-
-The store opens and walks you through the rest:
-
-1. **Pair.** Settings › Privacy & Security › Developer Mode shows **Pair with BariStore**: tap it, enter your
-   passcode and type the code from the notification.
-2. **Sign in** with your Apple ID (two-factor codes included).
-3. **Install** from Featured, or add any IPA.
-
-Next time, type `baristore`. Options › Log gives a report to share when something goes wrong. 1.1.2 is the last
-Open Minis build: its update check finds itself up to date.
+BariStore can no longer be installed in Open Minis: install it in
+[a-Shell or a-Shell mini](https://github.com/barismd/BariStore#install). Where it is installed, type `baristore`;
+1.1.3 is the last Open Minis build, and its update check finds itself up to date after it.
 
 ## Safe by design
 

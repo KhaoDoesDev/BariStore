@@ -64,6 +64,7 @@ h2 { font-size: 20px; margin: 24px 0 10px; letter-spacing: -.01em; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .chip.warn { color: var(--warn); } .chip.good { color: var(--good); } .chip.bad { color: var(--bad); }
+.good { color: var(--good); }
 .left { font-size: 13px; font-weight: 600; margin-top: 2px; }
 .left.warn { color: var(--warn); } .left.good { color: var(--good); } .left.bad { color: var(--bad); }
 .hero { border-radius: 22px; padding: 4px 16px; color: #fff; background:
@@ -972,6 +973,10 @@ function optionsView() {
       <div class="muted small ell" style="max-width:55%">${esc(set.anisette ? set.anisette.replace(/^https?:\/\//, "") : "Automatic")}</div></div>`;
   return `<div class="wrap">
     ${header("Options")}
+    <div class="card pad"><div style="font-weight:700">Switch to a-Shell</div>
+      <div class="muted small" style="margin:4px 0 10px">Updates, fixes and new features now come only to BariStore for
+        a-Shell. One file takes everything along: no setup there.</div>
+      <button class="btn" onclick="openSwitch()">Switch to a-Shell</button></div>
     <h2>Apple ID</h2>
     <div class="card">${st.signed_in ? `<div class="row"><div class="grow"><div class="ell">${esc(st.email)}</div><div class="muted small">${esc(st.team_name || st.team)}</div></div></div>
       <div class="row"><button class="link" onclick="openCertificates()">Certificates</button></div>
@@ -1096,16 +1101,19 @@ async function exportPairing() {
 function shareFile(f) {
   const bytes = Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0));
   const file = new File([bytes], f.name, { type: f.type || "application/octet-stream" });
+  // No share sheet in this browser (or it refused the file): offer it as a download instead.
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast("This browser has no share sheet here: " + f.name + " was offered as a download.");
+  };
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file] }).catch((e) => { if (e.name !== "AbortError") toast("Sharing failed: " + e.message); });
+    navigator.share({ files: [file] }).catch((e) => { if (e.name !== "AbortError") download(); });
     return;
   }
-  // No share sheet in this browser: offer it as a download instead.
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file); a.download = f.name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast("This browser has no share sheet here: " + f.name + " was offered as a download.");
+  download();
 }
 async function openCertificates() {
   openSheet({ kind: "certs", list: null, error: "" });
@@ -1229,6 +1237,154 @@ function questionSheet(q) {
        <button class="btn secondary" onclick="answer(${q.id}, null)">Cancel</button>`;
   return { title: q.title, body: `<p class="muted">${esc(q.message)}</p>${body}` };
 }
+// ---------------------------------------------------------------- Switch to a-Shell
+/** BariStore goes on in a-Shell (owner, 2026-12-01): Apple removed Open Minis from the App Store, and 1.1.3 is its last build. This build keeps working
+ *  but gets no new features. The page says so at every start (until Do not show again), and Options › Switch to
+ *  a-Shell makes the one file BariStore for a-Shell takes everything from (switch.rs): no setup, pairing or sign-in. */
+const INSTALL_LINE = "curl -fsSL https://barismd.github.io/BariStore/install.sh | sh";
+const ASHELL_BETTER = [
+  "Every fix and feature since 1.1.2, such as Apple ID codes by text or by call to any of your numbers.",
+  "Refresh all from a Shortcut, in the background.",
+  "JIT as StikDebug does it, with its scripts, also for apps in LiveContainer.",
+  "LiveContainer2 and LiveContainer3, enterprise certificates and a new look."
+];
+function ashellSheet() {
+  return {
+    title: "BariStore works better in a-Shell",
+    body: `<p>This BariStore keeps working: your apps keep refreshing, and nothing here changes.</p>
+      <p>But updates, fixes, new features and support now come only to <b>BariStore for a-Shell</b> (a-Shell and a-Shell
+        mini are free on the App Store; BariStore works the same in both). It is already the best BariStore, with much more:</p>
+      <ul class="how small">${ASHELL_BETTER.map((t) => `<li>${t}</li>`).join("")}</ul>
+      <p>Switching is easy: one file, locked with a password you choose, takes everything along. In a-Shell there is no
+        setup, no pairing and no sign-in to do again.</p>`,
+    foot: `<button class="btn" onclick="openSwitch()">Switch easily</button>
+      <button class="btn secondary" onclick="closeSheet()">Not now</button>
+      <button class="link" style="text-align:center" onclick="hideSwitchNotice()">Do not show again</button>`,
+  };
+}
+function hideSwitchNotice() {
+  act("settings", { settings: { switch_hidden: true } });
+  closeSheet();
+  toast("Switch to a-Shell stays at the top of Options.");
+}
+function openSwitch() { openSheet({ kind: "switch", pw1: "", pw2: "", busy: false, file: null }); }
+/** Why the password will not do (switch.rs `weak`), or "". The same password reaches a-Shell in NFC. */
+function switchWeak(pw) {
+  const chars = [...pw];
+  if (chars.length < 10) return "Use at least 10 characters.";
+  if (pw.trim() !== pw) return "No spaces at the start or the end.";
+  if (chars.every((c) => c === chars[0])) return "Use more than one character.";
+  return "";
+}
+function switchProblem() {
+  const a = sheet.pw1.normalize("NFC"), b = sheet.pw2.normalize("NFC");
+  return switchWeak(a) || (a !== b ? "The two passwords are not the same." : "");
+}
+/** Typing in a password field: the line under them says what is missing, without drawing the sheet again. */
+function switchTyped(which, value) {
+  sheet[which] = value;
+  const el = $("#switchwhy");
+  if (!el) return;
+  const why = sheet.pw1 ? switchWeak(sheet.pw1.normalize("NFC")) || (!sheet.pw2 ? "Now type it again below."
+    : sheet.pw2.normalize("NFC") !== sheet.pw1.normalize("NFC") ? "The two passwords are not the same." : "") : "";
+  el.textContent = why || (sheet.pw1 ? "Good." : "");
+  el.className = "small " + (why ? "muted" : "good");
+}
+function showSwitchPassword(on) { ["#sw1", "#sw2"].forEach((s) => { const i = $(s); if (i) i.type = on ? "text" : "password"; }); }
+function installLineHtml() {
+  return `<div class="card pad"><div class="muted small">The install line for a-Shell or a-Shell mini:</div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:6px"><code class="grow small" style="word-break:break-all">${INSTALL_LINE}</code>
+    <button class="pill quiet" onclick="copyPlain(INSTALL_LINE, 'Copied: paste it in a-Shell.')">Copy</button></div></div>`;
+}
+function switchSheet() {
+  const st = S.setup, apps = (S.installed || []).length;
+  if (sheet.file) return {
+    title: "Switch to a-Shell",
+    body: `<p><b>${esc(sheet.file.name)}</b> is ready.</p>
+      <ol class="how small">
+        <li>Tap <b>Save the file</b>, then <b>Save to Files</b> › <b>On My iPhone</b> (or iPad) › <b>a-Shell</b> (or
+          <b>a-Shell mini</b>): BariStore there finds it by itself. Any other place works too: you choose the file there.</li>
+        <li>No a-Shell yet? Install a-Shell or a-Shell mini (smaller) from the App Store, open it and run the line
+          below.</li>
+        <li>In a-Shell type <b>baristore</b>. At the bottom of its first page tap <b>Switching from another version?</b>,
+          take the file and type the password.</li>
+        <li>Once BariStore works in a-Shell, delete the file, and use that BariStore from then on: what you install here
+          later is not in the file.</li></ol>
+      <p class="muted small">The share sheet does not open? Tap <b>Copy it instead</b>, and choose <b>Paste it</b> in a-Shell.</p>
+      ${installLineHtml()}`,
+    foot: `<button class="btn" onclick="shareFile(sheet.file)">Save the file</button>
+      <button class="btn secondary" onclick="copySwitchFile()">Copy it instead</button>`,
+  };
+  if (!st.paired && !st.signed_in) return {
+    title: "Switch to a-Shell",
+    body: `<p>BariStore is not set up here yet, so there is nothing to take along. Install BariStore in a-Shell and set it
+      up there: open a-Shell or a-Shell mini (free on the App Store) and run this line.</p>${installLineHtml()}`,
+  };
+  const what = [st.signed_in ? `your Apple ID session (${esc(st.email)})` : "", st.paired ? `the pairing with ${esc(st.device_name || "this device")}` : "",
+    `${apps} app${apps === 1 ? "" : "s"} with their App IDs`].filter(Boolean).join(", ");
+  return {
+    title: "Switch to a-Shell",
+    body: `<ol class="how small">
+        <li>Install <b>a-Shell</b> or <b>a-Shell mini</b> (smaller) from the App Store, both free, open it and run
+          the line below.</li>
+        <li>Here, choose a password and make the switch file.</li>
+        <li>Save the file in the Files app, best in <b>On My iPhone</b> (or iPad) › <b>a-Shell</b> (or <b>a-Shell
+          mini</b>).</li>
+        <li>In a-Shell type <b>baristore</b>, tap <b>Switching from another version?</b> at the bottom of its first page, and
+          type the password. That is all: no setup, no pairing, no sign-in.</li></ol>
+      ${installLineHtml()}
+      <div class="notice"><b>What the file holds:</b> everything BariStore keeps here: ${what}, the signing certificate and
+        its private key, your sources and settings. Never your Apple ID password: BariStore never kept it. IPAs stay here:
+        apps download theirs again when they must be signed again; an app you added as an IPA asks for it only then.</div>
+      <div class="notice bad"><b>Keep it safe.</b>
+        <ul class="how small" style="margin-top:4px">
+          <li>The file is encrypted with your password (AES-256-GCM, its key made with 600 000 rounds of PBKDF2-SHA256).
+            Without the password nobody can open it; with it, someone could use your Apple ID's developer session and
+            sign apps as you.</li>
+          <li>Choose a new password of at least 10 characters that you use nowhere else.</li>
+          <li>Never keep or send the file and the password together, and do not upload the file anywhere: keep it on this
+            device.</li>
+          <li>Delete the file once BariStore works in a-Shell. Forgot the password? Make a new file.</li>
+          <li>Did the file and its password get out? Change your Apple ID password (account.apple.com) and revoke
+            BariStore's certificate.</li></ul></div>
+      <input class="field" id="sw1" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+        placeholder="New password (at least 10 characters)" value="${esc(sheet.pw1)}" oninput="switchTyped('pw1', this.value)">
+      <input class="field" id="sw2" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+        placeholder="The same password again" value="${esc(sheet.pw2)}" oninput="switchTyped('pw2', this.value)">
+      <div id="switchwhy" class="small muted"></div>
+      <label class="small muted" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+        <input type="checkbox" onchange="showSwitchPassword(this.checked)"> Show the password</label>`,
+    foot: `<button class="btn" onclick="makeSwitchFile()" ${sheet.busy ? "disabled" : ""}>${sheet.busy ? "Making the file…" : "Make the file"}</button>`,
+  };
+}
+async function makeSwitchFile() {
+  const why = switchProblem();
+  if (why) { toast(why); return; }
+  if (sheet.busy) return;
+  sheet.busy = true;
+  renderSheet();
+  const r = await act("switch_export", { password: sheet.pw1.normalize("NFC") });
+  if (sheet?.kind !== "switch") return;
+  sheet.busy = false;
+  if (!r.ok) { renderSheet(); toast(r.message); return; }
+  // The password is not kept: the user has it, the file is sealed with it.
+  sheet.pw1 = sheet.pw2 = "";
+  sheet.file = r.file;
+  renderSheet();
+}
+function copySwitchFile() { copyPlain(atob(sheet.file.base64), "Copied. In a-Shell choose Paste it, then type the password."); }
+/** The clipboard, from a tap: the Clipboard API, else a selected text field and the copy command. */
+async function copyPlain(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done); return; } catch (e) {}
+  const t = document.createElement("textarea");
+  t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.top = "0"; t.style.opacity = "0";
+  document.body.appendChild(t);
+  t.select(); t.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  t.remove();
+  toast(ok ? done : "Copying does not work here: save the file instead.");
+}
 function sheetParts() {
   const q = S?.question, task = S?.task;
   if (q) return { key: "q" + q.id, ...questionSheet(q) };
@@ -1252,6 +1408,8 @@ function sheetParts() {
     case "local": return { key: "local", closable: true, ...localSheet(sheet.ipa) };
     case "certs": return { key: "certs", closable: true, ...certsSheet() };
     case "p12": return { key: "p12", closable: true, ...p12Sheet() };
+    case "ashell": return { key: "ashell", closable: true, ...ashellSheet() };
+    case "switch": return { key: "switch", closable: true, ...switchSheet() };
     case "share": return { key: "share", closable: true, title: sheet.title, body: `<p class="muted">${esc(sheet.note)}</p>`,
       foot: `<button class="btn" onclick="shareFile(sheet.file)">Share</button>` };
   }
@@ -1370,6 +1528,8 @@ async function loadCatalog() {
 }
 (async () => {
   await poll();
+  // At every start: BariStore goes on in a-Shell (until Do not show again; Options keeps Switch to a-Shell).
+  if (S && !S.settings.switch_hidden && !S.task && !S.question) openSheet({ kind: "ashell" });
   await loadCatalog();
   act("catalog_refresh").then(() => setTimeout(loadCatalog, 800));
   act("check").then((r) => { S.vpn_message = r.ok ? "" : r.message; render(); });

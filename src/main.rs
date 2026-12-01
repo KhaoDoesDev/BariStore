@@ -13,6 +13,7 @@ mod sign;
 mod siphash;
 mod srp;
 mod store;
+mod switch;
 mod web;
 mod state;
 mod update;
@@ -372,6 +373,10 @@ fn supervise() -> ExitCode {
             hinted = true;
             say("The store is open.");
             say("To quit: press Return here (or Ctrl-C), or Options › Quit in the store.");
+            // 1.1.3, the last Open Minis build: BariStore goes on in a-Shell (switch.rs).
+            if state::settings()["switch_hidden"] != true {
+                say("BariStore works better in a-Shell: Options › Switch to a-Shell takes everything there.");
+            }
         }
         let status = match watch(&mut child, port, &token, &quit_rx) {
             End::Quit => {

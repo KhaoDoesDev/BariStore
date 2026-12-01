@@ -1,11 +1,43 @@
 # AGENTS.md: BariStore
 
-> Branch `minis`: BariStore for Open Minis, kept at 1.1.2 (owner,
-> 2026-11-28). Apple removed Open Minis from the App Store; BariStore goes on
-> in rootshell on `main`. This branch publishes no release (CI builds main
-> only); its `docs/install.sh` installs v1.1.2, and every stable release on
-> main carries 1.1.2's baristore-aarch64 so 1.1.2's update check finds
-> itself.
+> Branch `minis`: BariStore for Open Minis, kept at **1.1.3**, its last
+> build (owner, 2026-12-01). Apple removed Open Minis from the App Store;
+> BariStore went on in rootshell (branch `rootshell`, 1.2.4 its last), and
+> goes on in **a-Shell or a-Shell mini** (`main`, 1.3.0+, Python): "rootshell
+> ve open minis artık indirilemesin, ancak hala bu platformlardan birini
+> kullanan güncelleme alabilmeli".
+>
+> - **1.1.3 changes nothing else on Open Minis** (the fixes once planned for
+>   it were left out, owner: "bir şey değiştirmeyecek"): at every start the
+>   page says **BariStore works better in a-Shell** (it keeps working;
+>   updates, fixes, new features and support only in a-Shell, already the
+>   best BariStore; switching is easy) with **Switch easily**, **Not now** and
+>   **Do not show again** (settings.json `switch_hidden`), and the terminal
+>   says it in one line; **Options › Switch to a-Shell** stays at the top of
+>   Options whatever was chosen. It explains the switch and its safety, has
+>   the user choose a password (10+ characters, typed twice, sent in NFC) and
+>   makes `BariStore-Switch.json` (`src/switch.rs`): everything this build
+>   keeps that a-Shell's keeps under the same names and formats, sealed with
+>   AES-256-GCM under 600 000 rounds of PBKDF2-HMAC-SHA256 (the format:
+>   main's `baristore/switch.py` and `docs/switching.md`). Save the file
+>   (share sheet, else a download, also when the share sheet refuses it) or
+>   Copy it instead. a-Shell's setup takes it under "Switching from another
+>   version?". This replaces the earlier plan of a random code it shows.
+> - It can no longer be installed: the website's install line installs in
+>   a-Shell only, and this branch's `docs/install.sh` only says so.
+>   Installed builds update from `releases/latest/download/baristore-aarch64`:
+>   CI publishes v1.1.3 from this branch (not as the latest release), and
+>   every release after it (rootshell's v1.2.4, main's) carries its
+>   `baristore-aarch64` and `.sha256`.
+> - No chat links in commits (owner, 2026-12-01): a message ends with
+>   `Co-Authored-By` only, never `Claude-Session:`; the links were taken out
+>   of the earlier commits then (SHAs and the v1.0.1–v1.1.2 tags changed).
+> - Linux-verified for 1.1.3: the switch file made by this build's running
+>   store natively from a home written by its own writers, and taken by
+>   main's a-Shell store, every file read back there; the page in Playwright
+>   (notice, Not now, Do not show again, Options, password checks, Save
+>   shared or downloaded, Copy it instead). Untested on device (the aarch64
+>   musl build is CI's).
 
 ## Goal
 

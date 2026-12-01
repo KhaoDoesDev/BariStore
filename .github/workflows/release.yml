@@ -2,7 +2,7 @@ name: Build and release
 
 on:
   push:
-    branches: [main]
+    branches: [minis]
     paths: ["src/**", "ui/**", "assets/**", "Cargo.toml", "Cargo.lock", "scripts/**", ".cargo/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
@@ -31,13 +31,13 @@ jobs:
           cp target/aarch64-unknown-linux-musl/release/baristore baristore-aarch64
           sha256sum baristore-aarch64 > baristore-aarch64.sha256
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          notes="Built by CI from ${GITHUB_SHA} on $(date -u +%Y-%m-%d). Install: https://barismd.github.io/BariStore/"
-          # v<version>: one release per version. A stable one becomes the
-          # latest release (install.sh and "baristore update" download it);
-          # alpha/beta/rc are prereleases. A version built again replaces its
-          # release, so its tag, notes and files all belong to this build;
-          # the files go up with the release (gh publishes it once they are).
-          kind="--latest"; case "$version" in *-*) kind="--prerelease";; esac
+          notes="BariStore ${version} for Open Minis, its last build, from ${GITHUB_SHA} ($(date -u +%Y-%m-%d)). It keeps working and updating where it is installed, but can no longer be installed: BariStore goes on in a-Shell or a-Shell mini (https://barismd.github.io/BariStore/), and Options › Switch to a-Shell brings everything there (https://github.com/barismd/BariStore/blob/main/docs/switching.md)."
+          # v<version>: one release per version, never the latest: Open Minis's
+          # builds update from the latest release's baristore-aarch64, which
+          # every release after this one (rootshell's v1.2.4, main's) copies
+          # from here. A version built again replaces its release, so its tag,
+          # notes and files all belong to this build.
+          kind="--latest=false"; case "$version" in *-*) kind="--prerelease";; esac
           if gh release view "v$version" >/dev/null 2>&1; then
             gh release delete "v$version" --cleanup-tag --yes
           fi
