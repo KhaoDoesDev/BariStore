@@ -1,4 +1,4 @@
-"""The device connection on Linux: main's own XPC and JIT unit tests, TLS-PSK
+"""The device connection on Linux: the Rust build's own XPC and JIT unit tests, TLS-PSK
 against OpenSSL (both suites), and a stand-in for the device's RemotePairing
 service: pair-verify with the saved record, createListener, the TLS-PSK
 tunnel, CDTunnel, and the first packet of our TCP stack through it (a SYN to
@@ -29,7 +29,7 @@ from baristore.pairing import identity, tlv8  # noqa: E402
 
 
 class Xpc(unittest.TestCase):
-    """main's src/device/xpc.rs tests."""
+    """The Rust build's src/device/xpc.rs tests."""
 
     def test_roundtrip(self):
         v = {"MessageType": "Handshake", "n": 7, "u": uuid.UUID(bytes=bytes([1]) * 16), "ok": True,
@@ -49,7 +49,7 @@ class Xpc(unittest.TestCase):
 
 
 class Jit(unittest.TestCase):
-    """main's src/device/jit.rs tests."""
+    """The Rust build's src/device/jit.rs tests."""
 
     def test_stop_reply_registers(self):
         stop = "T05thread:1a2b;name:main;00:0100000000000000;01:0040000000000000;10:0100000000000000;20:f0debc9a78563412;"

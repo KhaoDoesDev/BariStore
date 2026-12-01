@@ -1,6 +1,7 @@
-"""The install line (install.sh piped to dash, as a-Shell runs it), the
-installed `baristore` command, `baristore update` from a local server, and
-the launcher starting again into a new build."""
+"""The install line (docs/install.sh piped to dash, as a-Shell runs it; it
+installs nothing outside a-Shell), the installed `baristore` command,
+`baristore update` from a local server, and the launcher starting again into
+a new build."""
 
 import http.server
 import io
@@ -17,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 
-def tarball(version=None, prefix="BariStore-ashell"):
+def tarball(version=None, prefix="BariStore-main"):
     """GitHub's tarball of the branch, from this checkout (optionally with
     another VERSION)."""
     out = io.BytesIO()
@@ -63,12 +64,12 @@ class Install(unittest.TestCase):
 
     def env(self, **more):
         e = {k: v for k, v in os.environ.items() if not k.startswith("BARISTORE")}
-        e.update(HOME=self.home, BARISTORE_TARBALL="file://" + self.tar)
+        e.update(HOME=self.home, BARISTORE_TARBALL="file://" + self.tar, TERM_PROGRAM="a-Shell")
         e.update(more)
         return e
 
     def install(self, **more):
-        with open(os.path.join(ROOT, "install.sh"), "rb") as f:
+        with open(os.path.join(ROOT, "docs", "install.sh"), "rb") as f:
             script = f.read()
         r = subprocess.run(["sh"], input=script, capture_output=True, env=self.env(**more), cwd=self.docs,
                            timeout=60)
@@ -110,6 +111,17 @@ class Install(unittest.TestCase):
         # Data stays.
         self.assertTrue(os.path.isdir(os.path.join(self.docs, ".baristore")))
 
+    def test_nothing_outside_a_shell(self):
+        # Open Minis's and rootshell's lines reach the same script: it says where BariStore went.
+        out = self.install(TERM_PROGRAM="")
+        self.assertIn("BariStore now runs in a-Shell", out)
+        self.assertIn("Switch to a-Shell", out)
+        self.assertEqual(os.listdir(self.docs), [])
+        r = subprocess.run(["sh", "-c", open(os.path.join(ROOT, "docs", "install.sh")).read()], capture_output=True,
+                           env=self.env(TERM_PROGRAM="rootshell"), cwd=self.docs, timeout=60)
+        self.assertIn("curl -fsSL https://barismd.github.io/BariStore/install.sh | sh", r.stdout.decode())
+        self.assertEqual(os.listdir(self.docs), [])
+
     def test_failed_download_keeps_the_install(self):
         self.install()
         out = self.install(BARISTORE_TARBALL="file://" + self.tar + ".missing")
@@ -150,9 +162,9 @@ class Update(unittest.TestCase):
         with open(tar, "wb") as f:
             f.write(tarball())
         env = {k: v for k, v in os.environ.items() if not k.startswith("BARISTORE")}
-        env.update(HOME=self.home, BARISTORE_TARBALL="file://" + tar)
+        env.update(HOME=self.home, BARISTORE_TARBALL="file://" + tar, TERM_PROGRAM="a-Shell")
         self.env = env
-        with open(os.path.join(ROOT, "install.sh"), "rb") as f:
+        with open(os.path.join(ROOT, "docs", "install.sh"), "rb") as f:
             subprocess.run(["sh"], input=f.read(), capture_output=True, env=env, timeout=60, check=True)
 
     def tearDown(self):

@@ -32,19 +32,23 @@ own Python 3.13. Pairing in detail: [pairing.md](pairing.md); the Shortcuts: [sh
 
 a-Shell's Python has threads, every socket option, `http.server`, `ssl`, `cryptography` (3.4.8) and Pillow, and
 it runs a-Shell's own commands for `subprocess` (`ifconfig`, `internalbrowser`, `openurl`, `isForeground`).
-BariStore uses nothing else: no package is installed with pip. a-Shell's WebAssembly has no sockets, so main's
+BariStore uses nothing else: no package is installed with pip. a-Shell's WebAssembly has no sockets, so the
 Rust build cannot run there.
 
 ## Install and start
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh
+curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
 ```
 
-`install.sh` downloads the branch's tarball, puts the `baristore` package in `~/Documents/.baristore/app` (in one
-move: a failed download leaves the installed one as it was) and the `baristore` command in `~/Documents/bin`,
-where a-Shell looks for commands; a file there that starts with `#!/usr/bin/env python3` runs through Python. Then
-`baristore` opens the store.
+`docs/install.sh` (the website serves it) downloads main's tarball, puts the `baristore` package in
+`~/Documents/.baristore/app` (in one move: a failed download leaves the installed one as it was) and the
+`baristore` command in `~/Documents/bin`, where a-Shell looks for commands; a file there that starts with
+`#!/usr/bin/env python3` runs through Python. Then `baristore` opens the store. Outside a-Shell (Open Minis's and
+rootshell's old install lines reach the same address) it installs nothing and says where BariStore went.
+
+Coming from BariStore on Open Minis or rootshell, setup's **Switching from another version?** takes the file
+their Options › Switch to a-Shell made instead of setting up: [switching.md](switching.md).
 
 | Command | |
 |---|---|
@@ -193,7 +197,7 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
 - **Updates** compare each installed app with its source and its track.
 - **The update's own check** compares resolved paths: on iOS `/var` is a link to `/private/var`, and 1.2.4-alpha.1
   and alpha.2 refused to update themselves because the command and `$HOME` spelt the same folder each their way.
-- **BariStore updates itself** from this branch: it reads the version in `baristore/__init__.py`, downloads the
+- **BariStore updates itself** from main: it reads the version in `baristore/__init__.py`, downloads the
   branch's tarball, checks that it is that version and that every file compiles, and puts it in place of the
   installed one in one rename (the `baristore` command too). The running store then starts again into it.
 - **LiveContainer2 and LiveContainer3** are LiveContainer's own copies, to run more apps at once. LiveContainer
@@ -268,9 +272,9 @@ for t in tests/test_*.py; do python3 -I "$t"; done
 
 Three independent implementations take part when they are built; without them those tests skip:
 
-- `ORACLE`: main's own SRP, SipHash and OPACK (`tests/peers/oracle`; AGENTS.md says how to build it).
+- `ORACLE`: the Rust build's own SRP, SipHash and OPACK (branch `rootshell`) (`tests/peers/oracle`; AGENTS.md says how to build it).
 - `SMOLPEER`: smoltcp as the device's TCP (`tests/peers/smolpeer`, `cargo build --release`).
-- `BARISTORE_RUST`: main's `baristore` built natively, to compare signatures page for page.
+- `BARISTORE_RUST`: the Rust build's `baristore` (branch `rootshell`) built natively, to compare signatures page for page.
 
 OpenSSL checks the TLS-PSK client, the PKCS#12 files, the CSR and the CMS signatures. A stand-in for the device's
 RemotePairing service runs pair-verify, the tunnel and the first packet of a connection through it; a stand-in for

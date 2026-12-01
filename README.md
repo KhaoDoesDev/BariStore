@@ -5,17 +5,25 @@
 <p align="center"><b>An app store for iPhone and iPad that needs no computer.</b><br>
 Install, refresh and update sideloaded apps with a free Apple ID.</p>
 
-<p align="center"><a href="#install">Install</a> ·
+<p align="center"><a href="https://barismd.github.io/BariStore/">Website</a> ·
+<a href="#install">Install</a> ·
 <a href="docs/shortcut.md">Shortcuts</a> ·
 <a href="docs/how-it-works.md">How it works</a></p>
 
 > [!NOTE]
-> This is BariStore for [a-Shell](https://apps.apple.com/app/id1473805438) (1.2.4 alpha). BariStore for rootshell
-> is on [main](https://github.com/barismd/BariStore/tree/main#readme).
+> BariStore runs in [a-Shell](https://apps.apple.com/app/id1473805438). Using it in Open Minis or rootshell? It
+> keeps working, and Options › Switch to a-Shell brings everything here in one file:
+> [About users on Minis & rootshell](docs/switching.md).
+
+<p align="center">
+<img src="docs/screens/featured.jpg" width="200" alt="Featured">&nbsp;
+<img src="docs/screens/app.jpg" width="200" alt="An app">&nbsp;
+<img src="docs/screens/my-apps.jpg" width="200" alt="My Apps">
+</p>
 
 ## Install
 
-**Before you install**, once:
+**Before you install**, once (iOS 27 or newer):
 
 1. Install [a-Shell](https://apps.apple.com/app/id1473805438) and
    [LocalDevVPN](https://apps.apple.com/app/id6755608044) from the App Store.
@@ -28,11 +36,15 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 **Install:** paste this line into a-Shell and press Return:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh
+curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
 ```
 
 Then type `baristore`. The store opens in a-Shell; pairing and sign-in follow there. While you pair, a Picture in
 Picture keeps BariStore running behind Settings and shows the code.
+
+**Coming from Open Minis or rootshell?** Make the switch file there (Options › Switch to a-Shell), then tap
+**Switching from another version?** at the bottom of the setup page: no setup, no pairing, no sign-in
+([how](docs/switching.md)).
 
 ## Use
 
@@ -74,6 +86,6 @@ running behind other apps with their Picture in Picture.
   certificate.
 
 More: [BariStore Shortcuts](docs/shortcut.md) · [How it works](docs/how-it-works.md) ·
-[Pairing in a-Shell](docs/pairing.md)
+[Pairing in a-Shell](docs/pairing.md) · [About users on Minis & rootshell](docs/switching.md)
 
 MIT licence ([LICENSE](LICENSE)). Not affiliated with Apple.

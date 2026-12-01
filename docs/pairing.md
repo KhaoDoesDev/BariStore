@@ -9,12 +9,12 @@ after another.
 The code is in `baristore/pairing/` (`flow.py` runs one pairing for the
 store's Pair task, `app.py` shows it, `page.html` draws the Picture in
 Picture). The Pairing Lab that found all this (every way tried side by side,
-checks, reports) is in this branch's history: commit `fc1d13c`,
+checks, reports) is in main's history: commit `94f8072`,
 `ashell/pairlab/`; the page that proved it (`ashell/pair.py`, `page.html`)
-up to commit `2dc00dd`.
+up to commit `4e12d4e`.
 
 ```
-curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh
+curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
 ```
 
 ## 1. What happens

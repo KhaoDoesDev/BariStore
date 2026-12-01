@@ -1,7 +1,7 @@
 """Code signing: one-pass signatures (sizes, page hashes, special slots, a
 CMS OpenSSL verifies), a whole app signed and packed and signed again, the
 icon a picture becomes, PKCS#12 with OpenSSL both ways, DER, and (with
-BARISTORE_RUST) the same IPA signed by main's Rust code for comparison."""
+BARISTORE_RUST) the same IPA signed by the Rust build (branch rootshell) for comparison."""
 
 import hashlib
 import io
@@ -188,9 +188,9 @@ class Bundles(unittest.TestCase):
         self.assertEqual(str(e.exception), "This file is not an IPA.")
         helpers.rmtree(d)
 
-    @unittest.skipUnless(helpers.RUST, "BARISTORE_RUST (main's debug build) not set")
+    @unittest.skipUnless(helpers.RUST, "BARISTORE_RUST (rootshell's debug build) not set")
     def test_same_code_pages_as_main(self):
-        """The IPA signed here and by main's Rust code (`dev sign`): the same
+        """The IPA signed here and by the Rust build (`dev sign`): the same
         bundles, and every binary's code pages hash the same past the first
         (which holds the load commands, whose signature size depends on how
         each writes its plists)."""

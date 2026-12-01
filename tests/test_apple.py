@@ -3,7 +3,7 @@
 for next (a code from the devices or by phone, hsc 409, `au=repair` for an
 Apple ID without a second factor), the second factor's ways (texts and calls
 per trusted number, the devices, again; nowhere to send one), and the
-GrandSlam client against main's Rust code (ORACLE, as in test_pairing.py).
+GrandSlam client against the Rust build's code (ORACLE, as in test_pairing.py).
 
     python3 -I tests/test_apple.py"""
 

@@ -1,5 +1,5 @@
 """Pairing on Linux: the protocol against the Rust program's own code (an
-oracle binary built from main's src/srp.rs, src/siphash.rs and
+oracle binary built from rootshell's src/srp.rs, src/siphash.rs and
 src/pairing/opack.rs: set ORACLE to it, else those tests skip), RFC vectors,
 and a whole pairing: the announcement through the ways to a stand-in for
 mDNSResponder on 127.0.0.1:5353, a mock device (tests/mock_pairing_device.py)

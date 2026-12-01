@@ -1,18 +1,34 @@
 #!/bin/sh
-# BariStore for a-Shell:
-#   curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh
+# BariStore for a-Shell (the website's install line, https://barismd.github.io/BariStore/):
+#   curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
 # Puts BariStore in Documents/.baristore/app and the `baristore` command in
 # Documents/bin (a-Shell looks for commands there). Run it again to install
 # the newest build; `baristore update` does the same from BariStore.
 #
 # a-Shell's `sh` without -c is dash, so a piped script runs as it is. No `exit`
-# (it could close a-Shell's window), no `cd` (the terminal would stay in the
-# folder it went to), no `python3 -c` (ios_system joins and splits a command's
-# arguments again). The store is not started from here: it would read this
-# pipe instead of the terminal.
+# in a-Shell (it could close a-Shell's window), no `cd` (the terminal would
+# stay in the folder it went to), no `python3 -c` (ios_system joins and splits
+# a command's arguments again). The store is not started from here: it would
+# read this pipe instead of the terminal.
+#
+# Open Minis's old line (wget -qO- <this address> | sh) and rootshell's
+# (sh -c "$(curl -fsSL <this address>)") reach this script too: BariStore is
+# no longer installed there (owner, 2026-12-01). An install there keeps
+# working and updating (1.1.3, 1.2.4, from the releases), and its Options ›
+# Switch to a-Shell brings everything here. a-Shell names itself in
+# TERM_PROGRAM, as BariStore reads it (baristore/ashell.py).
+
+if [ "$TERM_PROGRAM" != "a-Shell" ]; then
+  echo "BariStore now runs in a-Shell (free on the App Store)."
+  echo "Open a-Shell and run this line there:"
+  echo "  curl -fsSL https://barismd.github.io/BariStore/install.sh | sh"
+  echo "BariStore already on Open Minis or rootshell? It keeps working and updating."
+  echo "Its Options > Switch to a-Shell takes everything along: no setup again."
+  exit 0
+fi
 
 DOCS="$HOME/Documents"
-TARBALL="${BARISTORE_TARBALL:-https://codeload.github.com/barismd/BariStore/tar.gz/refs/heads/ashell}"
+TARBALL="${BARISTORE_TARBALL:-https://codeload.github.com/barismd/BariStore/tar.gz/refs/heads/main}"
 APP="$DOCS/.baristore/app"
 WORK="$DOCS/.baristore/install"
 

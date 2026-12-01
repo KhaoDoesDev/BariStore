@@ -1,22 +1,44 @@
-# AGENTS.md: BariStore for a-Shell (branch `ashell`)
+# AGENTS.md: BariStore (main: a-Shell)
 
 ## Goal
 
 BariStore (an app store for iPhone/iPad that signs and installs apps with a
 free Apple ID, one device, no computer) for **a-Shell** (holzschu/a-shell, App
-Store). rootshell, where BariStore 1.2.x runs, had its WebAssembly runtime
-removed by its developer in a version not yet released (owner, 2026-11-29), so
-the app may leave the App Store; a-Shell is the fallback platform.
+Store). **main is the a-Shell build since 1.3.0** (owner, 2026-12-01:
+"rootshell 1.0.18 sürümü ile WASM ve multicast'i kaldırdığı için ... ana sürüm
+a-shell olacak", "Her şey a-shell üzerine olacak"): the `ashell` branch's
+1.2.4-alpha.6, stable enough, became 1.3.0 here (the owner deletes `ashell`).
+How it works: `docs/how-it-works.md`; pairing: `docs/pairing.md`; Shortcuts:
+`docs/shortcut.md`; switching from the old platforms: `docs/switching.md`.
 
-This branch holds the whole a-Shell build, **1.2.4-alpha.6** (owner,
-2026-12-01: "1.2.4 alpha 1 olarak ashell branchına tamamlanmış ve gerektiğinde
-main'e taşınmaya hazır"; alpha.2 to alpha.6 have the fixes and wishes from
-the owner's device tests): BariStore with nothing missing and nothing different
-from main, in Python. It is ready to replace main's code when rootshell goes;
-until then only this branch is touched. How it works:
-`docs/how-it-works.md`; pairing: `docs/pairing.md`; Shortcuts:
-`docs/shortcut.md`. main's design notes: `git show main:AGENTS.md` (behaviour
-ported, not code to run).
+The other platforms (owner, 2026-12-01: "rootshell ve open minis artık
+indirilemesin, ancak hala bu platformlardan birini kullanan güncelleme
+alabilmeli"):
+
+- **rootshell**: branch `rootshell` (main's history up to 1.2.3, then
+  **1.2.4**, its last build). Rust, wasm32-wasip1; its design notes are its
+  AGENTS.md (`git show rootshell:AGENTS.md`: behaviour ported, not code to
+  run here). Its builds update from the newest release with a
+  `baristore.wasm` (v1.2.4).
+- **Open Minis**: branch `minis` (1.0.0–1.1.2, then **1.1.3**, its last
+  build). Its builds update from `releases/latest/download/baristore-aarch64`,
+  so every release made after v1.1.3 carries 1.1.3's `baristore-aarch64` and
+  `.sha256` (main's and rootshell's CI copy them from v1.1.3).
+- Neither can be installed any more: the website's install line installs in
+  a-Shell only and says where BariStore went anywhere else
+  (`docs/install.sh`); their branches' own install scripts say the same.
+- 1.1.3 and 1.2.4 change nothing else on their platforms: at every start their
+  page says **BariStore works better in a-Shell** (it keeps working; updates,
+  fixes, new features and support only in a-Shell, already the best BariStore;
+  switching is easy) with **Switch easily**, **Not now** and **Do not show
+  again** (`switch_hidden` in their settings.json), and **Options › Switch to
+  a-Shell** is always at the top of Options. It explains the switch and its
+  safety, has the user choose a password (10+ characters, typed twice), and
+  makes one file of everything (their `src/switch.rs`).
+- Here, at the bottom of setup's first page, a small **Switching from another
+  version?** takes that file (found in a-Shell's folder in Files, picked, or
+  pasted) and its password, and the store goes on where the old one was: no
+  setup, pairing or sign-in (`switch.py`, below).
 
 ## Decisions (owner)
 
@@ -45,22 +67,70 @@ ported, not code to run).
   WebKit pauses the video when a-Shell leaves the front (owner, alpha.1): the
   page plays it again (a muted video needs no tap); when iOS closes the
   Picture in Picture, the task sheet offers to show it again.
-- Installed with one line (owner: "tek curl | sh linki"):
-  `curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/ashell/install.sh | sh`.
-  The code in `~/Documents/.baristore/app` (`$HOME` cannot be written in
-  a-Shell), the command in `~/Documents/bin/baristore`; no `cd`, no `exit`, no
-  `python3 -c` in the script (§ a-Shell). The script does not start the store
-  (it would read the pipe, not the terminal): it says to type `baristore`.
-- README is a-Shell's on this branch since 1.2.4-alpha.2 (owner, 2026-12-01:
-  "Readme'yi de yaz a-Shell'e göre"; before that it was main's, untouched).
+- Installed with one line (owner, 2026-12-01):
+  `curl -fsSL https://barismd.github.io/BariStore/install.sh | sh`
+  (`docs/install.sh`, the website's). The code in `~/Documents/.baristore/app`
+  (`$HOME` cannot be written in a-Shell), the command in
+  `~/Documents/bin/baristore`; no `cd`, no `exit` in a-Shell, no `python3 -c`
+  in the script (§ a-Shell). The script does not start the store (it would
+  read the pipe, not the terminal): it says to type `baristore`. It installs
+  only where `TERM_PROGRAM` is `a-Shell` (as `ashell.py` tells a-Shell);
+  Open Minis's old line (`wget -qO- … | sh`) and rootshell's (`sh -c "$(curl
+  …)"`) reach the same address and get a message instead. `baristore update`
+  takes main's tarball (`BRANCH`). Builds of the `ashell` branch (1.2.4-alpha)
+  update from that branch while it exists; the install line moves them here.
+- **The switch file** (`switch.py`; owner, 2026-12-01: everything "şifreli ve
+  güvenli bir şekilde bir dosyanın içine", the password chosen by the user,
+  every security warning, "sorunsuz çalışacağına kesin emin ol"): UTF-8 JSON
+  `{"baristore_switch": 1, "kdf": "pbkdf2-sha256", "iterations": 600000,
+  "salt", "nonce", "data"}`, `data` AES-256-GCM (AAD `BariStore switch 1`) of
+  a JSON payload `{"from", "version", "made", "files": {name: b64}}` under
+  PBKDF2-HMAC-SHA256 of the password (UTF-8; the pages send it in NFC). The
+  old builds keep the same files under the same names and formats as this
+  one, so they come as they are: account.plist, anisette-*.plist,
+  anisette-server, team, signing-key.der, pairing.plist, host-uuid,
+  device-port, installed.json (IPA paths made this store's), sources.json,
+  defaults-seen, settings.json (known keys only), the user's app icons and
+  the cached icons of apps added from an IPA. IPAs stay behind (an app from a
+  source downloads its IPA again when it must be signed again; one added
+  from a file asks for it then). Nothing is written until the file opened
+  and every file this store reads was checked; then this store's own files
+  of those kinds (and an enterprise certificate) are replaced and setup is
+  done. A file taken from a-Shell's folder is deleted once it worked. A JSON
+  file because Safari's and Minis's share sheets and Files take it as it is;
+  "Copy it instead" and "Paste it" when no share sheet opens.
+- README and website are a-Shell's (owner, 2026-12-01): "About users on
+  Minis & rootshell" (docs/switching.md) replaces "About users on Open
+  Minis", under the hero's Install button and in README's note; the
+  screenshots are the a-Shell page's (Playwright on a running store with the
+  real catalog, 390×844 at 2x; the picks and App IDs filled in, as GitHub's
+  API and Apple cannot be reached from where they were made).
+  The website's Shortcuts (owner, 2026-12-01: "about shortcuts diye
+  tıklayınca açılan bir menü olsun seçilerek hangi shortcut olduğu
+  seçilsin"): an **About Shortcuts** button opens a menu of the four
+  (BariStore on the Home Screen, Refresh all, Refresh by itself, Open an app
+  with JIT); the one picked shows below it with its steps, Open Shortcuts and
+  its part of docs/shortcut.md. The install step's button and the nav's
+  Shortcuts open that menu.
 - The pairing code is made when the device sends pair-setup M1 and shown in
   Picture in Picture (a-Shell cannot post notifications) and on the page.
-- The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in this
-  branch's history (`fc1d13c`, `ashell/pairlab/`); the pairing tool that
-  followed it (`ashell/pair.py`) up to `2dc00dd`. Its pairing record
+- The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in
+  main's history (`94f8072`, `ashell/pairlab/`); the pairing tool that
+  followed it (`ashell/pair.py`) up to `4e12d4e`. Its pairing record
   (`~/Documents/BariStore/data/pairing.plist`) is taken over at the first start.
 - Commits are the owner's (barismd) with Claude as co-author. Code, comments,
-  commits in English; the owner talks Turkish.
+  commits in English; the owner talks Turkish. **No chat links in commits**
+  (owner, 2026-12-01: "commite sohbet geçmişinin linki koyulmasın ... bi daha
+  da koyulmasın"): a commit message ends with `Co-Authored-By` only, never a
+  `Claude-Session:` line. The links were taken out of every earlier commit of
+  main, rootshell and minis then (messages only: trees, authors and dates
+  the same; SHAs and the v1.0.1–v1.2.3 tags changed).
+- Releases (CI, `.github/workflows/release.yml`): a push to main that
+  changes `baristore/` publishes `v<VERSION>` (a stable one as the latest
+  release) with 1.1.3's `baristore-aarch64` and `.sha256` from v1.1.3, for
+  Open Minis's updates; no `baristore.wasm`, so rootshell's builds stay on
+  v1.2.4. a-Shell's builds do not need the releases (they update from the
+  branch).
 - The page and messages say "device", never "iPhone" (main's rule).
 - Device tests come in batches the owner runs; keep their effort low.
 - Messages short and plain (owner, 2026-12-01: "kısa ve öz olmalı. Lazımda
@@ -97,7 +167,7 @@ ported, not code to run).
   what floats (tab bar, sheets, toast); OLED black option. The logo is
   `logo.png` (rendered from `logo.svg`, which stays as its source).
 
-## From main 1.2.x (ported) and what stayed rootshell's
+## From rootshell's 1.2.x (ported) and what stayed rootshell's
 
 Ported (not in Open Minis 1.1.2): the second factor's ways (each trusted number
 texted or called, the devices, again; a 412 naming the number Apple has;
@@ -225,27 +295,51 @@ stopping a-Shell), `update.py`, `store.py`, `install.py`, `icons.py`,
 `apple/` (anisette, GrandSlam, developer portal); `sign/` (code signature,
 bundles, zip, PKCS#12); `device/` (RemotePairing, TLS-PSK, TCP, RemoteXPC,
 session, services, JIT); `pairing/` (the pairable host, its ways, the Pair
-flow); `certs/`, `logo.svg`. `install.sh` (at the root) the install line's
-script. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`.
+flow); `switch.py` (a switch file from Open Minis or rootshell); `certs/`,
+`logo.svg`. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`: the
+website (`index.html`, `logo.png`, `screens/`, `install.sh` the install
+line's script) and the guides. `.github/workflows/release.yml`: tests, then
+the release.
 
 ## Rules
 
 - Every test passes on Linux, with a-Shell's `cryptography` 3.4.8 too:
   `for t in tests/test_*.py; do python3 -I "$t"; done`. With `ORACLE=<binary>`
-  SRP, SipHash and OPACK are checked against main's Rust code: copy them, then
+  SRP, SipHash and OPACK are checked against the Rust build's code: copy them, then
   build `tests/peers/oracle`:
-  `mkdir -p tests/peers/oracle/main-src && for f in srp.rs siphash.rs pairing/opack.rs; do git show main:src/$f > tests/peers/oracle/main-src/$(basename $f); done && (cd tests/peers/oracle && cargo build --release)`.
+  `mkdir -p tests/peers/oracle/main-src && for f in srp.rs siphash.rs pairing/opack.rs; do git show rootshell:src/$f > tests/peers/oracle/main-src/$(basename $f); done && (cd tests/peers/oracle && cargo build --release)`.
   `SMOLPEER=<binary>` (`tests/peers/smolpeer`, `cargo build --release`) runs
-  the TCP stack against smoltcp; `BARISTORE_RUST=<main's baristore, native>`
-  compares signatures page for page. Check the page (every sheet, the Picture
+  the TCP stack against smoltcp; `BARISTORE_RUST=<rootshell's baristore, native>`
+  compares signatures page for page. `SWITCH_FILE=<a file 1.2.4 or 1.1.3
+  made> SWITCH_PASSWORD=<its password>` opens and checks a real switch file
+  (test_switch.py): make one with their store natively (`cargo build`,
+  `HOME=<a home> target/debug/baristore`, then the page's Switch to a-Shell or
+  `/api/action` `switch_export`). Check the page (every sheet, the Picture
   in Picture faces, Reconnecting…) in Chromium after changing it.
-- No dead code, no extra files. Only what a-Shell needs lives on this branch.
+- No dead code, no extra files. Only what a-Shell needs lives on main.
 - Never commit secrets, pairing records, keys, profiles or IPAs.
 - Bump `VERSION` in `baristore/__init__.py` on every functional change: the
-  installed stores update to what this branch's `__init__.py` says.
+  installed stores update to what main's `__init__.py` says.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+Untested on device (1.3.0): the switch from Open Minis 1.1.3 and rootshell
+1.2.4 (their notice and Switch to a-Shell, the file saved through Safari's or
+Minis's share sheet or copied, found in a-Shell's folder, picked or pasted in
+a-Shell's web view); the install line refusing in Open Minis and rootshell.
+Linux-verified (2026-12-01): a home written by the Rust builds' own writers
+(Apple ID session, anisette identity, pairing, host UUID, port, signing key,
+three apps with App IDs, a custom icon and an added IPA's icon, sources,
+settings, and what must not go), the file made by rootshell's running store
+(natively and as WebAssembly in rootshell's worker, the page answering
+meanwhile) and by Open Minis's (natively), taken by this store through its
+page's route, every file read back by this build's own readers; a wrong
+password, a changed file and another file change nothing; all with
+`cryptography` 3.4.8 too; the three pages in Playwright (notice, Not now, Do
+not show again, Options, the password checks, Save shared or downloaded, Copy
+it instead; Switching from another version? with a found, a picked and a
+pasted file).
 
 Most of 1.2.4-alpha.2 seen working by the owner ("çoğu şey ok"). Seen working
 (1.2.4-alpha.1, their device, iPhone14,5): the
