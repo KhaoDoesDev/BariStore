@@ -80,9 +80,9 @@ the page shows its steps and asks its questions (a code, a choice) in sheets, an
 - **Quit:** Options › Quit BariStore, or `quit` typed in its window (the terminal button at the top left of
   a-Shell's browser goes back to it); `log` prints the log. An empty line does nothing: a Shortcut can send one
   after its command.
-- **Typed again** (another window, or the Shortcut, which opens one when a command already runs), `baristore`
-  only shows the running store's page. `~/Documents/.baristore/running` says where it answers, and the next run
-  answers there too: a page left open, or one a-Shell restores after iOS ended it, finds it again.
+- **Typed again** (in another window, or from the Shortcut), `baristore` only shows the running store's page.
+  `~/Documents/.baristore/running` says where it answers, and the next run answers there too: a page left open, or
+  one a-Shell restores after iOS ended it, finds it again.
 - **The listener is made again** when it stops answering (iOS takes a suspended app's sockets): the store asks its
   own address every 3 s, and two misses in a row make a new listener on the same port. A check that hung counts
   as a miss, not as a suspension. The page shows "Reconnecting…" meanwhile and goes on by itself.

@@ -11,12 +11,12 @@ The store runs in the a-Shell window it was started in and shows its page
 in that window's own web view (`internalbrowser`). Typed in that window
 while it runs: `quit` quits, `log` prints the log. An empty line does
 nothing: a Shortcut's Execute Command can send one after the command
-(owner, 1.2.4-alpha.1: the store quit the moment it started). A `baristore` run in
-another window (a Shortcut opens one when a command already runs) finds the
-running store and shows its page there; `baristore refresh` asks it to
-refresh. As Open Minis's supervisor did, the store makes its page's listener
-again when iOS took it (web.py), and starts again into a new build after an
-update, at the same address (the page reloads by itself)."""
+(owner, 1.2.4-alpha.1: the store quit the moment it started). A `baristore`
+run again (another window, a Shortcut) finds the running store and shows its
+page there; `baristore refresh` asks it to refresh. As Open Minis's
+supervisor did, the store makes its page's listener again when iOS took it
+(web.py), and starts again into a new build after an update, at the same
+address (the page reloads by itself)."""
 
 import os
 import queue

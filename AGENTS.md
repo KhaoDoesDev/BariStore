@@ -135,8 +135,16 @@ alabilmeli"):
   LocalDevVPN's in the same sentence, nothing about sizes or reading one
   for the other; nothing said twice (README's switching note is only the
   one at the top); README's Use points to docs/shortcut.md; What it does
-  says "Enterprise certificate support" (it signs alongside an Apple ID,
-  not instead of one).
+  says an enterprise certificate signs instead of an Apple ID (owner,
+  2026-12-02), as setup offers it; the website too.
+- The website and README do not repeat what setup shows (owner, 2026-12-02:
+  "Bu zaten içerideki aşamalarda yazıyor ne gerek var"): Install is get the
+  apps, paste the line, type `baristore`; Developer Mode, LocalDevVPN, Local
+  Network, pairing and sign-in are setup's. The website is plain, interactive
+  and whole (owner: "ai durmayan ama interaktif ... sade karmaşık olmayan"):
+  a phone whose screens a tab or a swipe changes, four facts, the features as
+  one list, the install steps, the Shortcuts cards, safety and questions;
+  light and dark, phone to desktop; nothing missed, nothing drowned in text.
 - Shortcuts that start at once wait for LocalDevVPN (owner, 2026-12-01):
   Refresh all and Open an app with JIT are Connect LocalDevVPN, Wait 3
   seconds, then Execute Command (docs/shortcut.md, the website, the page's
@@ -297,9 +305,9 @@ successful try; pairing without it is untested.
   same folder each their way, so paths are compared resolved (alpha.1 and
   alpha.2 could not update themselves from the page: "BariStore runs from
   /var/mobile/…, not from its install"; the install line updates them).
-- Shortcuts' Execute Command runs a command that is not one of a-Shell's
-  "local" ones in the app (it comes to the front); when a command already runs
-  in the window, a-Shell opens another window for it.
+- Shortcuts' Execute Command with "Open the app: Yes" opens a-Shell. That
+  a-Shell opens another window when a command already runs is wrong (owner,
+  2026-12-02): nothing says so.
 - Python 3.13 with every socket option, threads, `http.server`, `ssl`,
   `ctypes`; `cryptography` 3.4.8 built without Rust (only its OpenSSL
   bindings: no API newer than 3.4) and Pillow. Two Python interpreters can run

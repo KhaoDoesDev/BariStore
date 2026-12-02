@@ -12,8 +12,7 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 
 > [!NOTE]
 > BariStore runs in [a-Shell](https://apps.apple.com/app/id1473805438) or
-> [a-Shell mini](https://apps.apple.com/app/id1543537943). Using it in Open Minis or rootshell? It keeps working,
-> and Options › Switch to a-Shell brings everything here in one file:
+> [a-Shell mini](https://apps.apple.com/app/id1543537943). Coming from Open Minis or rootshell?
 > [About users on Minis & rootshell](docs/switching.md).
 
 <p align="center">
@@ -24,31 +23,20 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 
 ## Install
 
-**Before you install**, once (iOS 27 or newer):
+On an iPhone or iPad with iOS 27 or newer:
 
-1. Install [a-Shell](https://apps.apple.com/app/id1473805438) or
+1. Get [a-Shell](https://apps.apple.com/app/id1473805438) or
    [a-Shell mini](https://apps.apple.com/app/id1543537943), and
    [LocalDevVPN](https://apps.apple.com/app/id6755608044), from the App Store.
-2. **Developer Mode: On** (Settings › Privacy & Security › Developer Mode, then Restart). Not listed? It appears
-   once BariStore starts pairing.
-3. **LocalDevVPN:** on Wi-Fi, open it and tap **Connect**.
-4. **Local Network:** tap **Allow** when a-Shell asks (BariStore asks before pairing; turned down: Settings ›
-   Privacy & Security › Local Network › a-Shell).
+2. Paste this line into a-Shell:
 
-**Install:** paste this line into a-Shell and press Return:
+   ```sh
+   curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
+   ```
 
-```sh
-curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
-```
-
-Then type `baristore`. The store opens in a-Shell; pairing and sign-in follow there. While you pair, a Picture in
-Picture keeps BariStore running behind Settings and shows the code.
+3. Type `baristore`. The store opens and guides you through the rest.
 
 ## Use
-
-> [!TIP]
-> **Shortcuts make it one tap:** BariStore on the Home Screen, Refresh all (in the background, every day if you
-> like) and Open an app with JIT. [How to make them](docs/shortcut.md).
 
 | Command | |
 |---|---|
@@ -58,14 +46,14 @@ Picture keeps BariStore running behind Settings and shows the code.
 | `baristore update` | Updates BariStore. |
 | `baristore log` | Prints the log, to share when something goes wrong. |
 
-BariStore runs in its a-Shell window until you quit it (Options › Quit BariStore, or type `quit` there). Keep
-a-Shell open while it works: iOS stops a-Shell in the background. Pairing and Install to LiveContainer keep it
-running behind other apps with their Picture in Picture.
+Keep a-Shell open while BariStore works: iOS stops it in the background.
+[Shortcuts](docs/shortcut.md) make it one tap: BariStore on the Home Screen, Refresh all (every day by itself, if
+you like) and Open an app with JIT.
 
 ## What it does
 
 - **No computer, no second device:** pairing, signing and installing happen on the iPhone or iPad itself.
-- **None of your 3 app slots:** it runs inside a-Shell or a-Shell mini, App Store apps.
+- **All 3 app slots stay yours:** BariStore runs inside a-Shell or a-Shell mini.
 - **Refresh in seconds:** only the profiles are renewed, nothing is signed or uploaded again.
 - **JIT with one tap** for emulators and other JIT apps, inside LiveContainer too.
 - **Sources and updates:** app sources, any IPA from Files, one-tap updates, beta tracks per app.
@@ -74,7 +62,7 @@ running behind other apps with their Picture in Picture.
 - **LiveContainer:** send an app or an IPA straight into it; LiveContainer2 and LiveContainer3 run more apps at
   once.
 - **iPhone and iPad with one Apple ID:** export the certificate on one, import it on the other.
-- **Enterprise certificate support.**
+- **Enterprise certificates:** sign with a .p12 and its profile instead of an Apple ID.
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
   certificate.
 
