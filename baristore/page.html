@@ -372,7 +372,8 @@ function hydrate(root) {
   if (more) moreObserver.observe(more);
 }
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many || one + "s"}`; }
-/** "6 days, 4 hours left", in short "6 days left" (My Apps' row: one line), and its colour; null without an expiry. */
+/** "6 days, 4 hours left", in short "7 days left" (My Apps' row: one line; days rounded, so a fresh 7-day
+ *  app says 7), and its colour; null without an expiry. */
 function timeLeft(expires) {
   if (!expires) return null;
   const ms = expires * 1000 - Date.now();
@@ -380,15 +381,14 @@ function timeLeft(expires) {
   const hours = Math.floor(ms / 3600000), days = Math.floor(hours / 24), rest = hours % 24;
   const text = days && rest ? `${plural(days, "day")}, ${plural(rest, "hour")} left`
     : days ? `${plural(days, "day")} left` : hours ? `${plural(hours, "hour")} left` : "Less than an hour left";
-  const short = days ? `${plural(days, "day")} left` : hours ? `${plural(hours, "hour")} left` : "Under an hour left";
+  const short = days ? `${plural(Math.round(ms / 86400000), "day")} left` : hours ? `${plural(hours, "hour")} left` : "Under an hour left";
   return { text, short, cls: days < 1 ? "bad" : days < 3 ? "warn" : "good" };
 }
 function dateText(unix, year) {
   return unix ? new Date(unix * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) }) : "";
 }
 /** A free Apple ID's team (10 App IDs a week, 7-day apps, 3 apps on a device); a paid one has none of these
- *  limits. Unknown until BariStore asked Apple: free. */
-/** A free Apple ID signs (its limits shown): not with an enterprise certificate, which signs instead. */
+ *  limits. Unknown until BariStore asked Apple: free. Not while an enterprise certificate signs instead. */
 function freeTeam() { return !S.setup.enterprise && S.setup.free !== false; }
 /** Apps that read BariStore's pairing file (install.rs reads_pairing_file). */
 const PAIRING_KINDS = ["sidestore", "altstore", "livecontainer+sidestore", "stikdebug"];
@@ -1226,7 +1226,8 @@ function updatesSheet() {
   const ups = S.updates || [];
   const rows = ups.map((u) => `<div class="row">${iconHtml({ name: u.name, icon_url: u.icon_url })}
       <div class="grow"><div class="ell" style="font-weight:600">${esc(u.name)}</div>
-      <div class="ell muted small">${(u.from || "").length + u.to.length > 22 ? esc(u.to) : `${esc(u.from || "?")} → ${esc(u.to)}`}</div></div>
+      <div class="ell small" style="font-weight:600;color:var(--accent)">${esc(u.to)}</div>
+      <div class="ell muted small">Now ${esc(u.from || "?")}</div></div>
       <button class="pill" data-id="${esc(u.bundle_id)}" data-name="${esc(u.name)}" onclick="closeSheet();act('update_app',{bundle_id:this.dataset.id,name:this.dataset.name})">Update</button></div>`).join("");
   const self = S.self_update ? `<div class="row"><img src="logo.png" alt="" width="56" height="56" style="border-radius:14px">
       <div class="grow"><div style="font-weight:600">BariStore</div><div class="muted small">A newer build is out (${esc(S.version)} now)</div></div>
@@ -1277,13 +1278,16 @@ function appMenuSheet(id) {
   const tracks = offered.length > 1 ? offered.map((v) => v.channel) : [];
   const trackSeg = tracks.map((c) => `<button class="${c === i.channel || (stable(c) && stable(i.channel)) ? "on" : ""}" data-id="${esc(id)}" data-c="${esc(c)}"
       onclick="setChannel(this.dataset.id, this.dataset.c)">${stable(c) ? "Off" : esc(c[0].toUpperCase() + c.slice(1))}</button>`).join("");
+  // JIT at the top, by the name; its script stays below.
   return {
-    title: i.name,
+    head: `<h2 class="ell">${esc(i.name)}</h2><button class="pill" data-id="${esc(id)}" data-name="${esc(i.name)}"
+      onclick="closeSheet();act('jit',{bundle_id:this.dataset.id,name:this.dataset.name})">JIT</button>`,
     body: `${tracks.length ? `<h2>Beta updates</h2><div class="seg">${trackSeg}</div>
       <div class="small muted">Updates offers the newest build of the chosen track. Off: stable releases only.</div>` : ""}
       <h2>About this app</h2><div class="card">
         ${line("Version", esc(i.version || "–"))}
-        ${line("Expires", left ? `${esc(dateText(i.expires))} (${left.text.toLowerCase()})` : "–")}
+        ${line("Expires", left ? `${esc(new Date(i.expires * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}
+          <div class="muted">${left.text}</div>` : "–")}
         ${line("Increased Memory Limit", esc(memory))}
         ${line("Extensions", i.options.remove_extensions ? "Removed" : "Kept")}
         ${line("Installed from", i.source_url ? "Store" : "Added IPA")}
@@ -1296,7 +1300,6 @@ function appMenuSheet(id) {
       </div>
       <div class="card">
         <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('refresh',{bundle_id:this.dataset.id,name:this.dataset.name})">Refresh</button></div>
-        <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('jit',{bundle_id:this.dataset.id,name:this.dataset.name})">Open with JIT</button></div>
         ${jitScriptRow(i)}
         ${lc ? `<div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('lc_certificate',{bundle_id:this.dataset.id,name:this.dataset.name})">Give it the certificate</button></div>` : ""}
         ${PAIRING_KINDS.includes(i.kind) ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="closeSheet();act('place_pairing',{bundle_id:this.dataset.id})">Give it the pairing file again</button></div>` : ""}

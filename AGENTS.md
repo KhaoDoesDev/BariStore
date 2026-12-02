@@ -188,8 +188,12 @@ alabilmeli"):
   per app in My Apps; `baristore openjit APP [script]` for Shortcuts, which
   starts the app at once (no page, no Picture in Picture).
 - My Apps' row is the name, the version and the time left in short ("6 days
-  left", one line); the rest is in its ••• (owner, 2026-12-02: "No
-  extensions" there, and the time left wrapping, were too much).
+  left", one line; days rounded, so a fresh 7-day app says 7); the rest is in
+  its •••, with the expiry's date, hour and the days and hours left, and JIT
+  as a button by the name at its top (its script stays below) (owner,
+  2026-12-02: "No extensions" there, and the time left wrapping, were too
+  much). Updates shows the new version, then the one installed ("Now …"):
+  "old → new" in one line was cut before the new one.
 - A tab's view rises in once; a redraw (a toggle in Options) does not play
   it again (owner, 1.3.1: the screen jumped up and down).
 - The tab bar's lens can be held and slid to another tab; sheets slide out
