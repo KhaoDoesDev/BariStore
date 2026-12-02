@@ -187,6 +187,9 @@ alabilmeli"):
   owner's report: Henge and AetherPS4 in LiveContainer had no JIT), a script
   per app in My Apps; `baristore openjit APP [script]` for Shortcuts, which
   starts the app at once (no page, no Picture in Picture).
+- My Apps' row is the name, the version and the time left in short ("6 days
+  left", one line); the rest is in its ••• (owner, 2026-12-02: "No
+  extensions" there, and the time left wrapping, were too much).
 - A tab's view rises in once; a redraw (a toggle in Options) does not play
   it again (owner, 1.3.1: the screen jumped up and down).
 - The tab bar's lens can be held and slid to another tab; sheets slide out

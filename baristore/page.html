@@ -372,22 +372,24 @@ function hydrate(root) {
   if (more) moreObserver.observe(more);
 }
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many || one + "s"}`; }
-/** "6 days, 4 hours left" and its colour; null without an expiry. */
+/** "6 days, 4 hours left", in short "6 days left" (My Apps' row: one line), and its colour; null without an expiry. */
 function timeLeft(expires) {
   if (!expires) return null;
   const ms = expires * 1000 - Date.now();
-  if (ms <= 0) return { text: "Expired", cls: "bad" };
+  if (ms <= 0) return { text: "Expired", short: "Expired", cls: "bad" };
   const hours = Math.floor(ms / 3600000), days = Math.floor(hours / 24), rest = hours % 24;
   const text = days && rest ? `${plural(days, "day")}, ${plural(rest, "hour")} left`
     : days ? `${plural(days, "day")} left` : hours ? `${plural(hours, "hour")} left` : "Less than an hour left";
-  return { text, cls: days < 1 ? "bad" : days < 3 ? "warn" : "good" };
+  const short = days ? `${plural(days, "day")} left` : hours ? `${plural(hours, "hour")} left` : "Under an hour left";
+  return { text, short, cls: days < 1 ? "bad" : days < 3 ? "warn" : "good" };
 }
 function dateText(unix, year) {
   return unix ? new Date(unix * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) }) : "";
 }
 /** A free Apple ID's team (10 App IDs a week, 7-day apps, 3 apps on a device); a paid one has none of these
  *  limits. Unknown until BariStore asked Apple: free. */
-function freeTeam() { return S.setup.free !== false; }
+/** A free Apple ID signs (its limits shown): not with an enterprise certificate, which signs instead. */
+function freeTeam() { return !S.setup.enterprise && S.setup.free !== false; }
 /** Apps that read BariStore's pairing file (install.rs reads_pairing_file). */
 const PAIRING_KINDS = ["sidestore", "altstore", "livecontainer+sidestore", "stikdebug"];
 const tabIcons = {
@@ -1206,8 +1208,7 @@ function myAppsView() {
     const left = timeLeft(i.expires);
     return `<div class="row">${iconHtml(i)}<div class="grow"><div class="ell" style="font-weight:600">${esc(i.name)}</div>
       <div class="ell muted small">${esc(i.version)}</div>
-      ${left ? `<div class="left ${left.cls}">${left.text}</div>` : ""}
-      ${i.options.remove_extensions ? '<div class="chips"><span class="chip">No extensions</span></div>' : ""}</div>
+      ${left ? `<div class="ell left ${left.cls}">${left.short}</div>` : ""}</div>
       <button class="pill" data-id="${esc(i.bundle_id)}" data-name="${esc(i.name)}" onclick="act('refresh',{bundle_id:this.dataset.id,name:this.dataset.name})">Refresh</button>
       <button class="pill quiet" data-id="${esc(i.bundle_id)}" onclick="openSheet({kind:'appmenu',id:this.dataset.id})" aria-label="More">•••</button></div>`;
   }).join("");
