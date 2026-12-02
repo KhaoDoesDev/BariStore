@@ -1268,8 +1268,11 @@ function appMenuSheet(id) {
   const i = (S.installed || []).find((x) => x.bundle_id === id) || { name: id, bundle_id: id, options: {}, ids: {} };
   const left = timeLeft(i.expires);
   const lc = i.kind === "livecontainer" || i.kind === "livecontainer+sidestore";
-  // increased_memory: in the app as signed; options: what its next signing asks Apple for.
-  const memory = i.increased_memory ? "On" : i.options.increased_memory ? "Asked for: comes with its next signing" : "Off";
+  // increased_memory: in the app as signed; options: what its next signing asks Apple for. Not in its signature
+  // with its IPA here: Turn on signs it again now (asked before, Apple may not have added it, or that signing
+  // failed). An enterprise profile has it or not: signing again changes nothing.
+  const memory = i.increased_memory ? "On" : i.options.increased_memory && !i.ipa ? "Asked for: comes with its next signing" : "Off";
+  const memoryButton = !i.increased_memory && !S.setup.enterprise && (i.ipa || !i.options.increased_memory);
   const line = (k, v) => `<div class="row"><div class="grow muted">${k}</div><div style="text-align:right;max-width:65%;word-break:break-all" class="small">${v}</div></div>`;
   const ids = Object.values(i.ids || {});
   // Its source's tracks (stable, nightly, alpha…), when it has more than one.
@@ -1294,7 +1297,7 @@ function appMenuSheet(id) {
         ${line(ids.length > 1 ? "App IDs" : "App ID", (ids.length ? ids : [i.bundle_id]).map(esc).join("<br>"))}
       </div>
       <div class="card">
-        ${i.increased_memory || i.options.increased_memory ? "" : `<div class="row"><button class="link" data-id="${esc(id)}" onclick="turnOnMemory(this.dataset.id)">Turn on Increased Memory Limit</button></div>`}
+        ${memoryButton ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="turnOnMemory(this.dataset.id)">Turn on Increased Memory Limit</button></div>` : ""}
         <div class="row"><button class="link" data-id="${esc(id)}" onclick="changeIcon(this.dataset.id)">Change icon</button></div>
         ${i.custom_icon || i.options.icon ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="changeApp(this.dataset.id, { icon: '' }, 'its own icon')">Use its own icon again</button></div>` : ""}
       </div>
