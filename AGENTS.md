@@ -145,6 +145,8 @@ alabilmeli"):
   a phone whose screens a tab or a swipe changes, four facts, the features as
   one list, the install steps, the Shortcuts cards, safety and questions;
   light and dark, phone to desktop; nothing missed, nothing drowned in text.
+- The page's Options › About › Shortcuts is the website's (owner,
+  2026-12-02): buttons side by side above cards that scroll sideways.
 - Shortcuts that start at once wait for LocalDevVPN (owner, 2026-12-01):
   Refresh all and Open an app with JIT are Connect LocalDevVPN, Wait 3
   seconds, then Execute Command (docs/shortcut.md, the website, the page's
@@ -185,6 +187,8 @@ alabilmeli"):
   owner's report: Henge and AetherPS4 in LiveContainer had no JIT), a script
   per app in My Apps; `baristore openjit APP [script]` for Shortcuts, which
   starts the app at once (no page, no Picture in Picture).
+- A tab's view rises in once; a redraw (a toggle in Options) does not play
+  it again (owner, 1.3.1: the screen jumped up and down).
 - The tab bar's lens can be held and slid to another tab; sheets slide out
   as they slid in (owner, alpha.2). The lens only translates; its look grows
   on a layer inside it (a scale on it scaled its slide: it overran the bar's
@@ -201,7 +205,11 @@ alabilmeli"):
   frameworks or intents), with the installed LiveContainer's app group;
   `Options.copy` keeps it for updates and refreshes.
 - An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
-  Apple ID (owner, 2026-12-01), `enterprise.py`.
+  Apple ID (owner, 2026-12-01), `enterprise.py`. A profile for one App ID
+  signs one app (iOS keeps one app per identifier): an install that would
+  replace another app under it asks first, as it gets that app's data, and
+  Options says "one app"; a `TEAM.prefix.*` profile gives identifiers under
+  its prefix (1.3.2).
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
   what floats (tab bar, sheets, toast); OLED black option. The logo is
   `logo.png` (rendered from `logo.svg`, which stays as its source).
@@ -363,6 +371,13 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+Fixed in 1.3.2 (a user's report and log on 1.3.1, 2026-12-02: with an
+enterprise certificate a second app deleted the first): their profile was for
+one App ID (`app.coyote3037.pomegranate5963`), so every app took it and each
+install replaced the last one, its data included, without a word. Not
+fixable for such a profile (a `TEAM.*` one installs any number of apps); the
+install now asks first. Untested on device.
 
 Fixed in 1.3.1 (two users' reports on 1.3.0, 2026-12-01: "sending code to
 text and getting this error", "BariStore failed: TypeError: 'Headers' object

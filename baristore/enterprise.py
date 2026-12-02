@@ -39,6 +39,11 @@ class Enterprise:
         self.name = der.name_value(self.info.subject, "2.5.4.3") or "certificate"
         self.serial = self.info.serial.hex()
 
+    def one_app(self):
+        """A profile for one App ID (not `TEAM.*` or `TEAM.prefix.*`) signs
+        one app: iOS keeps one app per identifier."""
+        return not self.app_id.endswith("*")
+
     def json(self):
         return {"name": self.name, "team": self.team, "team_name": self.team_name, "app_id": self.app_id,
                 "expires": min(x for x in (self.expires, self.info.not_after) if x) if self.expires else 0}
@@ -104,13 +109,31 @@ def forget():
     state.remove_tree(state.path(DIR))
 
 
+def replaced(ent, original_id, entries, list_apps):
+    """The app an install of `original_id` would replace on the device (its
+    place and its data), by name, or None: with a profile for one App ID,
+    the one under it unless BariStore installed it from the same app.
+    `list_apps` lists the device's apps (services.installed_apps)."""
+    if not ent.one_app():
+        return None
+    there = next((a for a in list_apps() if a.get("CFBundleIdentifier") == ent.app_id), None)
+    if there is None:
+        return None
+    known = next((e for e in entries if e.bundle_id == ent.app_id), None)
+    if known is not None:
+        return None if known.original_id == original_id else known.name
+    name = there.get("CFBundleDisplayName") or there.get("CFBundleName")
+    return name if isinstance(name, str) and name else ent.app_id
+
+
 def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
     """install.prepare_and_sign for the enterprise certificate: the same
     reading and signing, every bundle with the one profile and its
     entitlements. A profile for `TEAM.*` takes BariStore's usual identifiers
-    (the original with the team appended, so no store app is replaced); one
-    for a single App ID gives the app that identifier, and its extensions,
-    which that profile cannot sign, are removed."""
+    (the original with the team appended, so no store app is replaced), one
+    for `TEAM.prefix.*` the same under its prefix; one for a single App ID
+    gives the app that identifier (`replaced` says which app goes), and its
+    extensions, which that profile cannot sign, are removed."""
     from . import install
     status("Reading the app")
     shown = [-1]
@@ -122,8 +145,7 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
             progress("Reading the app", pct)
 
     ipa = bundle.Ipa(ipa_path, reading)
-    wildcard = ent.app_id.endswith("*")
-    if opts.remove_extensions or not wildcard:
+    if opts.remove_extensions or ent.one_app():
         log("install: removed %d extension files" % ipa.drop_extensions())
     if opts.copy:
         bundle.livecontainer_copy(ipa, opts.copy, ent.team)
@@ -137,12 +159,12 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
         except ValueError as e:
             raise install.InstallError("the icon cannot be used: %s" % e)
     apps = sorted((b for b in ipa.bundles() if b.kind != bundle.FRAMEWORK), key=lambda b: b.depth())
-    if not wildcard:
+    if ent.one_app():
         main_new = ent.app_id
-    elif previous:
+    elif previous and (previous[1].get(main.dir) or previous[0]).startswith(ent.app_id[:-1]):
         main_new = previous[1].get(main.dir) or previous[0]
     else:
-        main_new = install.new_identifier(main.id, ent.team)
+        main_new = ent.app_id[:-1] + install.new_identifier(main.id, ent.team)
     ids = install.identifiers(apps, main, main_new, previous[1] if previous else None)
     plan_bundles = {}
     for b in apps:
