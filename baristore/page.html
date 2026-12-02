@@ -28,9 +28,24 @@ select.pick { appearance: none; -webkit-appearance: none; font: inherit; font-si
   border: 0; border-radius: 999px; padding: 6px 12px; max-width: 48%; font-weight: 600; }
 .cmd { display: flex; align-items: center; gap: 8px; background: var(--chip); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
 .cmd code { flex: 1; min-width: 0; font: 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
-.nav-row + .nav-row { border-top: 1px solid var(--line); }
-.nav-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; width: 100%; text-align: left; }
-.nav-row .chev { color: var(--muted); font-size: 20px; }
+/* Options › About › Shortcuts, as on the website: buttons side by side pick a card; the cards scroll sideways, snapping */
+.sctabs, .sccards { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.sctabs::-webkit-scrollbar, .sccards::-webkit-scrollbar { display: none; }
+.sctabs { gap: 8px; margin-top: 10px; }
+.sctabs button { flex: none; font-weight: 600; font-size: 15px; padding: 8px 14px; border-radius: 999px; background: var(--chip); }
+.sctabs button[aria-selected="true"] { background: var(--accent); color: var(--bg); }
+.sccards { align-items: stretch; gap: 12px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; margin-top: 12px; padding-bottom: 6px; }
+.shortcut { flex: none; width: min(420px, calc(100% - 24px)); scroll-snap-align: start; background: var(--card); border-radius: 22px;
+  padding: 16px; box-shadow: var(--shadow), inset 0 0 0 .5px color-mix(in srgb, var(--line) 70%, transparent); }
+.shortcut h3 { margin: 0 0 4px; font-size: 17px; }
+.shortcut p { margin: 0; }
+.actions { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; counter-reset: a; }
+.actions li { counter-increment: a; position: relative; background: var(--chip); border-radius: 12px; padding: 9px 12px 9px 34px; }
+.actions li::before { content: counter(a); position: absolute; left: 12px; top: 9px; font-weight: 700; color: var(--accent); }
+.actions li.plain { counter-increment: none; background: none; padding: 0; }
+.actions li.plain::before { content: none; }
+.actions li.plain select.pick { max-width: 100%; }
+.actions .cmd { background: var(--card); margin: 6px 0; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -199,9 +214,9 @@ body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
 .hero { border-radius: 26px; box-shadow: 0 14px 34px rgba(10,27,77,.24), inset 0 1px 0 rgba(255,255,255,.2); }
 .btn { border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 8px 18px rgba(21,51,127,.2); }
 .btn.secondary, .btn.danger { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--line) 80%, transparent); }
-.btn, .pill, .cat, .tile, .nav-row, .link, .seg button, .gear, .sheet-close, select.pick {
+.btn, .pill, .cat, .tile, .sctabs button, .link, .seg button, .gear, .sheet-close, select.pick {
   transition: transform .2s var(--spring), background-color .2s, color .2s, opacity .2s; }
-.btn:active, .pill:active, .cat:active, .nav-row:active, .link:active, .seg button:active, .gear:active, .sheet-close:active,
+.btn:active, .pill:active, .cat:active, .sctabs button:active, .link:active, .seg button:active, .gear:active, .sheet-close:active,
   select.pick:active { transform: scale(.95); }
 .tile:active { transform: scale(.97); }
 .seg { border-radius: 999px; padding: 3px; }
@@ -357,22 +372,24 @@ function hydrate(root) {
   if (more) moreObserver.observe(more);
 }
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many || one + "s"}`; }
-/** "6 days, 4 hours left" and its colour; null without an expiry. */
+/** "6 days, 4 hours left", in short "7 days left" (My Apps' row: one line; days rounded, so a fresh 7-day
+ *  app says 7), and its colour; null without an expiry. */
 function timeLeft(expires) {
   if (!expires) return null;
   const ms = expires * 1000 - Date.now();
-  if (ms <= 0) return { text: "Expired", cls: "bad" };
+  if (ms <= 0) return { text: "Expired", short: "Expired", cls: "bad" };
   const hours = Math.floor(ms / 3600000), days = Math.floor(hours / 24), rest = hours % 24;
   const text = days && rest ? `${plural(days, "day")}, ${plural(rest, "hour")} left`
     : days ? `${plural(days, "day")} left` : hours ? `${plural(hours, "hour")} left` : "Less than an hour left";
-  return { text, cls: days < 1 ? "bad" : days < 3 ? "warn" : "good" };
+  const short = days ? `${plural(Math.round(ms / 86400000), "day")} left` : hours ? `${plural(hours, "hour")} left` : "Under an hour left";
+  return { text, short, cls: days < 1 ? "bad" : days < 3 ? "warn" : "good" };
 }
 function dateText(unix, year) {
   return unix ? new Date(unix * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) }) : "";
 }
 /** A free Apple ID's team (10 App IDs a week, 7-day apps, 3 apps on a device); a paid one has none of these
- *  limits. Unknown until BariStore asked Apple: free. */
-function freeTeam() { return S.setup.free !== false; }
+ *  limits. Unknown until BariStore asked Apple: free. Not while an enterprise certificate signs instead. */
+function freeTeam() { return !S.setup.enterprise && S.setup.free !== false; }
 /** Apps that read BariStore's pairing file (install.rs reads_pairing_file). */
 const PAIRING_KINDS = ["sidestore", "altstore", "livecontainer+sidestore", "stikdebug"];
 const tabIcons = {
@@ -1191,8 +1208,7 @@ function myAppsView() {
     const left = timeLeft(i.expires);
     return `<div class="row">${iconHtml(i)}<div class="grow"><div class="ell" style="font-weight:600">${esc(i.name)}</div>
       <div class="ell muted small">${esc(i.version)}</div>
-      ${left ? `<div class="left ${left.cls}">${left.text}</div>` : ""}
-      ${i.options.remove_extensions ? '<div class="chips"><span class="chip">No extensions</span></div>' : ""}</div>
+      ${left ? `<div class="ell left ${left.cls}">${left.short}</div>` : ""}</div>
       <button class="pill" data-id="${esc(i.bundle_id)}" data-name="${esc(i.name)}" onclick="act('refresh',{bundle_id:this.dataset.id,name:this.dataset.name})">Refresh</button>
       <button class="pill quiet" data-id="${esc(i.bundle_id)}" onclick="openSheet({kind:'appmenu',id:this.dataset.id})" aria-label="More">•••</button></div>`;
   }).join("");
@@ -1210,7 +1226,8 @@ function updatesSheet() {
   const ups = S.updates || [];
   const rows = ups.map((u) => `<div class="row">${iconHtml({ name: u.name, icon_url: u.icon_url })}
       <div class="grow"><div class="ell" style="font-weight:600">${esc(u.name)}</div>
-      <div class="ell muted small">${(u.from || "").length + u.to.length > 22 ? esc(u.to) : `${esc(u.from || "?")} → ${esc(u.to)}`}</div></div>
+      <div class="ell small" style="font-weight:600;color:var(--accent)">${esc(u.to)}</div>
+      <div class="ell muted small">Now ${esc(u.from || "?")}</div></div>
       <button class="pill" data-id="${esc(u.bundle_id)}" data-name="${esc(u.name)}" onclick="closeSheet();act('update_app',{bundle_id:this.dataset.id,name:this.dataset.name})">Update</button></div>`).join("");
   const self = S.self_update ? `<div class="row"><img src="logo.png" alt="" width="56" height="56" style="border-radius:14px">
       <div class="grow"><div style="font-weight:600">BariStore</div><div class="muted small">A newer build is out (${esc(S.version)} now)</div></div>
@@ -1220,7 +1237,7 @@ function updatesSheet() {
     : `<div class="card"><div class="empty">No updates found.${sheet.error ? `<div class="note">${esc(sheet.error)}</div>` : ""}</div></div>`;
   return {
     title: "Updates",
-    body: `${body}<p class="small muted">Each app follows its own source and track (My Apps › ••• › Beta updates).</p>`,
+    body,
     foot: `${ups.length > 1 && !sheet.checking ? `<button class="btn" onclick="closeSheet();act('update_all')">Update all</button>` : ""}
       <button class="btn secondary" ${sheet.checking ? "disabled" : ""} onclick="checkUpdates()">Check for updates</button>`,
   };
@@ -1251,8 +1268,11 @@ function appMenuSheet(id) {
   const i = (S.installed || []).find((x) => x.bundle_id === id) || { name: id, bundle_id: id, options: {}, ids: {} };
   const left = timeLeft(i.expires);
   const lc = i.kind === "livecontainer" || i.kind === "livecontainer+sidestore";
-  // increased_memory: in the app as signed; options: what its next signing asks Apple for.
-  const memory = i.increased_memory ? "On" : i.options.increased_memory ? "Asked for: comes with its next signing" : "Off";
+  // increased_memory: in the app as signed; options: what its next signing asks Apple for. Not in its signature
+  // with its IPA here: Turn on signs it again now (asked before, Apple may not have added it, or that signing
+  // failed). An enterprise profile has it or not: signing again changes nothing.
+  const memory = i.increased_memory ? "On" : i.options.increased_memory && !i.ipa ? "Asked for: comes with its next signing" : "Off";
+  const memoryButton = !i.increased_memory && !S.setup.enterprise && (i.ipa || !i.options.increased_memory);
   const line = (k, v) => `<div class="row"><div class="grow muted">${k}</div><div style="text-align:right;max-width:65%;word-break:break-all" class="small">${v}</div></div>`;
   const ids = Object.values(i.ids || {});
   // Its source's tracks (stable, nightly, alpha…), when it has more than one.
@@ -1261,26 +1281,28 @@ function appMenuSheet(id) {
   const tracks = offered.length > 1 ? offered.map((v) => v.channel) : [];
   const trackSeg = tracks.map((c) => `<button class="${c === i.channel || (stable(c) && stable(i.channel)) ? "on" : ""}" data-id="${esc(id)}" data-c="${esc(c)}"
       onclick="setChannel(this.dataset.id, this.dataset.c)">${stable(c) ? "Off" : esc(c[0].toUpperCase() + c.slice(1))}</button>`).join("");
+  // JIT at the top, by the name; its script stays below.
   return {
-    title: i.name,
+    head: `<h2 class="ell">${esc(i.name)}</h2><button class="pill" data-id="${esc(id)}" data-name="${esc(i.name)}"
+      onclick="closeSheet();act('jit',{bundle_id:this.dataset.id,name:this.dataset.name})">JIT</button>`,
     body: `${tracks.length ? `<h2>Beta updates</h2><div class="seg">${trackSeg}</div>
       <div class="small muted">Updates offers the newest build of the chosen track. Off: stable releases only.</div>` : ""}
       <h2>About this app</h2><div class="card">
         ${line("Version", esc(i.version || "–"))}
-        ${line("Expires", left ? `${esc(dateText(i.expires))} (${left.text.toLowerCase()})` : "–")}
+        ${line("Expires", left ? `${esc(new Date(i.expires * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}
+          <div class="muted">${left.text}</div>` : "–")}
         ${line("Increased Memory Limit", esc(memory))}
         ${line("Extensions", i.options.remove_extensions ? "Removed" : "Kept")}
         ${line("Installed from", i.source_url ? "Store" : "Added IPA")}
         ${line(ids.length > 1 ? "App IDs" : "App ID", (ids.length ? ids : [i.bundle_id]).map(esc).join("<br>"))}
       </div>
       <div class="card">
-        ${i.increased_memory || i.options.increased_memory ? "" : `<div class="row"><button class="link" data-id="${esc(id)}" onclick="turnOnMemory(this.dataset.id)">Turn on Increased Memory Limit</button></div>`}
+        ${memoryButton ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="turnOnMemory(this.dataset.id)">Turn on Increased Memory Limit</button></div>` : ""}
         <div class="row"><button class="link" data-id="${esc(id)}" onclick="changeIcon(this.dataset.id)">Change icon</button></div>
         ${i.custom_icon || i.options.icon ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="changeApp(this.dataset.id, { icon: '' }, 'its own icon')">Use its own icon again</button></div>` : ""}
       </div>
       <div class="card">
         <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('refresh',{bundle_id:this.dataset.id,name:this.dataset.name})">Refresh</button></div>
-        <div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('jit',{bundle_id:this.dataset.id,name:this.dataset.name})">Open with JIT</button></div>
         ${jitScriptRow(i)}
         ${lc ? `<div class="row"><button class="link" data-id="${esc(id)}" data-name="${esc(i.name)}" onclick="closeSheet();act('lc_certificate',{bundle_id:this.dataset.id,name:this.dataset.name})">Give it the certificate</button></div>` : ""}
         ${PAIRING_KINDS.includes(i.kind) ? `<div class="row"><button class="link" data-id="${esc(id)}" onclick="closeSheet();act('place_pairing',{bundle_id:this.dataset.id})">Give it the pairing file again</button></div>` : ""}
@@ -1343,7 +1365,7 @@ function optionsView() {
     ${header("Options")}
     <h2>Apple ID</h2>
     <div class="card">${st.enterprise ? `<div class="row"><div class="grow"><div class="ell">${esc(st.enterprise.team_name)}</div>
-        <div class="muted small">Enterprise certificate · until ${esc(dateText(st.enterprise.expires, true))}</div></div></div>
+        <div class="muted small">Enterprise certificate${st.enterprise.app_id.endsWith("*") ? "" : " · one app"} · until ${esc(dateText(st.enterprise.expires, true))}</div></div></div>
       <div class="row"><button class="link bad" onclick="ask({title:'Stop using it?', message:'BariStore forgets the enterprise certificate and signs with an Apple ID again. Installed apps stay.', ok:'Stop using it', danger:true, run:()=>act('enterprise_stop')})">Stop using the enterprise certificate</button></div>`
       : st.signed_in ? `<div class="row"><div class="grow"><div class="ell">${esc(st.email)}</div><div class="muted small">${esc(st.team_name || st.team)}</div></div></div>
       <div class="row"><button class="link" onclick="openCertificates()">Certificates</button></div>
@@ -1377,54 +1399,71 @@ function optionsView() {
     <p class="small muted" style="text-align:center">MIT licence. No accounts, no analytics: BariStore talks only to Apple, the anisette server and the sources you add.</p>
   </div>`;
 }
-/** Options › About › Shortcuts: a short menu, a page per Shortcut (docs/shortcut.md), made with a-Shell's Execute
- *  Command. Commands are copied with a tap (a-Shell's pbcopy: its browser's clipboard API does not work). */
-const SHORTCUTS = [
-  ["home", "BariStore on the Home Screen", "One tap opens the store."],
-  ["refresh", "Refresh all", "Renews every app, in the background too."],
-  ["auto", "Refresh by itself", "An automation runs Refresh all for you."],
-  ["jit", "Open an app with JIT", "One tap starts an app with JIT."],
-];
+/** Options › About › Shortcuts (docs/shortcut.md), as on the website: buttons side by side pick a card, the cards
+ *  scroll sideways (swipe, snapping) and the button follows. Commands are copied with a tap (a-Shell's pbcopy: its
+ *  browser's clipboard API does not work). */
+const SHORTCUTS = [["home", "Home Screen"], ["refresh", "Refresh all"], ["auto", "Refresh by itself"], ["jit", "Open with JIT"]];
 function shortcutsSheet() {
-  const page = sheet.page || "";
-  const step = (n, what, more) => `<div class="row"><b style="color:var(--accent);width:16px">${n}</b><div class="grow">${what}
-    ${more ? `<div class="muted small">${more}</div>` : ""}</div></div>`;
+  const step = (what, more) => `<li><div>${what}</div>${more ? `<div class="muted small">${more}</div>` : ""}</li>`;
   const cmd = (text) => `<div class="cmd"><code>${esc(text)}</code><button class="pill quiet" data-t="${esc(text)}" onclick="copyText(this.dataset.t)">Copy</button></div>`;
-  const run = (n, command, open) => step(n, `<b>Execute Command</b> (${APP})`, `${cmd(command)}Show More › Open the app: <b>${open}</b>`);
-  const back = `<button class="sheet-close" onclick="sheet.page='';renderSheet()" aria-label="Back">‹</button>`;
-  const foot = `<button class="btn secondary" onclick="openShortcuts()">Open Shortcuts</button>`;
-  if (page === "home") return { head: `${back}<h2>BariStore on the Home Screen</h2>`, foot,
-    body: `<div class="card">${step(1, "Connect LocalDevVPN", "Optional: LocalDevVPN then needs no tap.")}${step(2, "Wait: 1 second", "With step 1.")}
-      ${run(3, "baristore", "Yes")}</div>
-      <p class="muted small">Name it BariStore, then ⓘ › Add to Home Screen. Tapped while BariStore runs, it shows the running store.</p>` };
-  if (page === "refresh") return { head: `${back}<h2>Refresh all</h2>`, foot,
-    body: `<div class="card">${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 3 seconds", "The refresh starts at once: LocalDevVPN must be connected by then.")}
-      ${run(3, "baristore refresh", "No")}${step(4, "Show Result", "Optional: shows BariStore's answer.")}</div>
-      <p class="muted small">It runs in the background and answers in one line: "All apps are refreshed for 7 more days.", or why
-      not. It needs Wi-Fi. A question only you can answer (a certificate to revoke) waits for BariStore's page.</p>` };
-  if (page === "auto") return { head: `${back}<h2>Refresh by itself</h2>`, foot,
-    body: `<p class="muted small">Make the Refresh all Shortcut first. Then in Shortcuts › Automation › New Automation:</p>
-      <div class="card">${step(1, "When: Time of Day, Daily", "Or When Charger Is Connected. Choose Run Immediately.")}
-      ${step(2, "Get Network Details", "Network: Wi-Fi, Detail: Network Name.")}
-      ${step(3, "If Network Details has any value", "Refresh needs Wi-Fi: off Wi-Fi it does nothing.")}
-      ${step(4, "Run Shortcut: Refresh all", "Inside the If.")}</div>
-      <p class="muted small">Apps from a free Apple ID last 7 days: once a day keeps them going.</p>` };
-  if (page === "jit") {
-    const apps = (S.installed || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-    const pick = apps.find((a) => a.bundle_id === sheet.app) || apps[0];
-    return { head: `${back}<h2>Open an app with JIT</h2>`, foot,
-      body: apps.length ? `<div class="card"><div class="row"><div class="grow">App</div>
-          <select class="pick" onchange="sheet.app=this.value;renderSheet()" aria-label="App">${apps.map((a) =>
-            `<option value="${esc(a.bundle_id)}"${a === pick ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
-          ${step(1, "Connect LocalDevVPN")}${step(2, "Wait: 3 seconds", "JIT starts at once: LocalDevVPN must be connected by then.")}
-          ${run(3, "baristore openjit " + pick.bundle_id, "Yes")}</div>
-        <p class="muted small">Name it after the app, then ⓘ › Add to Home Screen. One tap starts the app with JIT.</p>`
-        : `<div class="empty">Install an app first.</div>` };
-  }
-  return { title: "Shortcuts", foot,
-    body: `<p class="muted small">Made once in the Shortcuts app with ${APP}'s Execute Command.</p>
-      <div class="card">${SHORTCUTS.map(([k, t, d]) => `<button class="nav-row" data-k="${k}" onclick="sheet.page=this.dataset.k;renderSheet()">
-        <div class="grow"><div style="font-weight:600">${t}</div><div class="muted small">${d}</div></div><span class="chev">›</span></button>`).join("")}</div>` };
+  const run = (command, open) => step(`<b>Execute Command</b> (${APP})`, `${cmd(command)}Show More › Open the app: <b>${open}</b>`);
+  const card = (k, title, about, steps, after = "") => `<div class="shortcut" data-sc="${k}"><h3>${title}</h3>
+    <p class="muted small">${about}</p><ol class="actions">${steps}</ol>${after ? `<p class="muted small">${after}</p>` : ""}</div>`;
+  const apps = (S.installed || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+  const pick = apps.find((a) => a.bundle_id === sheet.app) || apps[0];
+  const jit = apps.length ? `<li class="plain"><select class="pick" onchange="sheet.app=this.value;renderSheet()" aria-label="App">${apps.map((a) =>
+      `<option value="${esc(a.bundle_id)}"${a === pick ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></li>
+      ${step("Connect LocalDevVPN")}${step("Wait: 3 seconds")}${run("baristore openjit " + pick.bundle_id, "Yes")}`
+    : `<li class="plain"><div class="muted small">Install an app first.</div></li>`;
+  return { title: "Shortcuts", foot: `<button class="btn secondary" onclick="openShortcuts()">Open Shortcuts</button>`,
+    body: `<p class="muted small">Made once in the Shortcuts app, with ${APP}'s Execute Command.</p>
+      <div class="sctabs" role="tablist" aria-label="Shortcuts">${SHORTCUTS.map(([k, t]) =>
+        `<button role="tab" data-sc="${k}" onclick="scShow(this.dataset.sc, true)">${t}</button>`).join("")}</div>
+      <div class="sccards" onscroll="scScrolled(this)">
+      ${card("home", "BariStore on the Home Screen", "Opens the store; while it runs, the running one.",
+        `${step("Connect LocalDevVPN", "Optional: LocalDevVPN then needs no tap.")}${step("Wait: 1 second", "With step 1.")}${run("baristore", "Yes")}`,
+        "Name it BariStore, then ⓘ › Add to Home Screen.")}
+      ${card("refresh", "Refresh all", "Renews every app for 7 more days, in the background.",
+        `${step("Connect LocalDevVPN")}${step("Wait: 3 seconds")}${run("baristore refresh", "No")}${step("Show Result", "Optional: shows BariStore's answer.")}`,
+        "It needs Wi-Fi. A question only you can answer waits for BariStore's page.")}
+      ${card("auto", "Refresh by itself", "Runs Refresh all every day. Make Refresh all first.",
+        `${step("Automation › New Automation", "Time of Day, Daily (or When Charger Is Connected), Run Immediately.")}
+        ${step("Get Network Details", "Network: Wi-Fi, Detail: Network Name.")}${step("If Network Details has any value", "Off Wi-Fi it does nothing.")}
+        ${step("Run Shortcut: Refresh all", "Inside the If.")}`)}
+      ${card("jit", "Open an app with JIT", "Starts the app with JIT at once.", jit, apps.length ? "Name it after the app, then ⓘ › Add to Home Screen." : "")}
+      </div>` };
+}
+/** The Shortcuts sheet's card: a button scrolls to it; a swipe moves the button along. */
+let scPinnedUntil = 0;
+function scSelect(name) {
+  sheet.card = name;
+  document.querySelectorAll(".sctabs button").forEach((b) => {
+    b.setAttribute("aria-selected", String(b.dataset.sc === name));
+    const bar = b.parentElement;   // the button in view, without scrolling the sheet up or down
+    if (b.dataset.sc === name && (b.offsetLeft < bar.scrollLeft || b.offsetLeft + b.offsetWidth > bar.scrollLeft + bar.clientWidth))
+      bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+  });
+}
+function scShow(name, smooth) {
+  const cards = $(".sccards"), card = cards?.querySelector(`[data-sc="${name}"]`);
+  if (!card) return;
+  scPinnedUntil = smooth ? Date.now() + 900 : 0;
+  cards.scrollTo({ left: card.offsetLeft - parseFloat(getComputedStyle(cards).paddingLeft),
+    behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+  scSelect(name);
+}
+let scFrame = 0;
+function scScrolled(cards) {
+  cancelAnimationFrame(scFrame);
+  scFrame = requestAnimationFrame(() => {
+    if (Date.now() < scPinnedUntil) return;
+    const at = cards.scrollLeft + parseFloat(getComputedStyle(cards).paddingLeft);
+    const all = [...cards.children];
+    const near = all.reduce((a, c) => Math.abs(c.offsetLeft - at) < Math.abs(a.offsetLeft - at) ? c : a, all[0]);
+    // At the end, the last card, even when it cannot reach the start.
+    const end = cards.scrollLeft + cards.clientWidth >= cards.scrollWidth - 2;
+    scSelect((end ? all[all.length - 1] : near).dataset.sc);
+  });
 }
 async function copyText(text) {
   const r = await act("copy", { text });
@@ -1732,7 +1771,7 @@ function sheetParts() {
     case "upload": return { key: "upload", ...uploadSheet() };
     case "local": return { key: "local", closable: true, ...localSheet(sheet.ipa) };
     case "certs": return { key: "certs", closable: true, ...certsSheet() };
-    case "shortcuts": return { key: "shortcuts" + (sheet.page || ""), closable: true, ...shortcutsSheet() };
+    case "shortcuts": return { key: "shortcuts", closable: true, ...shortcutsSheet() };
     case "enterprise": return { key: "enterprise", closable: true, ...enterpriseSheet() };
     case "p12": return { key: "p12", closable: true, ...p12Sheet() };
     case "switchin": return { key: "switchin", closable: true, ...switchInSheet() };
@@ -1771,6 +1810,7 @@ function renderSheet() {
   const scroll = sh.dataset.key === p.key ? sh.querySelector(".sheet-body")?.scrollTop || 0 : 0;
   sh.innerHTML = html; sh.dataset.html = html;
   hydrate(sh);
+  if (sh.querySelector(".sccards")) scShow(sheet.card || "home");   // drawn again: the same card
   if (sh.dataset.key !== p.key && p.key.startsWith("q")) setTimeout(() => $("#answer")?.focus(), 60);
   sh.dataset.key = p.key;
   sh.querySelector(".sheet-body").scrollTop = scroll;
@@ -1882,6 +1922,8 @@ function endLensDrag(e) {
 $("#tabs").addEventListener("pointerup", endLensDrag);
 $("#tabs").addEventListener("pointercancel", endLensDrag);
 document.fonts?.ready.then(placeLens);
+// A tab's rise plays once: left on, it played again on every redraw of the view (a toggle in Options).
+$("#root").addEventListener("animationend", (e) => { if (e.animationName === "rise") $("#root").classList.remove("view-enter"); });
 function switchTab(t) {
   if (Date.now() - dragEndedAt < 300 && !lensDrag && t !== tab) return;   // the click a slide leaves behind
   const changed = tab !== t;

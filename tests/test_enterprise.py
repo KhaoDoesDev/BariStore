@@ -1,7 +1,9 @@
 """Signing with an enterprise certificate (no Apple ID): the .p12 and its
 profile are checked (password, the profile names the certificate, not
 expired, this device), kept, and an app with an extension is signed with the
-profile's entitlements under BariStore's identifiers.
+profile's entitlements under BariStore's identifiers. A profile for one App
+ID signs one app: installing another asks before it replaces the one there
+(1.3.1 replaced it without a word).
 
     python3 -I tests/test_enterprise.py"""
 
@@ -15,7 +17,8 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import helpers  # noqa: E402
-from baristore import enterprise, install  # noqa: E402
+from baristore import app as app_mod, enterprise, install  # noqa: E402
+from baristore.device import services  # noqa: E402
 from baristore.sign import bundle, p12  # noqa: E402
 
 UDID = "00008110-000A1B2C3D4E5F60"
@@ -104,6 +107,68 @@ class Enterprise(unittest.TestCase):
         with zipfile.ZipFile(prepared.path) as z:
             self.assertFalse(any("PlugIns" in n for n in z.namelist()), "that profile cannot sign extensions")
         self.assertEqual(bundle.peek(prepared.path).id, "com.example.one")
+
+
+    def test_prefix_profile(self):
+        ent = enterprise.save(self.p12, "secret", profile(self.cert, Entitlements={
+            "application-identifier": "ENTTEAM123.com.example.*"}), UDID)
+        self.assertFalse(ent.one_app())
+        prepared = enterprise.prepare_and_sign(ent, app_ipa("com.a", "A"), install.Options(False, False, ""), None,
+                                               lambda s: None, lambda s, p: None)
+        self.assertEqual(prepared.main_id, "com.example.com.a.ENTTEAM123")
+
+    def test_one_app_asks_before_replacing(self):
+        device = {}                      # identifier -> name: iOS keeps one app per identifier
+        real = services.install, services.installed_apps
+        self.addCleanup(lambda: (setattr(services, "install", real[0]), setattr(services, "installed_apps", real[1]),
+                                 install.save_installed([])))
+        services.install = lambda session, path, status: device.__setitem__(bundle.peek(path).id,
+                                                                            bundle.peek(path).name)
+        services.installed_apps = lambda session: [{"CFBundleIdentifier": k, "CFBundleName": v}
+                                                   for k, v in device.items()]
+        store, asked = app_mod.App(), []
+        store.ask = lambda kind, title, message, options: asked.append((title, message)) or answer[0]
+        answer = ["Cancel"]
+
+        def put(id_, name):
+            ent = enterprise.load()
+            job = app_mod.Job(None, None, None, UDID, "device", ent)
+            job.team = type("Team", (), {"id": ent.team, "name": ent.team_name})()
+            entry = install.Installed(original_id=id_, name=name, version="1.0", ipa_path="x")
+            return store.sign_and_install(job, app_ipa(id_, name), install.Options(False, False, ""),
+                                          install.Reuse(), entry)
+
+        enterprise.save(self.p12, "secret", profile(self.cert, Entitlements={
+            "application-identifier": "ENTTEAM123.app.one"}), UDID)
+        self.assertIn("First trust Example Corp", put("com.a", "A"))
+        self.assertEqual(asked, [])
+        with self.assertRaises(app_mod.TaskError) as e:
+            put("com.b", "B")
+        self.assertEqual(str(e.exception), "Cancelled: A stays.")
+        self.assertEqual(asked, [("Replace A?", "This certificate signs one app only. B replaces A and gets its data.")])
+        self.assertEqual(device, {"app.one": "A"})
+        answer[0] = "Replace"
+        done = put("com.b", "B")
+        self.assertNotIn("First trust", done, "the certificate is trusted already")
+        self.assertEqual(device, {"app.one": "B"})
+        self.assertEqual([(x.name, x.bundle_id) for x in install.installed()], [("B", "app.one")])
+        asked.clear()
+        put("com.b", "B")                # the same app again: nothing to ask
+        self.assertEqual(asked, [])
+        # A profile for every App ID: each app its own identifier, nothing asked.
+        enterprise.save(self.p12, "secret", profile(self.cert), UDID)
+        put("com.c", "C")
+        self.assertEqual(asked, [])
+        self.assertEqual(device, {"app.one": "B", "com.c.ENTTEAM123": "C"})
+
+
+def app_ipa(id_, name):
+    src = os.path.join(helpers.scratch("ent-" + name), name + ".ipa")
+    info = plistlib.dumps({"CFBundleIdentifier": id_, "CFBundleExecutable": name, "CFBundleName": name,
+                           "CFBundleShortVersionString": "1.0"})
+    helpers.make_ipa(src, [("Payload/%s.app/Info.plist" % name, info, 0o644),
+                           ("Payload/%s.app/%s" % (name, name), helpers.macho(0x8000), 0o755)])
+    return src
 
 
 if __name__ == "__main__":

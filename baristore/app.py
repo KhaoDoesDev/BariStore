@@ -620,7 +620,14 @@ class App:
 
     def sign_and_install(self, job, ipa, opts, reuse, entry):
         previous = (entry.bundle_id, dict(entry.ids)) if entry.bundle_id else None
+        other = None
         if job.enterprise is not None:
+            other = enterprise.replaced(job.enterprise, entry.original_id, install.installed(),
+                                        lambda: services.installed_apps(job.session))
+            if other not in (None, entry.name) and self.ask("choice", "Replace %s?" % other, (
+                    "This certificate signs one app only. %s replaces %s and gets its data." % (entry.name, other)),
+                    ["Replace", "Cancel"]) != "Replace":
+                raise TaskError("Cancelled: %s stays." % other)
             prepared = enterprise.prepare_and_sign(job.enterprise, ipa, opts, previous, self.step, self.progress)
         else:
             ctx = install.Context(job.apple[0], job.apple[1], job.team, job.udid, job.device_name, job.session,
@@ -648,8 +655,9 @@ class App:
                 log("install: pairing file not placed: %s" % e)
         with self.lock:
             self.i["app_ids"] = None
-        # A new app and no other: the user has not trusted the Apple ID yet.
-        first = previous is None and len(install.installed()) <= 1
+        # A new app and no other: the user has not trusted the Apple ID yet (one that replaced another
+        # under its App ID keeps that one's trust).
+        first = previous is None and other is None and len(install.installed()) <= 1
         job.first = job.first or first
         job.signed.append(entry.bundle_id)
         memory = " Apple did not add Increased Memory Limit to its profile." \
@@ -1244,8 +1252,10 @@ class App:
             raise TaskError(str(e))
         with self.lock:
             self.i["setup"]["enterprise"] = ent.json()
-        return "%s signs your apps until %s." % (ent.team_name, time.strftime(
-            "%d %b %Y", time.localtime(ent.json()["expires"] or time.time())))
+        until = time.strftime("%d %b %Y", time.localtime(ent.json()["expires"] or time.time()))
+        if ent.one_app():
+            return "%s signs one app until %s: each app you install replaces the last one." % (ent.team_name, until)
+        return "%s signs your apps until %s." % (ent.team_name, until)
 
     def stop_enterprise(self):
         enterprise.forget()

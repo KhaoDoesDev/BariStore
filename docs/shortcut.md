@@ -52,7 +52,7 @@ Once a day keeps 7-day apps going.
 1. **Connect LocalDevVPN** (LocalDevVPN)
 2. **Wait**: 3 seconds
 3. **Execute Command** (a-Shell): `baristore openjit` and the app's identifier, Open the app: **Yes**. For example
-   `baristore openjit com.kdt.livecontainer.ABCDE12345`; Options › Shortcuts › Open an app with JIT gives it for
+   `baristore openjit com.kdt.livecontainer.ABCDE12345`; Options › About › Shortcuts › Open with JIT gives it for
    each app.
 
 Name it after the app, then ⓘ › **Add to Home Screen**.
