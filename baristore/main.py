@@ -33,7 +33,7 @@ UPDATED = 75        # main()'s answer when the store is to start again into a ne
 
 USAGE = """baristore           open the store
 baristore refresh   refresh apps
-baristore openjit APP [universal|legacy|detach]
+baristore openjit APP [script]
                     open an app with JIT
 baristore update    update BariStore
 baristore log       print the log

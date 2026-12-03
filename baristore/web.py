@@ -18,6 +18,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import icons, install, state, store, switch
+from .device import session as session_mod
 from .log import line as log
 from .sign import bundle
 
@@ -395,7 +396,7 @@ def action(app, r, web):
             app.check_route()
             from .pairing import flow
             if flow.load_record() is not None:
-                app.device()
+                app.device(wait=False)
                 # What is on the device (whether LiveContainer is, for one).
                 try:
                     app.load_device_apps()
@@ -553,6 +554,6 @@ def action(app, r, web):
             return ok("bye")
         return {"ok": False, "message": "unknown action %s" % name}
     except Exception as e:
-        if not isinstance(e, (TaskError, ValueError, RuntimeError, OSError)):
+        if not isinstance(e, (TaskError, ValueError, RuntimeError, OSError, session_mod.Searching)):
             log("page: %s failed: %r" % (name, e))
         return {"ok": False, "message": str(e) or type(e).__name__}

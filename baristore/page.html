@@ -587,7 +587,8 @@ function login() {
 // ---------------------------------------------------------------- Picture in Picture
 // iOS stops a-Shell when it is not in front unless it plays something. Two tasks go on behind another app:
 // pairing (Settings) and Install to LiveContainer of an added IPA (LiveContainer downloads it from BariStore). JIT
-// needs none: its app asks for its memory as it starts (owner, 1.2.4-alpha.2). Their tap starts a Picture in Picture of this canvas:
+// needs none: its task ends once the app runs (owner, 1.2.4-alpha.2), and serving the app's requests after it keeps
+// a-Shell running with silent audio (awake.py). Their tap starts a Picture in Picture of this canvas:
 // it keeps a-Shell running and shows how the task goes, the pairing code above all (a-Shell cannot post
 // notifications). a-Shell's web view plays video only full screen on an iPhone (no allowsInlineMediaPlayback):
 // so Picture in Picture is asked for on the paused video first, then it plays (inside the Picture in Picture);
@@ -1310,16 +1311,16 @@ function appMenuSheet(id) {
       </div>`,
   };
 }
-const JIT_NAMES = { universal: "Universal", legacy: "Legacy", detach: "Attach only" };
-/** The app's JIT script, as StikDebug's: universal.js and legacy.js answer the app's requests while it runs (an
- *  emulator, LiveContainer's apps), "Attach only" marks it debugged and lets go. Automatic: StikDebug's lists. */
+const JIT_NAMES = { universal: "Universal", legacy: "Legacy", geode: "Geode", macios: "maciOS", detach: "Attach only" };
+/** The app's JIT script, as StikDebug's: universal.js, legacy.js, Geode.js and maciOS.js answer the app's requests
+ *  while it runs (an emulator, LiveContainer's apps), "Attach only" marks it debugged and lets go. Automatic:
+ *  StikDebug's lists, else the requests found in the app's code; attach only on a device without TXM. */
 function jitScriptRow(i) {
   const saved = (S.settings.jit_scripts || {})[i.bundle_id] || "";
   const opt = (v, label) => `<option value="${v}"${saved === v ? " selected" : ""}>${label}</option>`;
-  return `<div class="row"><div class="grow"><div>JIT script</div><div class="muted small">As StikDebug's: Universal or Legacy
-      answer the app's JIT requests.</div></div>
-    <select class="pick" data-id="${esc(i.bundle_id)}" onchange="setJitScript(this.dataset.id, this.value)" aria-label="JIT script">
-      ${opt("", "Automatic: " + (JIT_NAMES[i.jit_auto] || "Attach only"))}${opt("universal", "Universal")}${opt("legacy", "Legacy")}${opt("detach", "Attach only")}</select></div>`;
+  return `<div class="row"><div class="grow"><div>JIT script</div><div class="muted small">As StikDebug's.</div></div>
+    <select class="pick" style="max-width:66%" data-id="${esc(i.bundle_id)}" onchange="setJitScript(this.dataset.id, this.value)" aria-label="JIT script">
+      ${opt("", "Automatic: " + (JIT_NAMES[i.jit_auto] || "Attach only"))}${Object.entries(JIT_NAMES).map(([v, label]) => opt(v, label)).join("")}</select></div>`;
 }
 function setJitScript(id, value) {
   const m = { ...(S.settings.jit_scripts || {}) };
@@ -1365,7 +1366,7 @@ function optionsView() {
     ${header("Options")}
     <h2>Apple ID</h2>
     <div class="card">${st.enterprise ? `<div class="row"><div class="grow"><div class="ell">${esc(st.enterprise.team_name)}</div>
-        <div class="muted small">Enterprise certificate${st.enterprise.app_id.endsWith("*") ? "" : " · one app"} · until ${esc(dateText(st.enterprise.expires, true))}</div></div></div>
+        <div class="muted small">Enterprise certificate · until ${esc(dateText(st.enterprise.expires, true))}</div></div></div>
       <div class="row"><button class="link bad" onclick="ask({title:'Stop using it?', message:'BariStore forgets the enterprise certificate and signs with an Apple ID again. Installed apps stay.', ok:'Stop using it', danger:true, run:()=>act('enterprise_stop')})">Stop using the enterprise certificate</button></div>`
       : st.signed_in ? `<div class="row"><div class="grow"><div class="ell">${esc(st.email)}</div><div class="muted small">${esc(st.team_name || st.team)}</div></div></div>
       <div class="row"><button class="link" onclick="openCertificates()">Certificates</button></div>

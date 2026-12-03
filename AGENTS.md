@@ -73,15 +73,18 @@ alabilmeli"):
   and messages name the app as the device does (`ashell.app_name()`, the
   state's `app_name`). README, website and guides say "a-Shell or a-Shell
   mini". Untested on device in a-Shell mini.
-- **No audio** (owner, 2026-12-01: "audio kullanmayacağız"). Only what goes on
-  behind another app needs a-Shell running in the background, and a Picture in
-  Picture keeps it running and shows the task: pairing (the code; owner: "PiP
-  aynı zamanda kod göndermeye de yarayacak"), and, by the same reasoning,
-  Install to LiveContainer of an added IPA (LiveContainer downloads it from
-  BariStore). Not JIT (owner, alpha.2: "JIT aktifleştirilsin yeter", as
-  StikDebug): its app is served on a thread of its own and the task ends
-  once it runs. Every other task needs a-Shell in front; a stop is noticed
-  and said (`held.py`).
+- **No audio** (owner, 2026-12-01: "audio kullanmayacağız"), but for JIT
+  (below). Only what goes on behind another app needs a-Shell running in the
+  background, and a Picture in Picture keeps it running and shows the task:
+  pairing (the code; owner: "PiP aynı zamanda kod göndermeye de yarayacak"),
+  and, by the same reasoning, Install to LiveContainer of an added IPA
+  (LiveContainer downloads it from BariStore). JIT's task ends once its app
+  runs (owner, alpha.2: "JIT aktifleştirilsin yeter", as StikDebug); serving
+  the app after it, on a device with TXM, keeps a-Shell running with silent
+  audio named "BariStore JIT" (owner, 1.3.3-alpha.1: "arka planda BariStore
+  JIT adıyla sessiz ses çalıştırarak aktif tutalım (yalnızca gerekliyse)"),
+  `awake.py`, only while an app is served. Every other task needs a-Shell in
+  front; a stop is noticed and said (`held.py`).
   WebKit pauses the video when a-Shell leaves the front (owner, alpha.1): the
   page plays it again (a muted video needs no tap); when iOS closes the
   Picture in Picture, the task sheet offers to show it again.
@@ -182,11 +185,24 @@ alabilmeli"):
 - An empty line in the store's window does nothing (`quit` quits): a
   Shortcut's Execute Command sent one, and the store quit as it started.
   The page's address (`running`) is kept across runs.
-- JIT as StikDebug: universal.js / legacy.js behaviour, StikDebug's app lists,
-  LiveContainer served with universal (its apps ask through its process;
-  owner's report: Henge and AetherPS4 in LiveContainer had no JIT), a script
-  per app in My Apps; `baristore openjit APP [script]` for Shortcuts, which
-  starts the app at once (no page, no Picture in Picture).
+- JIT as StikDebug (owner, 1.3.3-alpha.1: "tüm uygulamalar en doğru
+  desteklenen şekilde açılmalı stikdebug kadar tutarlı olmalı"; StikDebug's
+  Scripts, AutoScriptAssignments.swift, ProcessInfo+TXM.swift, its heartbeat
+  and BackgroundAudioManager read 2026-12-03), `device/jit.py`: without TXM
+  (StikDebug's rule from ProductType and OSVersion) attach and detach; with
+  TXM the app is served until it lets go, as universal.js, legacy.js,
+  Geode.js or maciOS.js (`jit.choose`: the user's script, StikDebug's lists,
+  LiveContainer and its copies universal (its apps ask through its process),
+  else the requests found in the app's code as it was signed,
+  `codesign.jit_requests`, or read from its IPA the first time for an app
+  1.3.2 signed; else attach only). Every script answers `brk #0xf00d` and
+  `brk #0x69` alike (a legacy app in LiveContainer, ARMSX2 asking universal);
+  any other stop goes back to the app. Served on a thread and a tunnel of its
+  own, the device's heartbeat answered, a-Shell kept running (`awake.py`). An
+  app's script for StikDebug's JavaScript engine (`brk #0x68`, f00d command
+  2) is logged, not run: no app is known to send one. A script per app in My
+  Apps; `baristore openjit APP [script]` for Shortcuts, which starts the app
+  at once (no page, no Picture in Picture).
 - My Apps' row is the name, the version and the time left in short ("6 days
   left", one line; days rounded, so a fresh 7-day app says 7); the rest is in
   its •••, with the expiry's date, hour and the days and hours left, and JIT
@@ -212,11 +228,13 @@ alabilmeli"):
   frameworks or intents), with the installed LiveContainer's app group;
   `Options.copy` keeps it for updates and refreshes.
 - An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
-  Apple ID (owner, 2026-12-01), `enterprise.py`. A profile for one App ID
-  signs one app (iOS keeps one app per identifier): an install that would
-  replace another app under it asks first, as it gets that app's data, and
-  Options says "one app"; a `TEAM.prefix.*` profile gives identifiers under
-  its prefix (1.3.2).
+  Apple ID (owner, 2026-12-01), `enterprise.py`. Apps keep BariStore's
+  identifiers (under its prefix for a `TEAM.prefix.*` profile); a profile
+  for one App ID signs every app with that App ID's application-identifier,
+  each under its own identifier, as Feather and zsign do (1.3.3-alpha.1;
+  1.3.2 gave every app the App ID itself, so each replaced the last), without
+  extensions. An app signed by another team is installed anew beside its old
+  copy (iOS refuses an upgrade whose application-identifier changes).
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
   what floats (tab bar, sheets, toast); OLED black option. The logo is
   `logo.png` (rendered from `logo.svg`, which stays as its source).
@@ -245,8 +263,9 @@ Left out as rootshell's own: its WebAssembly runtime and everything built for
 it (the async runtime, knocking on its own port before accept, 64 KB answer
 slots), Location Diary Mode, quitting after 3 idle minutes and the ⏻ button,
 OSC links and notifications, `.rootshellrc`, `ifconfig.txt`, rootshell's
-Bonjour lookup for the RemotePairing port (here: the port found last time, then
-the Open Minis search, on Wi-Fi only), releases with a SHA-256 for updates
+Bonjour lookup for the RemotePairing port (here: the port found last time,
+49152, the port mDNSResponder gives for `_remotepairing._tcp` asked by unicast,
+then every dynamic port, on Wi-Fi only), releases with a SHA-256 for updates
 (here: the branch's tarball, its version and every file checked), "open the
 store again after an update" (here it starts again by itself, as on Minis).
 
@@ -335,7 +354,14 @@ successful try; pairing without it is untested.
   there) reflects UDP and TCP sent to 10.7.0.1:P back to port P; the device's
   RemotePairing service answers at 10.7.0.1:49152 (not at its Wi-Fi address or
   127.0.0.1) with `allowsPairSetup: false`, so a host cannot dial and pair: the
-  device must tap.
+  device must tap. That reflection makes a TCP connect to 10.7.0.1:P from our
+  own port P (or two of ours, each on the other's port) connect to itself: a
+  knock only counts the device's answer to the handshake (1.3.3-alpha.1).
+- iOS gives RemotePairing the first free dynamic port at boot (usually 49152;
+  a restart gives it back) and answers only a few hundred connections to
+  closed ports a second: the search (`session._sweep`) opens connections
+  without waiting for each, at most 250 a second, and tries the silent ones
+  again slower.
 
 ## Layout
 
@@ -344,7 +370,7 @@ successful try; pairing without it is untested.
 into a new build), `main.py` (the commands, the window), `app.py` (the store's
 state and tasks), `web.py` (the page's server, shares), `page.html` (the page,
 its Picture in Picture), `ashell.py` (a-Shell's commands), `held.py` (iOS
-stopping a-Shell), `update.py`, `store.py`, `install.py`, `icons.py`,
+stopping a-Shell), `awake.py` (silent audio while JIT is served), `update.py`, `store.py`, `install.py`, `icons.py`,
 `doctor.py`, `state.py`, `log.py`, `http.py`, `der.py`, `crypto.py`, `srp.py`;
 `apple/` (anisette, GrandSlam, developer portal); `sign/` (code signature,
 bundles, zip, PKCS#12); `device/` (RemotePairing, TLS-PSK, TCP, RemoteXPC,
@@ -378,6 +404,44 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+Changed in 1.3.3-alpha.1 (reports on 1.3.2, 2026-12-03), each from its
+cause, untested on device:
+
+- An enterprise profile for one App ID installed one app at a time (a user:
+  Feather installs many with the same certificate). 1.3.2 gave every app the
+  profile's App ID as its CFBundleIdentifier, so each install replaced the
+  last; Feather and zsign keep the app's identifier and only take the
+  profile's application-identifier. Now so (above). Also: an app signed by
+  an Apple ID was signed again with the enterprise certificate under the same
+  identifier (`app_id[:-1]` of `*` is "", so every identifier matched), which
+  iOS refuses; it is installed anew beside its old copy now.
+- "Connecting…" until the device was restarted (a user's log, a-Shell mini,
+  iPhone15,4, LocalDevVPN and Wi-Fi on). RemotePairing was not on 49152; the
+  search knocked 32 ports at a time for at most 90 s (about a tenth of them),
+  took a socket that read its own handshake back through LocalDevVPN for the
+  service (port 49943, saved and tried first ever after; it then refused) and
+  said "Join Wi-Fi and connect LocalDevVPN", and the page's check and a task
+  searched side by side. Now: mDNSResponder asked by unicast, then every
+  dynamic port; only the device's answer counts; one search for everyone,
+  its progress shown; a port that refuses is forgotten; "Restart the device"
+  when nothing answers.
+- JIT in LiveContainer and emulators (ARMSX2 crashing with or without JIT;
+  ManicEMU, Dolphin, Husk and Provenance seeing JIT but crashing or "JIT not
+  enabled" when a game opens; ManicEMU "JIT active but active debugger
+  isn't", iPhone 15 Pro Max, iOS 27). On TXM (every device on iOS 27) an app
+  asks the debugger for each region as it needs one, a game's included: the
+  debugger must stay attached and answer. 1.3.2 served from a-Shell, which
+  iOS stops seconds after it leaves the front, so later requests went
+  unanswered; ARMSX2's `brk #0xf00d` under legacy.js and a legacy app's `brk
+  #0x69` in LiveContainer under universal.js were sent back as SIGTRAP (a
+  crash); Provenance and other unlisted apps were only attached. Now: served
+  as above, a-Shell kept running with silent audio, the heartbeat answered,
+  apps without TXM only attached.
+- Icons: one picture that failed was fetched again on every redraw of the
+  page (twenty times in a second), and a source's CDN then answered 429 to
+  all its icons. Now a failed picture waits (an hour, two minutes when no
+  answer) and a host that answered 429 is left alone until its Retry-After.
 
 Fixed in 1.3.2 (a user's report and log on 1.3.1, 2026-12-02: with an
 enterprise certificate a second app deleted the first): their profile was for

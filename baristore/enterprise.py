@@ -40,8 +40,10 @@ class Enterprise:
         self.serial = self.info.serial.hex()
 
     def one_app(self):
-        """A profile for one App ID (not `TEAM.*` or `TEAM.prefix.*`) signs
-        one app: iOS keeps one app per identifier."""
+        """A profile for one App ID (not `TEAM.*` or `TEAM.prefix.*`): every
+        app is signed with that App ID's application-identifier, as Feather
+        and zsign sign, each under an identifier of its own (iOS tells apps
+        apart by CFBundleIdentifier, so they stay side by side)."""
         return not self.app_id.endswith("*")
 
     def json(self):
@@ -109,31 +111,17 @@ def forget():
     state.remove_tree(state.path(DIR))
 
 
-def replaced(ent, original_id, entries, list_apps):
-    """The app an install of `original_id` would replace on the device (its
-    place and its data), by name, or None: with a profile for one App ID,
-    the one under it unless BariStore installed it from the same app.
-    `list_apps` lists the device's apps (services.installed_apps)."""
-    if not ent.one_app():
-        return None
-    there = next((a for a in list_apps() if a.get("CFBundleIdentifier") == ent.app_id), None)
-    if there is None:
-        return None
-    known = next((e for e in entries if e.bundle_id == ent.app_id), None)
-    if known is not None:
-        return None if known.original_id == original_id else known.name
-    name = there.get("CFBundleDisplayName") or there.get("CFBundleName")
-    return name if isinstance(name, str) and name else ent.app_id
-
-
 def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
     """install.prepare_and_sign for the enterprise certificate: the same
     reading and signing, every bundle with the one profile and its
-    entitlements. A profile for `TEAM.*` takes BariStore's usual identifiers
-    (the original with the team appended, so no store app is replaced), one
-    for `TEAM.prefix.*` the same under its prefix; one for a single App ID
-    gives the app that identifier (`replaced` says which app goes), and its
-    extensions, which that profile cannot sign, are removed."""
+    entitlements. Every app takes BariStore's usual identifier (the original
+    with the team appended, so no store app is replaced; under its prefix for
+    a `TEAM.prefix.*` profile), or the one it had (`previous`, signed by this
+    team: an app signed again by another team could not replace it, as its
+    application-identifier would change). A profile for a single App ID gives
+    every app that App ID's application-identifier (1.3.2 gave every app its
+    identifier: each install replaced the last app); its extensions, which it
+    cannot be relied on to sign, are removed."""
     from . import install
     status("Reading the app")
     shown = [-1]
@@ -159,17 +147,14 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
         except ValueError as e:
             raise install.InstallError("the icon cannot be used: %s" % e)
     apps = sorted((b for b in ipa.bundles() if b.kind != bundle.FRAMEWORK), key=lambda b: b.depth())
-    if ent.one_app():
-        main_new = ent.app_id
-    elif previous and (previous[1].get(main.dir) or previous[0]).startswith(ent.app_id[:-1]):
-        main_new = previous[1].get(main.dir) or previous[0]
-    else:
-        main_new = ent.app_id[:-1] + install.new_identifier(main.id, ent.team)
+    prefix = "" if ent.one_app() else ent.app_id[:-1]
+    kept = previous and (previous[1].get(main.dir) or previous[0])
+    main_new = kept if kept and kept.startswith(prefix) else prefix + install.new_identifier(main.id, ent.team)
     ids = install.identifiers(apps, main, main_new, previous[1] if previous else None)
     plan_bundles = {}
     for b in apps:
         entitlements = dict(ent.entitlements)
-        entitlements["application-identifier"] = "%s.%s" % (ent.team, ids[b.dir])
+        entitlements["application-identifier"] = "%s.%s" % (ent.team, ent.app_id if ent.one_app() else ids[b.dir])
         entitlements["com.apple.developer.team-identifier"] = ent.team
         plan_bundles[b.dir] = bundle.Signing(ids[b.dir], ent.profile, entitlements)
     try:
@@ -188,4 +173,4 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
     log("install: signed with the enterprise certificate and packed in %.1f s" % (time.monotonic() - started))
     memory = ent.entitlements.get(install.INCREASED_MEMORY) is True
     return install.Prepared(install.signed_path(), size, ids[main.dir], ent.json()["expires"], main.version, ids,
-                            memory, kind, ent.serial)
+                            memory, kind, ent.serial, packing.requests)

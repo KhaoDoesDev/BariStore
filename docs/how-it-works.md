@@ -99,9 +99,11 @@ iOS stops a-Shell seconds after it leaves the screen unless it plays something. 
 app: **pairing** (Settings is in front) and **Install to LiveContainer** of an IPA you added (LiveContainer
 downloads it from BariStore). Their tap starts a Picture in Picture: a canvas drawn by the page, played as a muted
 video. It keeps a-Shell running and shows how the task goes: where to go in Settings, the pairing code, "Paired";
-LiveContainer receiving the app with a progress bar. It closes a few seconds after the task ends; Cancel ends the wait. No sound is played. WebKit pauses the video when a-Shell
+LiveContainer receiving the app with a progress bar. It closes a few seconds after the task ends; Cancel ends the wait. No sound is played for them. WebKit pauses the video when a-Shell
 leaves the front: a muted video may play again without a tap, and the page plays it again at once. When iOS closes
 the Picture in Picture (back in a-Shell), the task's sheet offers **Show Picture in Picture** to start it again.
+Serving an app's JIT on a device with TXM goes on behind that app too, after its task: silent audio keeps a-Shell
+running then, with no Picture in Picture ([JIT](#jit)).
 
 a-Shell's web view plays video only full screen on an iPhone, so Picture in Picture is asked for on the paused
 video first and then it plays, both inside the tap ([pairing.md §9](pairing.md#9-picture-in-picture-and-keeping-a-shell-running)).
@@ -137,8 +139,12 @@ code. Everything about it: [pairing.md](pairing.md).
 Each time BariStore needs the device (install, refresh, the app list, JIT), it opens a session:
 
 1. **Pair-verify** with the RemotePairing service at `10.7.0.1`: usually port 49152; otherwise the port found last
-   time, then (on Wi-Fi only, where a closed port refuses at once) the other dynamic ports, 32 at a time, for 90 s
-   at most. A knock nothing answers means LocalDevVPN is not carrying it and ends the search at once.
+   time, then the port the device's mDNSResponder gives for `_remotepairing._tcp` (as StikDebug finds it), then
+   (on Wi-Fi only, where a closed port refuses at once) every other dynamic port, as fast as iOS answers (a minute
+   or two; the task shows how far). Only an answer to the handshake counts: LocalDevVPN hands a connection to
+   10.7.0.1:P back to the device's own port P, so a socket can reach itself. A knock nothing answers means
+   LocalDevVPN is not carrying it and ends the search at once. Restarting the device gives the service 49152
+   again.
 2. **The tunnel:** the device opens a listener; BariStore connects and speaks TLS 1.2 with the pair-verify secret
    as its pre-shared key (its own TLS-PSK, `device/tls_psk.py`: Python's `ssl` has no PSK client), then the
    CDTunnel handshake. Inside the tunnel travel raw IPv6 packets.
@@ -165,9 +171,10 @@ A session stays open while BariStore runs and is checked before it is used again
   Apple ID, export the certificate there and import it here (Options › Apple ID › Certificates).
 - **An enterprise certificate instead** (setup's last link): a .p12 and its .mobileprovision. BariStore checks they
   belong together, are not expired and cover this device, then signs every app with that profile and its
-  entitlements, asking Apple nothing (`enterprise.py`). A profile for every App ID of the team (`TEAM.*`) keeps
-  BariStore's identifiers; one for a single App ID gives the app that identifier and drops its extensions. Apps
-  last as long as the profile; Refresh all only signs again apps that an Apple ID's certificate signed before.
+  entitlements, asking Apple nothing (`enterprise.py`). Apps keep BariStore's identifiers (under its prefix for a
+  `TEAM.prefix.*` profile); a profile for a single App ID signs every app with that App ID, as Feather does, and
+  drops their extensions. Apps last as long as the profile; Refresh all only signs again apps that an Apple ID's
+  certificate signed before: they are installed anew beside their old copy, which you delete.
 
 ## Installing an app
 
@@ -225,19 +232,24 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
 1. The Developer Disk Image is installed as a cryptex (iOS 26.4 and later): downloaded once, personalised for the
    device by Apple's signing server, installed by cryptexd.
 2. CoreDevice's app service launches the app.
-3. debugserver attaches and serves the app as StikDebug's scripts do, on a thread of its own: the task ends once
-   the app runs, and nothing has to stay open (owner: "JIT aktifleştirilsin yeter", as StikDebug). Apps ask for
-   their JIT memory as they start; while a-Shell is stopped in the background, a request waits until it runs
-   again.
+3. debugserver attaches. Without TXM (before iOS 26, and older devices on iOS 26) that is all JIT needs: it
+   detaches at once and the app makes its pages itself. With TXM the app asks the debugger for every region of
+   JIT memory, as it starts and later (a game it opens), and goes on only once it is answered: BariStore serves
+   it as StikDebug's scripts do, on a thread and a tunnel of its own, answering the device's heartbeat, and keeps
+   a-Shell running behind the app with silent audio, mixed with the app's own sound, only while it serves. The
+   task ends once the app runs; keep a-Shell open in the background until you are done with the app.
    - **universal**: `brk #0xf00d` with a command in x16 (1: make a region executable, writing a byte to each of
-     its 16 KB pages through the debugger; 0: detach), `brk #0x69` answered with an error; any other stop goes
-     back to the app as its signal. Served until the app detaches or quits.
-   - **legacy**: one `brk #0x69` region, then detach.
-   - **attach only**: attached and detached at once, which marks the app as debugged (all JIT needed before
-     iOS 26).
+     its 16 KB pages through the debugger; 0: let go). Served until the app lets go or quits.
+   - **legacy**: one `brk #0x69` region, then let go; **maciOS** three; **Geode** its own (copy, let go).
+   - **attach only**: attached and detached at once.
 
-   The script comes from StikDebug's lists (Henge, Husk, MeloNX, UTM, DolphiniOS, …); **LiveContainer gets
-   universal**, since the apps it runs ask for JIT through its process. My Apps › the app › JIT script changes it.
+   Every script answers both kinds of request (a legacy app inside LiveContainer, which is served universal; an
+   app that asks the other way than its list says); any other stop goes back to the app as its signal. The
+   script comes from StikDebug's lists (Henge, Husk, MeloNX, UTM, DolphiniOS, ARMSX2, Geode, maciOS, …); an app
+   they do not name is served as the requests BariStore found in its code when it signed it. **LiveContainer
+   gets universal**, since the apps it runs ask through its process. My Apps › the app › JIT script changes it.
+   A script an app sends for StikDebug's script engine (`brk #0x68`) is logged, not run: no app is known to send
+   one.
 4. `baristore openjit APP` does the same from a Shortcut; with no store running, the command stays while it
    serves the app.
 

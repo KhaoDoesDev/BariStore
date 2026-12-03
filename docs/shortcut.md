@@ -58,6 +58,8 @@ Once a day keeps 7-day apps going.
 Name it after the app, then ⓘ › **Add to Home Screen**.
 
 - JIT needs Wi-Fi with LocalDevVPN connected, as installing does.
-- The app starts with JIT at once; nothing has to stay open.
-- The JIT script (universal or legacy, as in StikDebug) is chosen in My Apps › the app › JIT script, or given after
-  the identifier: `baristore openjit APP universal`.
+- The app starts with JIT at once. On a device with TXM (iOS 26 on newer devices, every device from iOS 27) the app
+  asks a-Shell for its JIT memory as it runs: leave a-Shell in the background (silent audio keeps it running) until
+  you are done with the app.
+- The JIT script (universal, legacy, geode, macios or detach, as in StikDebug) is chosen in My Apps › the app › JIT
+  script, or given after the identifier: `baristore openjit APP universal`.
