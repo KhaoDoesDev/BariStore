@@ -1301,8 +1301,6 @@ class App:
         with self.lock:
             self.i["setup"]["enterprise"] = ent.json()
         until = time.strftime("%d %b %Y", time.localtime(ent.json()["expires"] or time.time()))
-        if ent.one_app():
-            return "%s signs your apps until %s, without their extensions." % (ent.team_name, until)
         return "%s signs your apps until %s." % (ent.team_name, until)
 
     def stop_enterprise(self):

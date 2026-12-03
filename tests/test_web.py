@@ -93,6 +93,10 @@ class Web(unittest.TestCase):
             self.assertTrue(url.startswith("http://127.0.0.1:%d/share/" % self.port))
             r, served = self.request("GET", url[len("http://127.0.0.1:%d" % self.port):])
             self.assertEqual((r.status, served), (200, data))
+            # The server's thread marks it done after its last write, which the client may read first.
+            until = time.monotonic() + 5
+            while not share.done() and time.monotonic() < until:
+                time.sleep(0.01)
             self.assertTrue(share.done())
             self.assertEqual(share.sent(), len(data))
         finally:

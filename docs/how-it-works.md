@@ -172,8 +172,8 @@ A session stays open while BariStore runs and is checked before it is used again
 - **An enterprise certificate instead** (setup's last link): a .p12 and its .mobileprovision. BariStore checks they
   belong together, are not expired and cover this device, then signs every app with that profile and its
   entitlements, asking Apple nothing (`enterprise.py`). Apps keep BariStore's identifiers (under its prefix for a
-  `TEAM.prefix.*` profile); a profile for a single App ID signs every app with that App ID, as Feather does, and
-  drops their extensions. Apps last as long as the profile; Refresh all only signs again apps that an Apple ID's
+  `TEAM.prefix.*` profile); a profile for a single App ID signs every app and its extensions with that App ID, as
+  Feather does. Apps last as long as the profile; Refresh all only signs again apps that an Apple ID's
   certificate signed before: they are installed anew beside their old copy, which you delete.
 
 ## Installing an app

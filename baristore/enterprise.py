@@ -119,9 +119,9 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
     a `TEAM.prefix.*` profile), or the one it had (`previous`, signed by this
     team: an app signed again by another team could not replace it, as its
     application-identifier would change). A profile for a single App ID gives
-    every app that App ID's application-identifier (1.3.2 gave every app its
-    identifier: each install replaced the last app); its extensions, which it
-    cannot be relied on to sign, are removed."""
+    every bundle, extensions included, that App ID's application-identifier,
+    as Feather and zsign sign (1.3.2 gave every app its identifier: each
+    install replaced the last app)."""
     from . import install
     status("Reading the app")
     shown = [-1]
@@ -133,7 +133,7 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
             progress("Reading the app", pct)
 
     ipa = bundle.Ipa(ipa_path, reading)
-    if opts.remove_extensions or ent.one_app():
+    if opts.remove_extensions:
         log("install: removed %d extension files" % ipa.drop_extensions())
     if opts.copy:
         bundle.livecontainer_copy(ipa, opts.copy, ent.team)

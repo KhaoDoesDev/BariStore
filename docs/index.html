@@ -71,9 +71,10 @@ section { padding: 88px 0 0; }
 
 /* The phone: a tab shows a screen; swipe or wait for the next */
 .phone-col { display: flex; flex-direction: column; align-items: center; gap: 18px; }
-.phone { position: relative; width: min(300px, 78vw); aspect-ratio: 390 / 844; border-radius: 46px; padding: 10px;
+.phone { position: relative; width: min(300px, 78vw); border-radius: 46px; padding: 10px;
   background: #1B2236; box-shadow: inset 0 0 0 1.5px #3A4462, 0 30px 60px -20px rgba(9,15,29,.45); touch-action: pan-y; }
-.screen { position: relative; height: 100%; border-radius: 36px; overflow: hidden; background: #090F1D; }
+/* The screen has the screenshots' shape (390×844): a padded phone of that shape left a band under them. */
+.screen { position: relative; aspect-ratio: 390 / 844; border-radius: 36px; overflow: hidden; background: #090F1D; }
 .screen img { position: absolute; inset: 0; width: 100%; height: auto; opacity: 0; transition: opacity .45s ease; }
 .screen img.on { opacity: 1; }
 .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--soft); }

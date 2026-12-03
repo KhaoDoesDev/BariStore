@@ -232,8 +232,10 @@ alabilmeli"):
   identifiers (under its prefix for a `TEAM.prefix.*` profile); a profile
   for one App ID signs every app with that App ID's application-identifier,
   each under its own identifier, as Feather and zsign do (1.3.3-alpha.1;
-  1.3.2 gave every app the App ID itself, so each replaced the last), without
-  extensions. An app signed by another team is installed anew beside its old
+  1.3.2 gave every app the App ID itself, so each replaced the last),
+  extensions included: zsign signs every bundle with the one profile and
+  Feather keeps them (1.3.2 and alpha.1 removed them on an assumption; owner
+  asked if that was certain, 1.3.3). An app signed by another team is installed anew beside its old
   copy (iOS refuses an upgrade whose application-identifier changes).
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
   what floats (tab bar, sheets, toast); OLED black option. The logo is
@@ -405,8 +407,8 @@ the release.
 
 ## On device
 
-Changed in 1.3.3-alpha.1 (reports on 1.3.2, 2026-12-03), each from its
-cause, untested on device:
+Changed in 1.3.3 (reports on 1.3.2, 2026-12-03; 1.3.3-alpha.1 on the test
+branch), each from its cause, untested on device:
 
 - An enterprise profile for one App ID installed one app at a time (a user:
   Feather installs many with the same certificate). 1.3.2 gave every app the
@@ -442,13 +444,17 @@ cause, untested on device:
   page (twenty times in a second), and a source's CDN then answered 429 to
   all its icons. Now a failed picture waits (an hour, two minutes when no
   answer) and a host that answered 429 is left alone until its Retry-After.
+- The website's phone had an empty band under its screen (owner, on a phone
+  and a computer): the phone had the screenshots' shape with its padding
+  inside it, so the screen was taller than the picture. The screen has that
+  shape now (`docs/index.html`; checked in Chromium, 1920×960 and 390×844).
 
 Fixed in 1.3.2 (a user's report and log on 1.3.1, 2026-12-02: with an
 enterprise certificate a second app deleted the first): their profile was for
 one App ID (`app.coyote3037.pomegranate5963`), so every app took it and each
-install replaced the last one, its data included, without a word. Not
-fixable for such a profile (a `TEAM.*` one installs any number of apps); the
-install now asks first. Untested on device.
+install replaced the last one, its data included, without a word. 1.3.2
+took that as not fixable for such a profile and asked before an install;
+1.3.3 gives each app its own identifier (above). Untested on device.
 
 Fixed in 1.3.1 (two users' reports on 1.3.0, 2026-12-01: "sending code to
 text and getting this error", "BariStore failed: TypeError: 'Headers' object

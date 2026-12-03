@@ -123,13 +123,20 @@ class Enterprise(unittest.TestCase):
         prepared = enterprise.prepare_and_sign(ent, src, install.Options(False, False, ""), None,
                                                lambda s: None, lambda s, p: None)
         self.assertEqual(prepared.main_id, "com.a.ENTTEAM123")
-        with zipfile.ZipFile(prepared.path) as z:
-            self.assertFalse(any("PlugIns" in n for n in z.namelist()), "that profile cannot sign extensions")
-            binary = z.read("Payload/A.app/A")
+        self.assertEqual(prepared.ids["Payload/A.app/PlugIns/W.appex"], "com.a.ENTTEAM123.widget")
         self.assertEqual(bundle.peek(prepared.path).id, "com.a.ENTTEAM123")
-        ents = helpers.blob_at(binary, 5)
-        self.assertIn(b"ENTTEAM123.com.example.one", ents)
-        self.assertNotIn(b"ENTTEAM123.com.a.ENTTEAM123", ents)
+        # Every bundle, the extension too, with the profile in it and its App ID, as Feather and zsign sign.
+        with zipfile.ZipFile(prepared.path) as z:
+            for d, exe in (("Payload/A.app/", "A"), ("Payload/A.app/PlugIns/W.appex/", "W")):
+                self.assertIn(d + "embedded.mobileprovision", z.namelist())
+                ents = helpers.blob_at(z.read(d + exe), 5)
+                self.assertIn(b"ENTTEAM123.com.example.one", ents)
+                self.assertNotIn(b"ENTTEAM123.com.a.ENTTEAM123", ents)
+        # Removing them stays the user's choice.
+        bare = enterprise.prepare_and_sign(ent, src, install.Options(True, False, ""), None,
+                                           lambda s: None, lambda s, p: None)
+        with zipfile.ZipFile(bare.path) as z:
+            self.assertFalse(any("PlugIns" in n for n in z.namelist()))
         # An app 1.3.2 installed under the App ID itself keeps it (the same application-identifier).
         again = enterprise.prepare_and_sign(ent, src, install.Options(False, False, ""),
                                             ("com.example.one", {"Payload/A.app": "com.example.one"}),

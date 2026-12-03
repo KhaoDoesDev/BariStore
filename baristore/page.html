@@ -1318,7 +1318,7 @@ const JIT_NAMES = { universal: "Universal", legacy: "Legacy", geode: "Geode", ma
 function jitScriptRow(i) {
   const saved = (S.settings.jit_scripts || {})[i.bundle_id] || "";
   const opt = (v, label) => `<option value="${v}"${saved === v ? " selected" : ""}>${label}</option>`;
-  return `<div class="row"><div class="grow"><div>JIT script</div><div class="muted small">As StikDebug's.</div></div>
+  return `<div class="row"><div class="grow">JIT script</div>
     <select class="pick" style="max-width:66%" data-id="${esc(i.bundle_id)}" onchange="setJitScript(this.dataset.id, this.value)" aria-label="JIT script">
       ${opt("", "Automatic: " + (JIT_NAMES[i.jit_auto] || "Attach only"))}${Object.entries(JIT_NAMES).map(([v, label]) => opt(v, label)).join("")}</select></div>`;
 }
