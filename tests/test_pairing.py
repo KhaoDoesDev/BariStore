@@ -346,7 +346,8 @@ class StoreTask(unittest.TestCase):
         wait(lambda: store.snapshot()["task"]["done"], "the task's end", 30)
         snap = store.snapshot()
         self.assertEqual(snap["task"]["error"], "")
-        self.assertEqual(snap["task"]["step"], "Paired with Test device. Not connected yet: check LocalDevVPN.")
+        self.assertEqual(snap["task"]["step"], "Paired with Test device, but not connected yet. "
+                                               "The device's pairing service moved. Try again.")
         self.assertEqual((snap["setup"]["paired"], snap["setup"]["device_name"]), (True, "Test device"))
         self.assertEqual((snap["pairing_code"], snap["pairing_waiting"]), ("", False))
         self.assertEqual(len(codes[0]), 6)

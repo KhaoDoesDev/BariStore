@@ -61,7 +61,8 @@ class Job:
     """One install, update or refresh task: the device, the Apple ID, its
     team, and what Apple said once for all of the task's apps. `first`: the
     task installed the first app (iOS opens BariStore's apps only once the
-    user trusts the Apple ID); `signed`: the apps it signed and installed."""
+    user trusts the Apple ID); `signed`: the apps it signed and installed;
+    `moved`: those installed anew beside their copy signed by another team."""
 
     def __init__(self, session, apple, team, udid, device_name, enterprise=None):
         self.session, self.apple, self.team, self.udid, self.device_name = session, apple, team, udid, device_name
@@ -69,6 +70,7 @@ class Job:
         self.shared = [None]
         self.first = False
         self.signed = []
+        self.moved = []
 
 
 class App:
@@ -78,6 +80,7 @@ class App:
         self.session_lock = threading.Lock()
         self.apple_lock = threading.Lock()
         self.session = None
+        self.facts = None           # the device's model and iOS (RSD's ProductType, OSVersion), once connected
         self.apple_pair = None
         self.answers = {}
         self.on_updated = None      # set by main: the store starts again into a new build
@@ -121,7 +124,7 @@ class App:
             d = e.json()
             d["icon_url"] = e.shown_icon()
             d["ipa"] = os.path.isfile(e.ipa_path)
-            d["jit_auto"] = jit.script_for(e.name, e.bundle_id)
+            d["jit_auto"] = jit.choose(e.name, e.bundle_id, e.jit_requests, self.facts)
             entries.append(d)
         with self.lock:
             i = self.i
@@ -255,9 +258,15 @@ class App:
         if why:
             raise TaskError(why)
 
-    def device(self):
-        """A live session (reused while it works), or a clear reason why not."""
-        with self.session_lock:
+    def device(self, wait=True):
+        """A live session (reused while it works), or a clear reason why not.
+        `wait` False (the page's check): while the device's pairing service
+        is being looked for, says how far rather than waiting."""
+        while not self.session_lock.acquire(timeout=0.5):
+            pct = session_mod.searching()
+            if not wait and pct is not None:
+                raise TaskError(session_mod.SEARCHING % pct)
+        try:
             s = self.session
             if s is not None:
                 try:
@@ -273,7 +282,7 @@ class App:
             record = flow.load_record()
             if record is None:
                 raise TaskError("This device is not paired yet.")
-            s = _bounded(lambda: session_mod.Session(record), 45, session_mod.NO_ROUTE)
+            s = self._open_session(record, wait)
             try:
                 dm = services.developer_mode(s)
             except Exception:
@@ -285,8 +294,23 @@ class App:
                 name = s.properties.get("DeviceName")
                 if isinstance(name, str) and name:
                     self.i["setup"]["device_name"] = name
+            self.facts = {k: s.properties.get(k) for k in ("ProductType", "OSVersion")}
             self.session = s
             return s
+        finally:
+            self.session_lock.release()
+
+    def _open_session(self, record, wait=True):
+        """A new tunnel to the device. Looking for its pairing service can take
+        a minute or more (`session.endpoint`): the task shows how far, and it
+        is not bounded; the tunnel then has 45 s."""
+        def searching(pct):
+            with self.lock:
+                t = self.i["task"]
+                if t and not t["done"]:
+                    t["step"], t["progress"] = session_mod.SEARCHING % pct, pct
+        where = session_mod.endpoint(searching, wait)
+        return _bounded(lambda: session_mod.Session(record, where), 45, session_mod.NO_ANSWER)
 
     def _drop_session(self):
         with self.session_lock:
@@ -334,7 +358,7 @@ class App:
             return "Paired with %s." % record.peer.name
         except Exception as e:
             log("pair: paired, but the first connection failed: %s" % e)
-            return "Paired with %s. Not connected yet: check LocalDevVPN." % record.peer.name
+            return "Paired with %s, but not connected yet. %s" % (record.peer.name, e)
 
     # --- Apple ----------------------------------------------------------------------------------
 
@@ -620,14 +644,12 @@ class App:
 
     def sign_and_install(self, job, ipa, opts, reuse, entry):
         previous = (entry.bundle_id, dict(entry.ids)) if entry.bundle_id else None
-        other = None
+        moved = None
         if job.enterprise is not None:
-            other = enterprise.replaced(job.enterprise, entry.original_id, install.installed(),
-                                        lambda: services.installed_apps(job.session))
-            if other not in (None, entry.name) and self.ask("choice", "Replace %s?" % other, (
-                    "This certificate signs one app only. %s replaces %s and gets its data." % (entry.name, other)),
-                    ["Replace", "Cancel"]) != "Replace":
-                raise TaskError("Cancelled: %s stays." % other)
+            if previous and entry.team != job.team.id:
+                # Signed by another team (an Apple ID's): iOS refuses an app under the same identifier with
+                # another application-identifier, so it is installed anew beside that copy.
+                moved, previous = entry.bundle_id, None
             prepared = enterprise.prepare_and_sign(job.enterprise, ipa, opts, previous, self.step, self.progress)
         else:
             ctx = install.Context(job.apple[0], job.apple[1], job.team, job.udid, job.device_name, job.session,
@@ -637,6 +659,7 @@ class App:
             entry.version = prepared.version
         entry.bundle_id, entry.kind, entry.cert_serial = prepared.main_id, prepared.kind, prepared.cert_serial
         entry.ids, entry.increased_memory = prepared.ids, prepared.increased_memory
+        entry.jit_requests, entry.jit_read = prepared.requests, True
         entry.team, entry.expires, entry.custom_icon, entry.options = job.team.id, prepared.expires, opts.icon, opts
         started = time.monotonic()
 
@@ -646,6 +669,11 @@ class App:
         install.install_signed(job.session, prepared.path, entry, status)
         log("install: uploaded and installed %d MB in %.1f s" % (prepared.size // 1000000,
                                                                  time.monotonic() - started))
+        if moved:
+            log("install: %s is %s now; %s, signed by another team, stays until it expires" % (
+                entry.name, entry.bundle_id, moved))
+            install.save_installed([e for e in install.installed() if e.bundle_id != moved])
+            job.moved.append(entry.name)
         record = flow.load_record()
         if record and install.reads_pairing_file(entry.kind):
             self.step("Giving the app the pairing file")
@@ -657,14 +685,15 @@ class App:
             self.i["app_ids"] = None
         # A new app and no other: the user has not trusted the Apple ID yet (one that replaced another
         # under its App ID keeps that one's trust).
-        first = previous is None and other is None and len(install.installed()) <= 1
+        first = previous is None and len(install.installed()) <= 1
         job.first = job.first or first
         job.signed.append(entry.bundle_id)
         memory = " Apple did not add Increased Memory Limit to its profile." \
             if opts.increased_memory and not prepared.increased_memory else ""
         trust = (" First trust %s in Settings › General › VPN & Device Management." % (
             job.team.name if job.enterprise else "your Apple ID")) if first else ""
-        return "%s is installed.%s%s" % (entry.name, memory, trust)
+        old = " Delete its old copy." if moved else ""
+        return "%s is installed.%s%s%s" % (entry.name, old, memory, trust)
 
     def finish(self, job):
         """The end of an install, update or refresh: LiveContainer, signed by
@@ -790,6 +819,8 @@ class App:
                 failed.append("%s: %s" % (e.name, err))
         until = time.strftime("%d %b %Y", time.localtime(job.enterprise.json()["expires"] or time.time()))
         text = "All apps are signed until %s." % until
+        if job.moved:
+            text += " Delete the old %s of %s." % ("copy" if len(job.moved) == 1 else "copies", ", ".join(job.moved))
         if failed:
             raise TaskError("Not refreshed: %s" % "; ".join(failed))
         return text
@@ -1143,12 +1174,12 @@ class App:
         """JIT for an app BariStore installed: the developer disk image (once),
         then the app started under the debugger. `script`: the user's choice
         (Options of the app, `baristore openjit`), else saved for the app,
-        else from StikDebug's lists."""
+        else as StikDebug would (jit.choose)."""
         e = installed_app(bundle_id)
         if e is None:
             raise TaskError("BariStore did not install %s." % bundle_id)
         bundle_id = e.bundle_id
-        script = script or state.settings()["jit_scripts"].get(bundle_id)
+        chosen = script or state.settings()["jit_scripts"].get(bundle_id)
         s = self.device()
         with self.lock:
             if self.i["setup"]["devmode"] is False:
@@ -1165,7 +1196,24 @@ class App:
             # The debugger service appears with the image: ask RSD again.
             self._drop_session()
             s = self.device()
-        return jit.enable(s, bundle_id, e.name, self.step, script)
+        if not e.jit_read and not chosen and os.path.isfile(e.ipa_path):
+            # Signed by 1.3.2 or older: its code is read once now.
+            self.step("Reading %s" % e.name)
+            try:
+                found = sorted(bundle.jit_requests(e.ipa_path))
+            except bundle.BundleError as err:
+                log("jit: %s's code not read: %s" % (e.name, err))
+            else:
+                log("jit: %s asks for JIT as %s" % (e.name, " and ".join(found) or "no script"))
+                saved = install.installed()
+                for x in saved:
+                    if x.bundle_id == bundle_id:
+                        x.jit_requests, x.jit_read = found, True
+                install.save_installed(saved)
+                e.jit_requests = found
+        script = jit.choose(e.name, bundle_id, e.jit_requests, self.facts, chosen)
+        record = flow.load_record()
+        return jit.enable(s, lambda: self._open_session(record), bundle_id, e.name, self.step, script)
 
     def delete_app(self, bundle_id):
         s = self.device()
@@ -1253,8 +1301,6 @@ class App:
         with self.lock:
             self.i["setup"]["enterprise"] = ent.json()
         until = time.strftime("%d %b %Y", time.localtime(ent.json()["expires"] or time.time()))
-        if ent.one_app():
-            return "%s signs one app until %s: each app you install replaces the last one." % (ent.team_name, until)
         return "%s signs your apps until %s." % (ent.team_name, until)
 
     def stop_enterprise(self):

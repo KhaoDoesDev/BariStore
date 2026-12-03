@@ -2,8 +2,10 @@
 profile are checked (password, the profile names the certificate, not
 expired, this device), kept, and an app with an extension is signed with the
 profile's entitlements under BariStore's identifiers. A profile for one App
-ID signs one app: installing another asks before it replaces the one there
-(1.3.1 replaced it without a word).
+ID signs every app with that App ID's application-identifier, each under an
+identifier of its own, so they stay side by side as with Feather (1.3.1 and
+1.3.2 gave each app the App ID itself: every install replaced the last app).
+An app signed by another team is installed anew beside its old copy.
 
     python3 -I tests/test_enterprise.py"""
 
@@ -72,8 +74,13 @@ class Enterprise(unittest.TestCase):
         info = lambda id_, exe: plistlib.dumps({"CFBundleIdentifier": id_, "CFBundleExecutable": exe,
                                                 "CFBundleShortVersionString": "1.0"})
         src = os.path.join(helpers.scratch("ent"), "a.ipa")
+        # Its code asks for JIT as StikDebug's universal.js answers (brk #0xf00d); a brk #0x69's bytes off an
+        # instruction's boundary are no request.
+        code = bytearray(helpers.macho(0x8000))
+        code[0x2000:0x2004] = b"\xa0\x01\x3e\xd4"
+        code[0x3001:0x3005] = b"\x20\x0d\x20\xd4"
         helpers.make_ipa(src, [("Payload/A.app/Info.plist", info("com.a", "A"), 0o644),
-                               ("Payload/A.app/A", helpers.macho(0x8000), 0o755),
+                               ("Payload/A.app/A", bytes(code), 0o755),
                                ("Payload/A.app/PlugIns/W.appex/Info.plist", info("com.a.widget", "W"), 0o644),
                                ("Payload/A.app/PlugIns/W.appex/W", helpers.macho(0x8000), 0o755)])
         prepared = enterprise.prepare_and_sign(again, src, install.Options(False, False, ""), None,
@@ -81,6 +88,7 @@ class Enterprise(unittest.TestCase):
         self.assertEqual(prepared.main_id, "com.a.ENTTEAM123")
         self.assertEqual(prepared.ids["Payload/A.app/PlugIns/W.appex"], "com.a.ENTTEAM123.widget")
         self.assertEqual(prepared.cert_serial, ent.serial)
+        self.assertEqual(prepared.requests, ["universal"])
         with zipfile.ZipFile(prepared.path) as z:
             self.assertIsNone(z.testzip())
             self.assertIn("Payload/A.app/embedded.mobileprovision", z.namelist())
@@ -90,6 +98,17 @@ class Enterprise(unittest.TestCase):
         ents = helpers.blob_at(binary, 5)
         self.assertIn(b"ENTTEAM123.com.a.ENTTEAM123", ents)
         self.assertIn(b"keychain-access-groups", ents)
+
+    def test_requests_read_from_a_kept_ipa(self):
+        # Apps 1.3.2 signed: their code is read from the IPA BariStore kept, thin or fat.
+        code = bytearray(helpers.macho(0x8000))
+        code[0x5000:0x5004] = b"\x20\x0d\x20\xd4"
+        info = plistlib.dumps({"CFBundleIdentifier": "com.a", "CFBundleExecutable": "A"})
+        for binary, found in ((bytes(code), {"legacy"}), (helpers.fat(bytes(code)), {"legacy"}),
+                              (helpers.macho(0x8000), set())):
+            src = os.path.join(helpers.scratch("ent-read"), "a.ipa")
+            helpers.make_ipa(src, [("Payload/A.app/Info.plist", info, 0o644), ("Payload/A.app/A", binary, 0o755)])
+            self.assertEqual(bundle.jit_requests(src), found)
 
     def test_one_app_id_profile(self):
         ent = enterprise.save(self.p12, "secret", profile(self.cert, Entitlements={
@@ -103,11 +122,26 @@ class Enterprise(unittest.TestCase):
                                ("Payload/A.app/PlugIns/W.appex/W", helpers.macho(0x8000), 0o755)])
         prepared = enterprise.prepare_and_sign(ent, src, install.Options(False, False, ""), None,
                                                lambda s: None, lambda s, p: None)
-        self.assertEqual(prepared.main_id, "com.example.one")
+        self.assertEqual(prepared.main_id, "com.a.ENTTEAM123")
+        self.assertEqual(prepared.ids["Payload/A.app/PlugIns/W.appex"], "com.a.ENTTEAM123.widget")
+        self.assertEqual(bundle.peek(prepared.path).id, "com.a.ENTTEAM123")
+        # Every bundle, the extension too, with the profile in it and its App ID, as Feather and zsign sign.
         with zipfile.ZipFile(prepared.path) as z:
-            self.assertFalse(any("PlugIns" in n for n in z.namelist()), "that profile cannot sign extensions")
-        self.assertEqual(bundle.peek(prepared.path).id, "com.example.one")
-
+            for d, exe in (("Payload/A.app/", "A"), ("Payload/A.app/PlugIns/W.appex/", "W")):
+                self.assertIn(d + "embedded.mobileprovision", z.namelist())
+                ents = helpers.blob_at(z.read(d + exe), 5)
+                self.assertIn(b"ENTTEAM123.com.example.one", ents)
+                self.assertNotIn(b"ENTTEAM123.com.a.ENTTEAM123", ents)
+        # Removing them stays the user's choice.
+        bare = enterprise.prepare_and_sign(ent, src, install.Options(True, False, ""), None,
+                                           lambda s: None, lambda s, p: None)
+        with zipfile.ZipFile(bare.path) as z:
+            self.assertFalse(any("PlugIns" in n for n in z.namelist()))
+        # An app 1.3.2 installed under the App ID itself keeps it (the same application-identifier).
+        again = enterprise.prepare_and_sign(ent, src, install.Options(False, False, ""),
+                                            ("com.example.one", {"Payload/A.app": "com.example.one"}),
+                                            lambda s: None, lambda s, p: None)
+        self.assertEqual(again.main_id, "com.example.one")
 
     def test_prefix_profile(self):
         ent = enterprise.save(self.p12, "secret", profile(self.cert, Entitlements={
@@ -117,7 +151,7 @@ class Enterprise(unittest.TestCase):
                                                lambda s: None, lambda s, p: None)
         self.assertEqual(prepared.main_id, "com.example.com.a.ENTTEAM123")
 
-    def test_one_app_asks_before_replacing(self):
+    def test_one_app_id_profile_installs_side_by_side(self):
         device = {}                      # identifier -> name: iOS keeps one app per identifier
         real = services.install, services.installed_apps
         self.addCleanup(lambda: (setattr(services, "install", real[0]), setattr(services, "installed_apps", real[1]),
@@ -127,39 +161,42 @@ class Enterprise(unittest.TestCase):
         services.installed_apps = lambda session: [{"CFBundleIdentifier": k, "CFBundleName": v}
                                                    for k, v in device.items()]
         store, asked = app_mod.App(), []
-        store.ask = lambda kind, title, message, options: asked.append((title, message)) or answer[0]
-        answer = ["Cancel"]
+        store.ask = lambda kind, title, message, options: asked.append((title, message))
 
-        def put(id_, name):
+        def job():
             ent = enterprise.load()
-            job = app_mod.Job(None, None, None, UDID, "device", ent)
-            job.team = type("Team", (), {"id": ent.team, "name": ent.team_name})()
-            entry = install.Installed(original_id=id_, name=name, version="1.0", ipa_path="x")
-            return store.sign_and_install(job, app_ipa(id_, name), install.Options(False, False, ""),
+            j = app_mod.Job(None, None, None, UDID, "device", ent)
+            j.team = type("Team", (), {"id": ent.team, "name": ent.team_name})()
+            return j
+
+        def put(id_, name, j=None):
+            entry = next((e for e in install.installed() if e.original_id == id_), None) or \
+                install.Installed(original_id=id_, name=name, version="1.0", ipa_path="x")
+            return store.sign_and_install(j or job(), app_ipa(id_, name), install.Options(False, False, ""),
                                           install.Reuse(), entry)
 
         enterprise.save(self.p12, "secret", profile(self.cert, Entitlements={
             "application-identifier": "ENTTEAM123.app.one"}), UDID)
         self.assertIn("First trust Example Corp", put("com.a", "A"))
-        self.assertEqual(asked, [])
-        with self.assertRaises(app_mod.TaskError) as e:
-            put("com.b", "B")
-        self.assertEqual(str(e.exception), "Cancelled: A stays.")
-        self.assertEqual(asked, [("Replace A?", "This certificate signs one app only. B replaces A and gets its data.")])
-        self.assertEqual(device, {"app.one": "A"})
-        answer[0] = "Replace"
         done = put("com.b", "B")
         self.assertNotIn("First trust", done, "the certificate is trusted already")
-        self.assertEqual(device, {"app.one": "B"})
-        self.assertEqual([(x.name, x.bundle_id) for x in install.installed()], [("B", "app.one")])
-        asked.clear()
-        put("com.b", "B")                # the same app again: nothing to ask
+        put("com.b", "B")                # the same app again: the same identifier
         self.assertEqual(asked, [])
-        # A profile for every App ID: each app its own identifier, nothing asked.
-        enterprise.save(self.p12, "secret", profile(self.cert), UDID)
-        put("com.c", "C")
-        self.assertEqual(asked, [])
-        self.assertEqual(device, {"app.one": "B", "com.c.ENTTEAM123": "C"})
+        self.assertEqual(device, {"com.a.ENTTEAM123": "A", "com.b.ENTTEAM123": "B"})
+        self.assertEqual(sorted((x.name, x.bundle_id) for x in install.installed()),
+                         [("A", "com.a.ENTTEAM123"), ("B", "com.b.ENTTEAM123")])
+        # An app an Apple ID signed (another team): iOS would refuse it under that identifier with another
+        # application-identifier, so it is installed anew and its old copy is to be deleted.
+        old = install.Installed(original_id="com.c", name="C", version="1.0", ipa_path="x",
+                                bundle_id="com.c.APPLETEAM1", team="APPLETEAM1", ids={"Payload/C.app": "com.c.APPLETEAM1"})
+        install.save_installed(install.installed() + [old])
+        device["com.c.APPLETEAM1"] = "C"
+        j = job()
+        self.assertIn("Delete its old copy.", put("com.c", "C", j))
+        self.assertEqual(j.moved, ["C"])
+        self.assertEqual(device["com.c.ENTTEAM123"], "C")
+        self.assertEqual(sorted(x.bundle_id for x in install.installed()),
+                         ["com.a.ENTTEAM123", "com.b.ENTTEAM123", "com.c.ENTTEAM123"])
 
 
 def app_ipa(id_, name):

@@ -67,7 +67,7 @@ class Options:
 FIELDS = {"bundle_id": "", "original_id": "", "name": "", "version": "", "source_url": "", "ipa_path": "",
           "team": "", "expires": 0, "installed_at": 0, "icon_url": "", "ids": {}, "increased_memory": False,
           "kind": "", "cert_serial": "", "store_key": "", "origin": "", "channel": "", "custom_icon": "",
-          "lc_cert": ""}
+          "lc_cert": "", "jit_requests": [], "jit_read": False}
 
 
 class Installed:
@@ -78,7 +78,10 @@ class Installed:
     signs with it, a refresh only needs new profiles); store_key, origin,
     channel: where in the catalog it came from, to offer its updates;
     custom_icon: the user's picture it was signed with ("" its own);
-    lc_cert: LiveContainer's certificate for its JIT-less mode."""
+    lc_cert: LiveContainer's certificate for its JIT-less mode;
+    jit_requests: the kinds of JIT request found in its code when it was
+    signed (codesign.jit_requests), or since (`jit_read`: whether its code
+    was read; apps 1.3.2 and older signed were not)."""
 
     def __init__(self, **kw):
         for k, default in FIELDS.items():
@@ -391,9 +394,10 @@ def certificate(portal, team, ask):
 
 
 class Prepared:
-    def __init__(self, path, size, main_id, expires, version, ids, increased_memory, kind, cert_serial):
+    def __init__(self, path, size, main_id, expires, version, ids, increased_memory, kind, cert_serial, requests):
         self.path, self.size, self.main_id, self.expires, self.version = path, size, main_id, expires, version
         self.ids, self.increased_memory, self.kind, self.cert_serial = ids, increased_memory, kind, cert_serial
+        self.requests = sorted(requests)
 
 
 def _unix(v):
@@ -557,7 +561,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
     size = ipa.write(packing)
     log("install: signed and packed in %.1f s" % (time.monotonic() - started))
     return Prepared(signed_path(), size, ids[main.dir], expires or 0, main.version, ids, increased_memory, kind,
-                    cert.serial)
+                    cert.serial, packing.requests)
 
 
 def alt_certificate(bundles, main, cert, udid, info_edits):

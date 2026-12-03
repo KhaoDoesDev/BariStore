@@ -1,10 +1,17 @@
 """Pictures: shrinking icons and screenshots, Xcode's CgBI PNGs read back
-(straight alpha from premultiplied), custom icons checked."""
+(straight alpha from premultiplied), custom icons checked, pictures that
+cannot be had asked for once (1.3.2 asked twenty times in a second; the
+source's CDN then answered 429 to all its icons).
 
+    python3 -I tests/test_icons.py"""
+
+import collections
+import http.server
 import io
 import os
 import struct
 import sys
+import threading
 import unittest
 import zlib
 
@@ -13,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helpers  # noqa: E402,F401  (a scratch home)
 from PIL import Image
 
-from baristore import icons
+from baristore import icons, store
 
 
 def png(img):
@@ -90,6 +97,82 @@ class Icons(unittest.TestCase):
         self.assertIsNone(icons.custom_icon("../x.png"))
         with self.assertRaises(ValueError):
             icons.save_custom_icon(b"<svg>")
+
+
+class Asked(http.server.BaseHTTPRequestHandler):
+    hits = collections.Counter()
+
+    def do_GET(self):
+        Asked.hits[self.path] += 1
+        if self.path.startswith("/busy"):
+            self.send_response(429)
+            self.send_header("Retry-After", "120")
+            body = b""
+        elif self.path.startswith("/page"):
+            self.send_response(200)
+            body = b"<!DOCTYPE html><html></html>"
+        elif self.path.startswith("/icon"):
+            self.send_response(200)
+            body = png(Image.new("RGB", (64, 64), (9, 9, 9)))
+        else:
+            self.send_response(404)
+            body = b""
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class Unavailable(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Asked)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.base = "http://127.0.0.1:%d" % cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def get(self, path):
+        return icons.get(store.client(), self.base + path, icons.ICON)
+
+    def test_asked_once(self):
+        for path, why in (("/gone.png", "HTTP 404"), ("/page.png", "not an image")):
+            for _ in range(3):
+                with self.assertRaises(ValueError) as e:
+                    self.get(path)
+                self.assertEqual(str(e.exception), why)
+            self.assertEqual(Asked.hits[path], 1)
+        # Asked for side by side (the page and the prefetch): once.
+        errors = []
+
+        def one():
+            try:
+                self.get("/gone2.png")
+            except ValueError as e:
+                errors.append(str(e))
+        threads = [threading.Thread(target=one) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(10)
+        self.assertEqual((errors, Asked.hits["/gone2.png"]), (["HTTP 404"] * 8, 1))
+        self.assertTrue(self.get("/icon.png"))
+        self.assertTrue(self.get("/icon.png"))
+        self.assertEqual(Asked.hits["/icon.png"], 1)
+
+    def test_a_busy_host_is_left_alone(self):
+        self.addCleanup(icons._busy_hosts.clear)
+        with self.assertRaises(ValueError) as e:
+            self.get("/busy1.png")
+        self.assertEqual(str(e.exception), "HTTP 429")
+        with self.assertRaises(ValueError) as e:
+            self.get("/busy2.png")
+        self.assertEqual(str(e.exception), "127.0.0.1 is busy (HTTP 429)")
+        self.assertEqual((Asked.hits["/busy1.png"], Asked.hits["/busy2.png"]), (1, 0))
 
 
 if __name__ == "__main__":
