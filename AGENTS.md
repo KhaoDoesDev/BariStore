@@ -222,12 +222,33 @@ alabilmeli"):
   2026-12-02: "No extensions" there, and the time left wrapping, were too
   much). Updates shows the new version, then the one installed ("Now …"):
   "old → new" in one line was cut before the new one.
-- A tab's view rises in once; a redraw (a toggle in Options) does not play
-  it again (owner, 1.3.1: the screen jumped up and down).
+- A tab's view comes in once, from the side of the tab it comes from, its
+  parts one after another; a redraw (a toggle in Options) does not play it
+  again (owner, 1.3.1: the screen jumped up and down).
+- The page and its sheets are drawn by changing only what differs
+  (`morph`; owner, 1.3.4-alpha.3: a tap on an option, even on the install
+  sheet, brought every icon back with its spinner and fade, as innerHTML
+  made every node again on every redraw: a tap, a toggle, a poll that
+  changed the state, a search, the IPA's extensions counted). A node that
+  stays keeps its picture, scroll and focus, a field what was typed in it,
+  and a switch or a choice moves with its transition (they were made anew:
+  no animation was seen). A picture shown once is drawn shown; one that
+  failed is not asked for again for two minutes.
 - The tab bar's lens can be held and slid to another tab; sheets slide out
-  as they slid in (owner, alpha.2). The lens only translates; its look grows
-  on a layer inside it (a scale on it scaled its slide: it overran the bar's
-  right end, alpha.3), measured once per slide and moved once a frame.
+  as they slid in (owner, alpha.2). The lens only translates, on a layer of
+  its own; its look grows on a layer inside it (a scale on it scaled its
+  slide: it overran the bar's right end, alpha.3), measured once per slide.
+  Each frame it closes on the finger by a part of the way, its look
+  stretching with its speed, and lands with a squash; a redraw while it is
+  slid leaves it alone (owner, 1.3.4-alpha.3: it still stuttered; a poll's
+  redraw put it back under its tab for a frame).
+- Every press is felt (owner, 1.3.4-alpha.3: toggles, presses and zooms
+  were not felt): what can be tapped sinks while held and springs back with
+  a bounce, a quick tap too (`.press`, kept at least 120 ms); a switch's
+  knob springs across, a choice's dot pops, a sheet rises from the bottom
+  edge over a dim that fades on its own, and glides to a new height when
+  its content changes; a toast pops in and out. Reduce Motion makes all of
+  it instant.
 - Pairing and Install to LiveContainer, which wait for another app, have
   Cancel (owner, alpha.3: Pair again tapped by mistake could not be left).
 - LiveContainer2 and LiveContainer3 are in the store (owner, alpha.4:
@@ -259,8 +280,7 @@ alabilmeli"):
   what floats, a highlight on the lens; with what it lacked (owner: "eksik
   animasyonlar geçişler"): a sheet's own pages (Sources › a source › an app,
   Reuse an App ID) slide in from the side and back, a choice fills, a
-  switch's knob stretches while held, and a touch listener so WebKit shows
-  every press (:active).
+  switch's knob stretches while held, and every press shows (above).
 - **Use main profile** (owner, 2026-12-04, issues 26, 27, 28: "Keep App
   Extensions (Use Main Profile)", on by default, in Options and on the
   install sheet, with reused App IDs too): SideStore's PRs 1012 and 1013 and
@@ -282,7 +302,13 @@ alabilmeli"):
   App ID ›** row (the one picked shows in it), Custom App ID. Its list names
   the App IDs of apps not on this device, each with what it is under (as My
   Apps tags it: "under …", "extension"), its identifier, and until when on
-  the right.
+  the right. New App ID is what `install.fresh_identifier` takes (its own
+  identifier, or …2, …3 when an app on the device is under it); when an App
+  ID with that identifier is left (a copy installed and deleted before), it
+  is offered as its own instead, and an app's own App IDs (…, …2, …3 and
+  their extensions') are not in its Reuse list (owner, 1.3.4-alpha.3:
+  LiveContainer, on the device, offered New App ID and Reuse LiveContainer,
+  its earlier copy's App ID, which New App ID would have taken).
 - Only an IPA's Payload/ is signed and sent (1.3.4-alpha.2), as AltStore,
   SideStore and iloader send it: an App Store IPA's iTunesMetadata.plist,
   SwiftSupport/ and Symbols/ are for Apple's store.
@@ -492,6 +518,13 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+Changed in 1.3.4-alpha.3 (the owner's notes on alpha.2, 2026-12-04),
+untested on device: the page drawn by changing only what differs, the
+presses, switches, lens and sheet motion, and LiveContainer's App ID
+choices, all above; checked in Chromium (the same icon element across taps,
+no new icon requests; a switch's knob mid-slide; frames under 17 ms while
+the lens is slid).
 
 Changed in 1.3.4-alpha.2 (the owner's notes on alpha.1, issues 26-28 and two
 users' logs, 2026-12-04), untested on device:

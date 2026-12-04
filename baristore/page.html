@@ -71,8 +71,7 @@ h2 { font-size: 20px; margin: 24px 0 10px; letter-spacing: -.01em; }
 .card.pad { padding: 14px 16px; }
 .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
 .row + .row { border-top: 1px solid var(--line); }
-.row.tap { cursor: pointer; transition: opacity .2s; }
-.row.tap:active { opacity: .55; }
+.row.tap { cursor: pointer; }
 .chev { color: var(--muted); font-size: 22px; line-height: 1; flex: none; }
 .grow { flex: 1; min-width: 0; }
 .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -115,12 +114,11 @@ nav.tabs button { display: flex; flex-direction: column; align-items: center; fo
 nav.tabs button.on { color: var(--accent); }
 nav.tabs svg { width: 26px; height: 26px; margin-bottom: 2px; }
 /* Sheets: a header that stays, a body that scrolls, actions that stay. */
-.sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 10; display: flex; align-items: flex-end; justify-content: center;
-  padding-top: calc(28px + env(safe-area-inset-top)); animation: fade .18s ease-out; }
+.sheet-bg { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center;
+  padding-top: calc(28px + env(safe-area-inset-top)); }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .sheet { background: var(--raised); width: 100%; max-width: 720px; max-height: 100%; display: flex; flex-direction: column;
-  border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25); animation: up .22s ease-out; overflow: hidden; }
-@keyframes up { from { transform: translateY(40px); } to { transform: none; } }
+  border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25); overflow: hidden; }
 .sheet-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); flex: none; }
 .sheet-head h2 { margin: 0; flex: 1; font-size: 19px; min-width: 0; }
 .sheet-close { width: 32px; height: 32px; border-radius: 50%; background: var(--chip); color: var(--muted); font-size: 17px; flex: none;
@@ -129,7 +127,8 @@ nav.tabs svg { width: 26px; height: 26px; margin-bottom: 2px; }
 .sheet-foot { padding: 6px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex: none; }
 .sheet-foot .btn:first-child { margin-top: 6px; }
 .bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 14px; }
-.bar > i { display: block; height: 100%; background: linear-gradient(90deg, #2A55C6, #15337F); width: 0; transition: width .3s; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, #2A55C6, #15337F); width: 0;
+  transition: width .45s cubic-bezier(.25, .8, .25, 1); }
 .bar.indet > i { width: 35%; animation: slide 1.2s infinite ease-in-out; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .code { font: 700 44px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .12em; text-align: center; margin: 14px 0 4px; }
@@ -144,8 +143,9 @@ ol.how { margin: 10px 0 0; padding-inline-start: 20px; }
 ol.how li { margin: 6px 0; }
 .switch { position: relative; width: 51px; height: 31px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-.switch span { position: absolute; inset: 0; background: var(--line); border-radius: 31px; transition: .2s; }
-.switch span::after { content: ""; position: absolute; width: 27px; height: 27px; inset-inline-start: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.switch span { position: absolute; inset: 0; background: var(--line); border-radius: 31px; transition: background-color .25s; }
+.switch span::after { content: ""; position: absolute; width: 27px; height: 27px; inset-inline-start: 2px; top: 2px; background: #fff;
+  border-radius: 999px; box-shadow: 0 2px 6px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.04); }
 .switch input:checked + span { background: var(--good); }
 .switch input:checked + span::after { transform: translateX(20px); }
 [dir="rtl"] .switch input:checked + span::after { transform: translateX(-20px); }
@@ -166,7 +166,7 @@ textarea.log { width: 100%; height: 300px; font: 12px/1.35 ui-monospace, Menlo, 
 details summary { color: var(--accent); font-weight: 600; padding: 12px 0; cursor: pointer; }
 .toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 30;
-  width: max-content; max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: fade .2s; }
+  width: max-content; max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 a { color: var(--accent); }
 /* Featured: categories, a two-column grid of tiles, screenshots. */
 .cats { display: flex; gap: 8px; overflow-x: auto; margin: 12px -16px 0; padding: 0 16px 2px; scrollbar-width: none; }
@@ -179,9 +179,9 @@ a { color: var(--accent); }
    and short tiles show more apps). */
 .tile { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; display: flex;
   flex-direction: column; cursor: pointer; min-width: 0; }
-/* Pictures fade in once loaded instead of popping in line by line; a spinner turns until then. */
-img.fade { opacity: 0; transition: opacity .25s ease-out; }
-img.fade.ok { opacity: 1; }
+/* Pictures fade and settle in once loaded instead of popping in line by line; a spinner turns until then. */
+img.fade { opacity: 0; transform: scale(1.04); transition: opacity .35s ease-out, transform .5s cubic-bezier(.25, .8, .25, 1); }
+img.fade.ok { opacity: 1; transform: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .loading::after, .spin { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px;
   border: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); border-top-color: var(--accent); border-radius: 50%;
@@ -224,11 +224,16 @@ body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
 .hero { border-radius: 26px; box-shadow: 0 14px 34px rgba(10,27,77,.24), inset 0 1px 0 rgba(255,255,255,.2); }
 .btn { border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 8px 18px rgba(21,51,127,.2); }
 .btn.secondary, .btn.danger { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--line) 80%, transparent); }
-.btn, .pill, .cat, .tile, .sctabs button, .link, .seg button, .gear, .sheet-close, select.pick {
-  transition: transform .2s var(--spring), background-color .2s, color .2s, opacity .2s; }
-.btn:active, .pill:active, .cat:active, .sctabs button:active, .link:active, .seg button:active, .gear:active, .sheet-close:active,
-  select.pick:active { transform: scale(.95); }
-.tile:active { transform: scale(.97); }
+/* A press: down quickly, back with a bounce (the .press class stays at least a moment, so a quick tap shows too). */
+:root { --bounce: cubic-bezier(.34, 1.56, .64, 1); --sheet: cubic-bezier(.32, .72, 0, 1); }
+.btn, .pill, .cat, .tile, .sctabs button, .link, .seg button, .gear, .sheet-close, select.pick, .row.tap, .hero > [data-key], .choice {
+  transition: transform .5s var(--bounce), background-color .25s, border-color .25s, color .25s, opacity .25s, box-shadow .25s; }
+.btn.press, .pill.press, .cat.press, .sctabs button.press, .seg button.press, .gear.press, .sheet-close.press, select.pick.press {
+  transform: scale(.92); transition-duration: .12s; transition-timing-function: ease-out; }
+.link.press { transform: scale(.97); opacity: .6; transition-duration: .12s; }
+.tile.press { transform: scale(.95); transition-duration: .14s; transition-timing-function: ease-out; }
+.row.tap.press, .hero > .press { transform: scale(.98); opacity: .6; transition-duration: .12s; }
+.choice.press { transform: scale(.975); transition-duration: .12s; transition-timing-function: ease-out; }
 .seg { border-radius: 999px; padding: 3px; }
 .seg button { border-radius: 999px; }
 .search, .field { border-radius: 14px; }
@@ -237,45 +242,68 @@ nav.tabs { left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-botto
   backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);
   box-shadow: var(--glass-shade), inset 0 0 0 .5px var(--glass-edge), inset 0 1px 0 var(--glass-edge); justify-content: space-between; }
 nav.tabs button { flex: 1; position: relative; z-index: 1; padding: 6px 0 5px; border-radius: 999px; transition: color .3s; }
-nav.tabs button:active svg { transform: scale(.9); }
-nav.tabs svg { transition: transform .2s var(--spring); }
-/* The lens only slides; its look is a layer inside it, which grows while it is held (a scale on the lens itself
-   would scale its slide too: it overran the bar's right end, owner, alpha.3). */
-nav.tabs .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; pointer-events: none;
-  transition: transform .5s var(--spring), width .5s var(--spring); }
-nav.tabs .lens::before { content: ""; position: absolute; inset: 0; border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 28%, transparent);
-  transition: transform .3s var(--spring), background-color .2s; }
+nav.tabs svg { transition: transform .5s var(--bounce); }
+nav.tabs button.press svg { transform: scale(.82); transition-duration: .12s; }
+nav.tabs button.on svg { animation: hop .5s var(--bounce); }
+@keyframes hop { 40% { transform: translateY(-3px) scale(1.1); } }
+/* The lens only slides, on a layer of its own; its look is the layer inside it, which grows while it is held and
+   squashes as it lands (a scale on the lens itself would scale its slide too: it overran the bar's right end,
+   owner, alpha.3). */
+nav.tabs .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; pointer-events: none; will-change: transform;
+  transition: transform .55s var(--spring); }
+nav.tabs .lens > i { position: absolute; inset: 0; border-radius: 999px; will-change: transform;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 28%, transparent), inset 0 1px 0 var(--glass-edge);
+  transition: transform .5s var(--bounce), background-color .25s; }
+nav.tabs .lens.squash > i { animation: squash .55s var(--spring); }
+@keyframes squash { 35% { transform: scale(1.14, .9); } 70% { transform: scale(.98, 1.03); } }
 nav.tabs { touch-action: none; user-select: none; -webkit-user-select: none; }
-/* Held and slid, the lens follows the finger, a little bigger, as iOS 26's does. */
-nav.tabs.dragging .lens { transition: none; will-change: transform; }
-nav.tabs.dragging .lens::before { transform: scale(1.06); background-color: color-mix(in srgb, var(--accent) 20%, transparent); }
-.sheet-bg { background: rgba(0,0,0,.3); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+/* Held and slid, the lens follows the finger (moved from the script, a frame at a time), a little bigger. */
+nav.tabs.dragging .lens, nav.tabs.dragging .lens > i { transition: none; }
+nav.tabs.dragging .lens > i { background-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+.sheet-bg {
   padding: calc(28px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
 .sheet { border-radius: 30px; background: color-mix(in srgb, var(--raised) 86%, transparent);
   backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%);
-  box-shadow: 0 20px 60px rgba(0,0,0,.3), inset 0 0 0 .5px var(--glass-edge); animation: up .45s var(--spring); }
-@keyframes up { from { transform: translateY(70px) scale(.98); opacity: .5; } to { transform: none; opacity: 1; } }
-.sheet-bg.closing { animation: fadeout .26s ease-in forwards; pointer-events: none; }
-.sheet-bg.closing .sheet { animation: down .28s cubic-bezier(.4, 0, 1, 1) forwards; }
+  box-shadow: 0 20px 60px rgba(0,0,0,.3), inset 0 0 0 .5px var(--glass-edge); animation: up .5s var(--sheet); }
+/* A sheet rises from the bottom edge as iOS's do, and goes back down it. */
+@keyframes up { from { transform: translateY(105%); } to { transform: none; } }
+/* The dim behind is a layer of its own that fades (the sheet on it stays whole as it moves). */
+.sheet-bg::before { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.32); animation: fade .3s ease-out; }
+.sheet-bg > * { position: relative; }
+#stopped::before { background: rgba(0,0,0,.5); }
+.sheet-bg.closing { pointer-events: none; }
+.sheet-bg.closing::before { animation: fadeout .3s ease-in forwards; }
+.sheet-bg.closing .sheet { animation: down .3s cubic-bezier(.5, 0, .75, .3) forwards; }
 @keyframes fadeout { to { opacity: 0; } }
-@keyframes down { to { transform: translateY(90px) scale(.97); opacity: 0; } }
+@keyframes down { to { transform: translateY(105%); } }
 .sheet-head, .sheet-foot { border-color: color-mix(in srgb, var(--line) 55%, transparent); }
 .sheet-foot { padding-bottom: 14px; }
 .toast { border-radius: 999px; padding: 10px 18px; background: color-mix(in srgb, var(--text) 80%, transparent);
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); bottom: calc(104px + env(safe-area-inset-bottom));
-  animation: pop .4s var(--spring); }
-@keyframes pop { from { opacity: 0; transform: translate(-50%, 12px) scale(.92); } }
-.view-enter > .wrap { animation: rise .4s var(--spring); }
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  animation: pop .5s var(--bounce); }
+.toast.out { animation: unpop .25s ease-in forwards; }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, 16px) scale(.85); } }
+@keyframes unpop { to { opacity: 0; transform: translate(-50%, 8px) scale(.92); } }
+/* A tab's view comes in from the side of the tab it comes from, its parts one after another. */
+.view-enter > .wrap > * { animation: enter .5s var(--spring) both; }
+.view-enter.from-end > .wrap > *, [dir="rtl"] .view-enter.from-start > .wrap > * { animation-name: enter-end; }
+.view-enter.from-start > .wrap > *, [dir="rtl"] .view-enter.from-end > .wrap > * { animation-name: enter-start; }
+.view-enter > .wrap > :nth-child(2) { animation-delay: 30ms; }
+.view-enter > .wrap > :nth-child(3) { animation-delay: 60ms; }
+.view-enter > .wrap > :nth-child(4) { animation-delay: 90ms; }
+.view-enter > .wrap > :nth-child(5) { animation-delay: 120ms; }
+.view-enter > .wrap > :nth-child(6) { animation-delay: 150ms; }
+.view-enter > .wrap > :nth-child(n+7) { animation-delay: 180ms; }
+@keyframes enter { from { opacity: 0; transform: translateY(14px); } }
+@keyframes enter-end { from { opacity: 0; transform: translateX(32px); } }
+@keyframes enter-start { from { opacity: 0; transform: translateX(-32px); } }
 /* The glass's rim, lit from above: what glisse (0kzh/glisse) draws where WebKit cannot refract, a thin ring of light
    that fades along the edge; painted once, nothing measured or moved. */
-.sheet { position: relative; }
 nav.tabs::after, .sheet::after, .toast::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
   pointer-events: none; background: linear-gradient(165deg, var(--glass-edge), transparent 35%, transparent 72%,
   color-mix(in srgb, var(--glass-edge) 55%, transparent));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-nav.tabs .lens::before { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 28%, transparent), inset 0 1px 0 var(--glass-edge); }
 /* A sheet's own pages (Sources › a source › an app, Reuse an App ID) slide in from the side and back. */
 .sheet.push > *, .sheet.pop > * { animation: push .36s cubic-bezier(.25, .9, .3, 1) both; }
 .sheet.pop > *, [dir="rtl"] .sheet.push > * { animation-name: popback; }
@@ -285,15 +313,19 @@ nav.tabs .lens::before { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--a
 .check { color: var(--accent); font-weight: 700; width: 16px; flex: none; text-align: center; }
 /* Right to left, the chevrons point the other way, as iOS mirrors them. */
 [dir="rtl"] .chev, [dir="rtl"] .sheet-close.back { transform: scaleX(-1); }
-[dir="rtl"] .sheet-close.back:active { transform: scaleX(-1) scale(.95); }
-/* A choice fills as iOS's radio does; a switch's knob stretches while held. */
-.choice { transition: background-color .2s, border-color .2s; }
-.radio { transition: border-width .3s var(--spring), border-color .2s; }
-.switch span::after { transition: transform .3s var(--spring), width .2s ease; }
-.switch:active input:not(:disabled) + span::after { width: 33px; }
-.switch:active input:checked:not(:disabled) + span::after { transform: translateX(14px); }
-[dir="rtl"] .switch:active input:checked:not(:disabled) + span::after { transform: translateX(-14px); }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+[dir="rtl"] .sheet-close.back.press { transform: scaleX(-1) scale(.92); }
+/* A choice fills as iOS's radio does, with a pop; a switch's knob springs across, and stretches while held. */
+.radio { transition: border-width .35s var(--bounce), border-color .2s; }
+.choice.on .radio { animation: dot .45s var(--bounce); }
+@keyframes dot { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } }
+.switch span::after { transition: transform .45s var(--bounce), width .25s var(--spring); }
+.switch.press input:not(:disabled) + span::after { width: 35px; }
+.switch.press input:checked:not(:disabled) + span::after { transform: translateX(12px); }
+[dir="rtl"] .switch.press input:checked:not(:disabled) + span::after { transform: translateX(-12px); }
+/* Release notes open with a slide. */
+details[open] > :not(summary) { animation: enter .35s var(--spring); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important;
+  transition-duration: .01ms !important; } }
 </style>
 </head>
 <body>
@@ -302,8 +334,30 @@ nav.tabs .lens::before { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--a
 <nav class="tabs" id="tabs" hidden></nav>
 <script>
 "use strict";
-// WebKit on iOS shows :active (every press above) only on a page that listens for touches.
-document.addEventListener("touchstart", () => {}, { passive: true });
+/** Every press is felt (owner, 1.3.4-alpha.3): what can be tapped sinks while held and springs back when let go,
+ *  a quick tap too (:active lasts as long as the finger, too short to see on a tap); a press that turns into a
+ *  scroll lets go at once. */
+const PRESSABLE = ".btn, .pill, .cat, .tile, .row.tap, .hero > [data-key], .choice, .sctabs button, .seg button, .gear, "
+  + ".sheet-close, .link, select.pick, .switch, nav.tabs button";
+let pressed = null;
+function letGo(now) {
+  const p = pressed;
+  if (!p) return;
+  pressed = null;
+  setTimeout(() => p.el.classList.remove("press"), now ? 0 : Math.max(0, 120 - (performance.now() - p.at)));
+}
+document.addEventListener("pointerdown", (e) => {
+  const el = e.target.closest?.(PRESSABLE);
+  letGo(true);
+  if (!el || el.disabled || el.querySelector?.("input:disabled")) return;
+  pressed = { el, x: e.clientX, y: e.clientY, at: performance.now() };
+  el.classList.add("press");
+}, { passive: true });
+document.addEventListener("pointermove", (e) => {
+  if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 10) letGo(true);
+}, { passive: true });
+document.addEventListener("pointerup", () => letGo(), { passive: true });
+document.addEventListener("pointercancel", () => letGo(true), { passive: true });
 const T = location.pathname.replace(/\/$/, "");
 let S = null, C = { apps: [], sources: [], suggested: [], refreshing: false };
 /** What to do when BariStore stopped: this page is a-Shell's own browser, over the terminal BariStore ran in. */
@@ -314,6 +368,8 @@ const startAgain = () => t("Type <b>baristore</b> in {0}, or tap the BariStore S
 const notAnswering = () => t("BariStore does not answer.") + " " + startAgain().replace(/<\/?b>/g, "");
 let tab = "featured", query = "", detail = null, sheet = null;
 const $ = (s) => document.querySelector(s);
+/** Reduce Motion: what moves by script (a sheet's height, the Shortcuts' cards) moves at once. */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /** fetch with a deadline: a server that hangs must not leave the page waiting forever. */
@@ -340,7 +396,9 @@ async function act(action, extra = {}) {
 function toast(msg) {
   document.querySelectorAll(".toast").forEach((el) => el.remove());
   const el = document.createElement("div"); el.className = "toast"; el.textContent = tr(msg);
-  document.body.appendChild(el); setTimeout(() => el.remove(), 3200);
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add("out"), 3000);
+  setTimeout(() => el.remove(), 3300);
 }
 
 // ---------------------------------------------------------------- helpers
@@ -355,11 +413,13 @@ function iconUrl(u) { return u ? "icon?u=" + encodeURIComponent(u) : ""; }
 function iconHtml(app, big) {
   const letter = esc((app.name || "?").trim().charAt(0).toUpperCase());
   const img = iconUrl(app.icon || app.icon_url);
-  return `<div class="icon${big ? " big" : ""}${img ? " loading" : ""}">${letter}${img ? pic(img) : ""}</div>`;
+  const has = img && !picFailed(img);
+  return `<div class="icon${big ? " big" : ""}${has && !shownPics.has(img) ? " loading" : ""}">${letter}${has ? pic(img) : ""}</div>`;
 }
-/** An image the loader fills in once it comes near the screen; `dropBox`: remove its box when it fails. */
+/** An image the loader fills in once it comes near the screen; `dropBox`: remove its box when it fails. One shown
+ *  before is drawn shown (no spinner, no fade): it comes from the browser's cache. */
 function pic(url, dropBox) {
-  return `<img class="fade" data-src="${esc(url)}" alt="" decoding="async"${dropBox ? ' data-drop="1"' : ""}>`;
+  return `<img class="fade${shownPics.has(url) ? " ok" : ""}" data-src="${esc(url)}" alt="" decoding="async"${dropBox ? ' data-drop="1"' : ""}>`;
 }
 /** A few pictures at a time, those near the screen first: BariStore makes each one ready on the device, and
  *  dozens at once only made every one of them slow. Icons have a wider lane of their own: they are small and made
@@ -371,8 +431,10 @@ const picObserver = new IntersectionObserver((entries) => {
   pumpPics();
 }, { rootMargin: "300px 300px" });
 /** Pictures shown once already: when the page is drawn again (another category, a search, the catalog refreshed)
- *  they come straight from the browser's cache instead of waiting for a turn. */
-const shownPics = new Set();
+ *  they come straight from the browser's cache instead of waiting for a turn. One that failed is not asked for
+ *  again for two minutes (BariStore waits longer itself): every redraw asked for it again. */
+const shownPics = new Set(), failedPics = new Map();
+const picFailed = (url) => Date.now() - (failedPics.get(url) || 0) < 120000;
 function pumpPics() {
   for (const lane of Object.values(LANES)) {
     while (lane.busy < lane.max && lane.queue.length) {
@@ -392,8 +454,10 @@ function loadPic(img, then) {
     const box = img.parentNode;
     if (box) box.classList.remove("loading");
     if (ok) { img.classList.add("ok"); shownPics.add(img.dataset.src); }
-    else if (img.dataset.drop && box) box.remove();
-    else img.remove();
+    else {
+      failedPics.set(img.dataset.src, Date.now());
+      if (img.dataset.drop && box) box.remove(); else img.remove();
+    }
     if (then) then();
   };
   img.onload = () => done(true);
@@ -409,6 +473,53 @@ function hydrate(root) {
   });
   const more = root.querySelector("#more");
   if (more) moreObserver.observe(more);
+}
+/** Draws `html` into `el` by changing only what differs (owner, 1.3.4-alpha.3: a tap in a sheet brought every icon
+ *  back, as innerHTML made every node again). A node that stays keeps its picture, its scroll and its focus, and a
+ *  switch, a choice or a button goes to its new look with its transition. Nodes are matched in order and by tag,
+ *  and by id, data-key or an image's data-src where they have one; a picture with the same source is left as it is. */
+function morph(el, html) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  morphChildren(el, tpl.content);
+  drawn.set(el, html);
+  hydrate(el);
+}
+/** The HTML each view and sheet was last drawn from: the same again changes nothing. */
+const drawn = new WeakMap();
+const keyOf = (n) => n.nodeType !== 1 ? "" : n.id || n.getAttribute("data-key") || (n.tagName === "IMG" ? n.getAttribute("data-src") || "" : "");
+function morphChildren(from, to) {
+  let a = from.firstChild;
+  for (let b = to.firstChild; b;) {
+    const next = b.nextSibling, key = keyOf(b);
+    let match = a && a.nodeType === b.nodeType && a.nodeName === b.nodeName && keyOf(a) === key ? a : null;
+    if (!match && key) {
+      for (let c = a?.nextSibling; c && !match; c = c.nextSibling) if (c.nodeName === b.nodeName && keyOf(c) === key) match = c;
+      if (match) from.insertBefore(match, a);
+    }
+    if (match) { morphNode(match, b); a = match.nextSibling; }
+    else from.insertBefore(b, a);
+    b = next;
+  }
+  while (a) { const n = a.nextSibling; a.remove(); a = n; }
+}
+function morphNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if (a.tagName === "IMG") return;
+  const was = a.tagName === "TEXTAREA" ? a.defaultValue : a.getAttribute("value");
+  for (const { name, value } of b.attributes) {
+    const v = name === "class" && a.classList.contains("press") ? value + " press" : value;   // held: it stays down
+    if (a.getAttribute(name) !== v) a.setAttribute(name, v);
+  }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(name === "open" && a.tagName === "DETAILS")) a.removeAttribute(name);
+  morphChildren(a, b);
+  // What a tap or typing changed lives in properties. A switch or a choice follows the new page; a field keeps
+  // what was typed in it unless the page gives it another value (never while it is typed in).
+  if (a.tagName === "INPUT" && (a.type === "checkbox" || a.type === "radio")) a.checked = b.hasAttribute("checked");
+  else if (a.tagName === "INPUT" || a.tagName === "TEXTAREA") {
+    const now = a.tagName === "TEXTAREA" ? b.defaultValue : b.getAttribute("value");
+    if (now !== was && a !== document.activeElement) a.value = b.value;
+  } else if (a.tagName === "OPTION") a.selected = b.hasAttribute("selected");
 }
 // ---------------------------------------------------------------- languages
 /** The page speaks the language chosen in Options (Automatic: the device's first one BariStore has). A catalog,
@@ -537,11 +648,15 @@ function toggleRow(id, label, note, on, disabled) {
     <label class="switch"><input type="checkbox" data-id="${id}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""}
       onchange="toggled(this.dataset.id, this.checked)"><span></span></label></div>`;
 }
+/** A setting tapped and not saved yet: the state a poll brings meanwhile keeps it, so its switch does not slide
+ *  back and forth. */
+const pendingSettings = {};
 function toggled(id, value) {
   if (id.startsWith("opt:")) { opts[id.slice(4)] = value; renderSheet(); return; }
   if (id === "report:logs") { draft.logs = value; return; }
   if (S?.settings) { S.settings[id] = value; applyTheme(); }
-  act("settings", { settings: { [id]: value } });
+  pendingSettings[id] = value;
+  act("settings", { settings: { [id]: value } }).then((r) => { if (!r.ok) { delete pendingSettings[id]; poll(); } });
 }
 
 // ---------------------------------------------------------------- setup
@@ -981,7 +1096,7 @@ function showMore() {
   more.previousElementSibling.insertAdjacentHTML("beforeend", next.map(tile).join(""));
   if (shown >= apps.length) more.remove();
   const root = $("#root");
-  if (tab === "featured" && !needsSetup()) root.dataset.html = featuredView();
+  if (tab === "featured" && !needsSetup()) drawn.set(root, featuredView());
   hydrate(root);
 }
 function pickCategory(c) { category = c; shown = BATCH; render(); }
@@ -999,7 +1114,7 @@ function listHtml() {
       : `<div class="card"><div class="empty">${C.refreshing ? t("Loading sources…") : t("No apps match.")}</div></div>`}
     ${errors.length ? `<div class="notice small">${errors.map((s) => `${esc(s.name)}: ${esc(tr(s.error))}`).join("<br>")}</div>` : ""}`;
 }
-function renderList() { shown = BATCH; const l = $("#list"); if (l) { l.innerHTML = listHtml(); hydrate(l); } }
+function renderList() { shown = BATCH; const l = $("#list"); if (l) morph(l, listHtml()); }
 
 function sourcesSheet() {
   const rows = C.sources.map((s) => `<div class="row tap" data-url="${esc(s.url)}" onclick="openSource(this.dataset.url)">
@@ -1049,7 +1164,7 @@ function sourceSheet(url) {
     title: s.name,
     body: `<p class="muted small ell">${esc(s.url)}</p>${s.error ? `<div class="note">${esc(tr(s.error))}</div>` : ""}
       ${count > 8 ? `<input class="search" type="search" placeholder="${t("Search apps")}" value="${esc(sourceQuery)}"
-        oninput="sourceQuery=this.value;const l=$('#srclist');l.innerHTML=sourceRows(sheet.url);hydrate(l)">` : ""}
+        oninput="sourceQuery=this.value;morph($('#srclist'),sourceRows(sheet.url))">` : ""}
       <h2>${plural(count, "app")}</h2>
       <div class="card" id="srclist">${sourceRows(url)}</div>`,
   };
@@ -1124,7 +1239,9 @@ async function loadIpaInfo() {
  *  - copies of it BariStore installed: Replace (the new build goes over one as an update: its App IDs, its data);
  *  - its own App ID (identifier + team) when there is one: free, it is taken again (what a new one would be);
  *    installed under it another way, Replace; another app reused it, an option that replaces that app;
- *  - New App ID (one no app on the device is installed under);
+ *  - New App ID: what install.fresh_identifier takes, its own identifier or, with an app on the device under it,
+ *    the first of …2, 3… none is; an App ID left with that identifier (a copy installed and deleted before) is
+ *    offered as its own instead, so New App ID and a Reuse never name the same one;
  *  - App IDs of apps not on this device, in one Reuse row and its list (reuseSheet). */
 function idChoices(app) {
   const team = S.setup.team, ids = S.app_ids, list = ids?.list || [];
@@ -1134,7 +1251,18 @@ function idChoices(app) {
   const out = copies.map((i) => ({ id: i.bundle_id, replace: true, title: t("Replace {0}", `${i.name} ${i.version || ""}`.trim()),
     note: i.bundle_id, hint: t("Installed with BariStore. It is updated in place: its data and App IDs stay.") }));
   const mine = list.find((a) => a.identifier === own);
-  let other = null;
+  const onDevice = (id) => (S.device_apps || []).some((d) => d.bundle_id === id) || (S.installed || []).some((i) => i.bundle_id === id)
+    || list.some((a) => a.identifier === id && a.app && !a.note.startsWith("created under") && a.note !== "extension");
+  // Its own App IDs: its identifier, or one New App ID made for a second copy before (…2, …3), and their extensions'.
+  const base = own.slice(0, -team.length - 1);
+  const itsOwn = (i) => { const m = i.startsWith(base) && i.slice(base.length).match(/^(\d*)\.(.+)$/);
+    return !!m && (m[2] === team || m[2].startsWith(team + ".")) && m[1] !== "1"; };
+  let fresh = own, other = null;
+  if (mine && onDevice(own)) {
+    let n = 2;
+    while (onDevice(`${base}${n}.${team}`)) n++;
+    fresh = `${base}${n}.${team}`;
+  }
   if (mine && !copies.some((i) => i.bundle_id === own)) {
     if (!mine.app) out.push({ id: own, title: t("Its own App ID"), note: own + until(mine), hint: t("Made for it before and free again.") });
     else if (!mine.note.startsWith("used by")) out.push({ id: own, replace: true, title: t("Replace {0}", mine.app), note: own,
@@ -1142,10 +1270,12 @@ function idChoices(app) {
     else other = { id: own, title: t("Its own App ID"), note: own,
       warn: t("{0} is installed under it now: installing replaces {0}.", mine.app) };
   }
-  if (!mine || mine.app) out.push({ id: "", title: t("New App ID"), note: ids?.list && ids.free ? t("{0} of {1} left", ids.left, ids.max) : "" });
+  const left = fresh !== own && list.find((a) => a.identifier === fresh && !a.app);
+  if (left) out.push({ id: fresh, title: t("Its own App ID"), note: fresh + until(left), hint: t("Made for it before and free again.") });
+  else if (!mine || mine.app) out.push({ id: "", title: t("New App ID"), note: ids?.list && ids.free ? t("{0} of {1} left", ids.left, ids.max) : "" });
   if (other) out.push(other);
   for (const a of list) {
-    if (!a.app && a.identifier !== own && !copies.some((i) => i.bundle_id === a.identifier)) {
+    if (!a.app && !itsOwn(a.identifier) && !copies.some((i) => i.bundle_id === a.identifier)) {
       out.push({ id: a.identifier, reused: true, name: a.name, tag: a.note, note: a.identifier, until: a.expires });
     }
   }
@@ -1310,6 +1440,7 @@ function detailSheet() {
   const a = detail;
   const v = a.versions[pickVersion] || a.versions[0];
   const installed = copiesOf(a)[0];
+  const shots = (a.screenshots || []).map((u) => shotUrl(u, 1100)).filter((u) => !picFailed(u));
   const versions = a.versions.map((x, i) => `<div class="choice ${i === pickVersion ? "on" : ""}" data-i="${i}" onclick="pickDetailVersion(+this.dataset.i)">
       <div class="radio"></div><div class="grow"><div style="font-weight:600">${esc(channelName(a, x))}
       <span class="muted" style="font-weight:400">${esc(x.version)}</span></div>
@@ -1321,7 +1452,7 @@ function detailSheet() {
       <div class="muted small ell" dir="auto">${esc(a.developer)}</div>
       ${installed ? `<div class="chips"><span class="chip good">${t("Installed {0}", esc(installed.version))}</span></div>` : ""}</div>`,
     body: `${a.subtitle ? `<p dir="auto">${esc(tr(a.subtitle))}</p>` : ""}
-      ${(a.screenshots || []).length ? `<div class="shots">${a.screenshots.map((u) => `<div class="pic loading">${pic(shotUrl(u, 1100), true)}</div>`).join("")}</div>` : ""}
+      ${shots.length ? `<div class="shots">${shots.map((u) => `<div class="pic${shownPics.has(u) ? "" : " loading"}">${pic(u, true)}</div>`).join("")}</div>` : ""}
       <h2>${a.versions.length > 1 ? t("Choose a version") : t("Version")}</h2>${versions}
       ${installOptionsHtml(a)}
       ${a.description ? `<h2>${t("About")}</h2><p class="muted small" style="white-space:pre-wrap" dir="auto">${esc(tr(a.description).slice(0, 1500))}</p>` : ""}
@@ -1461,7 +1592,7 @@ function myAppsView() {
   const list = (S.installed || []).slice().sort((a, b) => a.name.localeCompare(b.name));
   const apps = list.map((i) => {
     const left = timeLeft(i.expires);
-    return `<div class="row">${iconHtml(i)}<div class="grow"><div class="ell" style="font-weight:600" dir="auto">${esc(i.name)}</div>
+    return `<div class="row" data-key="${esc(i.bundle_id)}">${iconHtml(i)}<div class="grow"><div class="ell" style="font-weight:600" dir="auto">${esc(i.name)}</div>
       <div class="ell muted small">${esc(i.version)}</div>
       ${left ? `<div class="ell left ${left.cls}">${left.short}</div>` : ""}</div>
       <button class="pill" data-id="${esc(i.bundle_id)}" data-name="${esc(i.name)}" onclick="act('refresh',{bundle_id:this.dataset.id,name:this.dataset.name})">${t("Refresh")}</button>
@@ -1694,7 +1825,7 @@ function shortcutsSheet() {
   return { title: t("Shortcuts"), foot: `<button class="btn secondary" onclick="openShortcuts()">${t("Open Shortcuts")}</button>`,
     body: `<p class="muted small">${t("Made once in the Shortcuts app, with {0}'s Execute Command.", APP)}</p>
       <div class="sctabs" role="tablist" aria-label="${t("Shortcuts")}">${SHORTCUTS.map(([k, label]) =>
-        `<button role="tab" data-sc="${k}" onclick="scShow(this.dataset.sc, true)">${t(label)}</button>`).join("")}</div>
+        `<button role="tab" data-sc="${k}" aria-selected="${(sheet.card || "home") === k}" onclick="scShow(this.dataset.sc, true)">${t(label)}</button>`).join("")}</div>
       <div class="sccards" onscroll="scScrolled(this)">
       ${card("home", t("BariStore on the Home Screen"), t("Opens the store; while it runs, the running one."),
         `${step("Connect LocalDevVPN", t("Optional: LocalDevVPN then needs no tap."))}${step(t("Wait: 1 second"), t("With step 1."))}${run("baristore", "Yes")}`,
@@ -1725,7 +1856,7 @@ function scShow(name, smooth) {
   if (!card) return;
   scPinnedUntil = smooth ? Date.now() + 900 : 0;
   cards.scrollTo({ left: card.offsetLeft - parseFloat(getComputedStyle(cards).paddingLeft),
-    behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    behavior: smooth && !calm.matches ? "smooth" : "auto" });
   scSelect(name);
 }
 let scFrame = 0;
@@ -1957,7 +2088,7 @@ async function quit() {
   document.body.classList.remove("locked");
   $("#sheetbg")?.remove();
   $("#tabs").hidden = true;
-  $("#root").innerHTML = `<div class="wrap"><div class="empty" style="padding-top:30vh"><img src="logo.png" alt="" width="56"><p>${t("BariStore is closed.")}<br>${startAgain()}</p></div></div>`;
+  morph($("#root"), `<div class="wrap"><div class="empty" style="padding-top:30vh"><img src="logo.png" alt="" width="56"><p>${t("BariStore is closed.")}<br>${startAgain()}</p></div></div>`);
   S = null;
 }
 let cacheBytes = null, ipaBytes = null;
@@ -2105,7 +2236,7 @@ function renderSheet() {
     // Out as it came in: the sheet slides down and the backdrop fades, then both go.
     if (bg && !bg.classList.contains("closing")) {
       bg.classList.add("closing");
-      setTimeout(() => { if (bg.classList.contains("closing")) bg.remove(); }, 280);
+      setTimeout(() => { if (bg.classList.contains("closing")) bg.remove(); }, 300);
     }
     document.body.classList.remove("locked");
     return;
@@ -2123,13 +2254,14 @@ function renderSheet() {
   if (sh.dataset.key === p.key && focused) return; // never re-render under typing hands
   const html = `<div class="sheet-head">${p.back ? `<button class="sheet-close back" onclick="sheetMotion='pop';${p.back}" aria-label="${t("Back")}">‹</button>` : ""}${p.head || `<h2 dir="auto">${esc(tr(p.title))}</h2>`}${p.closable ? `<button class="sheet-close" onclick="closeSheet()" aria-label="${t("Close")}">✕</button>` : ""}</div>
     <div class="sheet-body">${p.body || ""}</div>${p.foot ? `<div class="sheet-foot">${p.foot}</div>` : ""}`;
-  if (sh.dataset.html === html) return;
+  if (drawn.get(sh) === html) return;
   const moved = sh.dataset.key && sh.dataset.key !== p.key;
   // Another page of the same sheet slides in from the side, as a navigation stack does; back, from the other.
   const motion = moved ? sheetMotion || (p.back ? "push" : "") : "";
   sheetMotion = "";
   const scroll = !moved ? sh.querySelector(".sheet-body")?.scrollTop || 0 : motion === "pop" ? sheet?.scroll || 0 : 0;
-  sh.innerHTML = html; sh.dataset.html = html;
+  const before = drawn.has(sh) && !calm.matches ? sh.offsetHeight : 0;
+  morph(sh, html);
   sh.classList.remove("push", "pop");
   if (motion) {
     void sh.offsetWidth;
@@ -2137,11 +2269,15 @@ function renderSheet() {
     clearTimeout(motionTimer);
     motionTimer = setTimeout(() => sh.classList.remove("push", "pop"), 400);
   }
-  hydrate(sh);
   if (sh.querySelector(".sccards")) scShow(sheet.card || "home");   // drawn again: the same card
   if (sh.dataset.key !== p.key && p.key.startsWith("q")) setTimeout(() => $("#answer")?.focus(), 60);
   sh.dataset.key = p.key;
   sh.querySelector(".sheet-body").scrollTop = scroll;
+  // A sheet whose content grew or shrank glides to its new height instead of jumping.
+  const after = before && sh.offsetHeight;
+  if (before && Math.abs(after - before) > 1) {
+    sh.animate([{ height: before + "px" }, { height: after + "px" }], { duration: 380, easing: "cubic-bezier(.32, .72, 0, 1)" });
+  }
 }
 function answer(id, value) { act("answer", { id, value }); }
 /** The done sheet's follow-up: share a file (the sheet stays: it shows the password), or the next action. */
@@ -2176,29 +2312,44 @@ function render() {
   const typing = document.activeElement && root.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
   if (!typing) {
     const html = setup ? setupView() : tab === "featured" ? featuredView() : tab === "apps" ? myAppsView() : optionsView();
-    // Only touch the page when it changed: replacing it reloads every icon.
-    if (root.dataset.html !== html) { root.innerHTML = html; root.dataset.html = html; hydrate(root); }
+    const first = !drawn.has(root);
+    if (drawn.get(root) !== html) morph(root, html);
+    if (first) enterView();
   }
   tabs.hidden = setup;
   // Made once; a tab change moves the glass lens under the tab instead of drawing the bar again.
   if (!tabs.dataset.made) {
-    tabs.innerHTML = '<span class="lens"></span>' + ["featured", "apps", "options"].map((k) =>
+    tabs.innerHTML = '<span class="lens"><i></i></span>' + TABS.map((k) =>
       `<button data-t="${k}" onclick="switchTab(this.dataset.t)">${tabIcons[k]}${k === "featured" ? t("Featured") : k === "apps" ? t("My Apps") : t("Options")}</button>`).join("");
     tabs.dataset.made = "1";
   }
-  tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
-  if (!setup) placeLens();
+  // Not under a finger sliding the lens: a redraw then (a poll) put it back under its tab for a frame.
+  if (!lensDrag?.moved) {
+    tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+    if (!setup) placeLens();
+  }
   renderSheet();
   loadAppIds();
 }
 let selfChecked = false;
+const TABS = ["featured", "apps", "options"];
+/** The lens under the tab that is on. It moves by its transform alone, on a layer of its own (WebKit then moves it
+ *  without painting the glass bar again); a move to another tab squashes its look a moment, as iOS 26's does. */
+let lensX = null;
 function placeLens() {
   const on = $("#tabs button.on"), lens = $("#tabs .lens");
   if (!on || !lens || !on.offsetWidth) return;
+  const x = on.offsetLeft;
   lens.style.width = on.offsetWidth + "px";
-  lens.style.transform = `translateX(${on.offsetLeft}px)`;
+  lens.style.transform = `translateX(${x}px)`;
+  if (lensX !== null && x !== lensX && !lensDrag?.moved) {
+    lens.classList.remove("squash");
+    void lens.offsetWidth;
+    lens.classList.add("squash");
+  }
+  lensX = x;
 }
-window.addEventListener("resize", placeLens);
+window.addEventListener("resize", () => { lensX = null; placeLens(); });
 /** The tab under `x`, else the nearest. */
 function tabAt(x) {
   const tabs = [...$("#tabs").querySelectorAll("button")];
@@ -2206,36 +2357,46 @@ function tabAt(x) {
   return tabs.reduce((best, b) => Math.abs(mid(b) - x) < Math.abs(mid(best) - x) ? b : best, tabs[0]);
 }
 // The lens can be held and slid to another tab (owner, 1.2.4-alpha.2); a tap still taps its button. Where the
-// bar and its tabs are is measured once, when the slide starts, and the lens moves once a frame (no layout read
-// while it moves: it stuttered, owner, alpha.3).
+// bar and its tabs are is measured once, when the slide starts (no layout read while it moves: it stuttered,
+// owner, alpha.3). Each frame it closes on the finger by a part of the way (by time, at any frame rate): touches
+// come unevenly, and the lens following each one jerked (owner, alpha.2); its look stretches with its speed.
 let lensDrag = null, dragEndedAt = 0;
 $("#tabs").addEventListener("pointerdown", (e) => { lensDrag = { x0: e.clientX, x: e.clientX, id: e.pointerId, moved: false }; });
 $("#tabs").addEventListener("pointermove", (e) => {
   const d = lensDrag, nav = $("#tabs"), lens = nav.querySelector(".lens");
   if (!d || e.pointerId !== d.id || !lens) return;
-  if (!d.moved) {
-    if (Math.abs(e.clientX - d.x0) < 8) return;
-    const r = nav.getBoundingClientRect();
-    d.moved = true;
-    d.left = r.left; d.width = r.width; d.w = lens.offsetWidth;
-    d.tabs = [...nav.querySelectorAll("button")].map((b) => { const br = b.getBoundingClientRect(); return [b, (br.left + br.right) / 2]; });
-    d.under = null;
-    nav.setPointerCapture(e.pointerId);
-    nav.classList.add("dragging");
-  }
   d.x = e.clientX;
-  if (d.frame) return;
-  d.frame = requestAnimationFrame(() => {
-    d.frame = 0;
-    const x = Math.max(6, Math.min(d.width - 6 - d.w, d.x - d.left - d.w / 2));
-    lens.style.transform = `translateX(${x}px)`;
-    const under = d.tabs.reduce((best, t) => Math.abs(t[1] - d.x) < Math.abs(best[1] - d.x) ? t : best)[0];
-    if (under !== d.under) {
-      d.under = under;
-      d.tabs.forEach(([b]) => b.classList.toggle("on", b === under));
-    }
-  });
+  if (d.moved) { if (!d.frame) { d.at = performance.now(); d.frame = requestAnimationFrame(lensFrame); } return; }
+  if (Math.abs(e.clientX - d.x0) < 8) return;
+  const r = nav.getBoundingClientRect();
+  d.moved = true;
+  d.left = r.left; d.width = r.width; d.w = lens.offsetWidth; d.pos = lensX || 0; d.at = performance.now();
+  d.lens = lens; d.look = lens.firstChild;
+  d.tabs = [...nav.querySelectorAll("button")].map((b) => { const br = b.getBoundingClientRect(); return [b, (br.left + br.right) / 2]; });
+  d.under = null;
+  nav.setPointerCapture(e.pointerId);
+  nav.classList.add("dragging");
+  lens.classList.remove("squash");
+  d.frame = requestAnimationFrame(lensFrame);
 });
+function lensFrame(now) {
+  const d = lensDrag;
+  if (!d) return;
+  const target = Math.max(6, Math.min(d.width - 6 - d.w, d.x - d.left - d.w / 2));
+  const step = (target - d.pos) * (1 - Math.pow(0.62, Math.min(now - d.at, 50) / 16.7));
+  d.at = now;
+  d.pos += step;
+  const stretch = Math.min(Math.abs(step) / d.w * 3, 0.22);
+  d.lens.style.transform = `translateX(${d.pos.toFixed(2)}px)`;
+  d.look.style.transform = `scale(${(1.08 + stretch).toFixed(3)}, ${(1.08 - stretch / 2).toFixed(3)})`;
+  const under = d.tabs.reduce((best, t) => Math.abs(t[1] - d.x) < Math.abs(best[1] - d.x) ? t : best)[0];
+  if (under !== d.under) {
+    d.under = under;
+    d.tabs.forEach(([b]) => b.classList.toggle("on", b === under));
+  }
+  // At rest under a finger that does not move, it waits for the next move.
+  d.frame = Math.abs(target - d.pos) > 0.3 ? requestAnimationFrame(lensFrame) : 0;
+}
 function endLensDrag(e) {
   const d = lensDrag;
   if (!d || e.pointerId !== d.id) return;
@@ -2243,6 +2404,8 @@ function endLensDrag(e) {
   if (d.frame) cancelAnimationFrame(d.frame);
   if (!d.moved) return;
   $("#tabs").classList.remove("dragging");
+  d.look.style.transform = "";
+  lensX = d.pos;
   const under = tabAt(e.clientX);
   if (under && under.dataset.t !== tab) switchTab(under.dataset.t); else render();
   dragEndedAt = Date.now();
@@ -2250,14 +2413,23 @@ function endLensDrag(e) {
 $("#tabs").addEventListener("pointerup", endLensDrag);
 $("#tabs").addEventListener("pointercancel", endLensDrag);
 document.fonts?.ready.then(placeLens);
-// A tab's rise plays once: left on, it played again on every redraw of the view (a toggle in Options).
-$("#root").addEventListener("animationend", (e) => { if (e.animationName === "rise") $("#root").classList.remove("view-enter"); });
+/** A tab's view comes in from the side of the tab it comes from, its parts one after another; it plays once (left
+ *  on, it played again on every redraw: a toggle in Options). */
+let viewTimer = 0;
+function enterView(side) {
+  const root = $("#root");
+  root.classList.remove("view-enter", "from-start", "from-end");
+  void root.offsetWidth;
+  root.classList.add("view-enter", ...(side ? [side] : []));
+  clearTimeout(viewTimer);
+  viewTimer = setTimeout(() => root.classList.remove("view-enter", "from-start", "from-end"), 900);
+}
 function switchTab(t) {
   if (Date.now() - dragEndedAt < 300 && !lensDrag && t !== tab) return;   // the click a slide leaves behind
-  const changed = tab !== t;
+  const from = TABS.indexOf(tab), changed = tab !== t;
   tab = t;
   render();
-  if (changed) { const root = $("#root"); root.classList.remove("view-enter"); void root.offsetWidth; root.classList.add("view-enter"); }
+  if (changed) enterView(TABS.indexOf(t) > from ? "from-end" : "from-start");
   window.scrollTo(0, 0);
   if (t === "options") loadCacheSize();
   // Once per page: is a newer BariStore published?
@@ -2282,6 +2454,9 @@ async function poll() {
     if (boot && s.boot !== boot) { location.reload(); return; }
     boot = s.boot;
     if (failures) { failures = 0; stopped(false); }
+    for (const [k, v] of Object.entries(pendingSettings)) {
+      if (s.settings?.[k] === v) delete pendingSettings[k]; else if (s.settings) s.settings[k] = v;
+    }
     const text = JSON.stringify({ ...s, log: null });
     S = s;
     if (s.app_name) APP = s.app_name;
