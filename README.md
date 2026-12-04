@@ -65,6 +65,10 @@ you like) and Open an app with JIT.
 - **Enterprise certificates:** sign with a .p12 and its profile instead of an Apple ID.
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
   certificate.
+- **In your language:** the store and the website speak English, Spanish, Portuguese, French, Turkish, Russian,
+  Arabic, Chinese and Japanese.
+- **Help from the store:** report a problem or suggest something in Options › Help: it opens on GitHub, with the
+  log if you want.
 
 More: [BariStore Shortcuts](docs/shortcut.md) · [How it works](docs/how-it-works.md) ·
 [Pairing in a-Shell](docs/pairing.md) · [About users on Minis & rootshell](docs/switching.md)

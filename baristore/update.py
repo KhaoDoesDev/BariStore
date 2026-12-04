@@ -6,6 +6,7 @@ starts again into it at the same address (main.py), as Open Minis's
 supervisor did."""
 
 import io
+import json
 import os
 import re
 import shutil
@@ -92,12 +93,16 @@ def download_and_replace(step):
         # TemporaryDirectory, whose clean-up is shutil.rmtree, which hung the
         # running store as Clear cache had (owner, alpha.4 and alpha.5: the
         # page's update stopped the store; `baristore update`, alone, did not).
+        # The page's languages too: a catalog that does not read would leave the page in English.
         for root, _, names in os.walk(os.path.join(new, "baristore")):
             for name in names:
+                path = os.path.join(root, name)
                 if name.endswith(".py"):
-                    path = os.path.join(root, name)
                     with open(path, "rb") as f:
                         compile(f.read(), path, "exec", dont_inherit=True)
+                elif name.endswith(".json"):
+                    with open(path, "rb") as f:
+                        json.load(f)
         log("update: %s checked" % version)
     except (RuntimeError, OSError, ValueError, SyntaxError, tarfile.TarError) as e:
         state.remove_tree(new)

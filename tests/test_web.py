@@ -150,6 +150,68 @@ class Web(unittest.TestCase):
         finally:
             ashell._run = saved
 
+    def test_reports_open_as_github_issues(self):
+        import urllib.parse
+        from types import SimpleNamespace
+        from baristore import ashell, doctor
+        from baristore.apple import gsa
+        gsa.Account(email="jane.doe@example.com", first_name="Jane", last_name="Doe").save()
+        state.write_private(state.path("team"), "ABCDE12345\nJane Doe\nfree")
+        saved = doctor.flow.load_record, self.app.open_app, ashell.copy
+        doctor.flow.load_record = lambda: SimpleNamespace(peer=SimpleNamespace(name="Jane's iPhone", model="iPhone14,5",
+                                                                               udid="0000"))
+        opened, copied = [], []
+        self.app.open_app = lambda url: opened.append(url) or True
+        ashell.copy = lambda text: copied.append(text) or True
+        try:
+            with open(state.path("baristore.log"), "w") as f:
+                f.write("".join("line %d: paired with Jane's iPhone, jane.doe@example.com; Developer Mode on\n" % i
+                                for i in range(400)))
+
+            def parts(url):
+                self.assertTrue(url.startswith(doctor.ISSUES + "?"))
+                self.assertLessEqual(len(url), doctor.URL_LIMIT)
+                return dict(urllib.parse.parse_qsl(url.split("?", 1)[1]))
+
+            url, whole, cut = doctor.issue(self.app, "bug", "  It  stops ", "Pairing stops at 3 of 5.", True)
+            q = parts(url)
+            self.assertEqual((q["title"], q["labels"]), ("[Bug] It stops", "bug"))
+            self.assertTrue(cut)
+            for text in (q["body"], whole):
+                self.assertNotIn("jane.doe@example.com", text)
+                self.assertNotIn("Jane's iPhone", text)
+                self.assertIn("Developer Mode", text)
+            self.assertIn("line 399: paired with [hidden]", q["body"])
+            self.assertNotIn("line 210:", q["body"])
+            self.assertTrue("line 210:" in whole, "the whole report has the lines the link left out")
+            self.assertIn("BariStore %s" % doctor.VERSION, q["body"].split("<details>")[0])
+            url, _, cut = doctor.issue(self.app, "bug", "", "It stops.", False)
+            self.assertFalse(cut)
+            self.assertNotIn("<details>", parts(url)["body"])
+            self.assertEqual(parts(url)["title"], "[Bug] It stops.")
+            url, _, cut = doctor.issue(self.app, "idea", "Dark icons", "Please " + "很" * 3000, True)
+            self.assertTrue(cut)
+            self.assertEqual(parts(url), {"title": "[Feature Request] Dark icons", "body": doctor.PASTE,
+                                          "labels": "enhancement"})
+            got = self.action(action="report", kind="bug", title="It stops", text="At 3 of 5.", logs=True)
+            self.assertEqual((got["ok"], got["opened"]), (True, True))
+            self.assertIn("too long", got["message"])
+            self.assertTrue("line 210:" in copied[-1])
+            self.assertFalse(self.action(action="report", kind="idea", title=" ", text="")["ok"])
+        finally:
+            doctor.flow.load_record, self.app.open_app, ashell.copy = saved
+            for name in ("account.plist", "team", "baristore.log"):
+                os.remove(state.path(name))
+
+    def test_languages(self):
+        # The page's catalogs, under the key like the page; no other file of the package.
+        r, data = self.request("GET", "/%s/lang/tr.json" % KEY)
+        self.assertEqual((r.status, r.getheader("Content-Type")), (200, "application/json; charset=utf-8"))
+        self.assertEqual(json.loads(data)["Language"], "Dil")
+        self.assertEqual(self.request("GET", "/%s/lang/xx.json" % KEY)[0].status, 404)
+        self.assertEqual(self.request("GET", "/%s/lang/../web.py" % KEY)[0].status, 404)
+        self.assertEqual(self.request("GET", "/lang/tr.json")[0].status, 404)
+
     def test_save_export(self):
         import base64
         got = self.action(action="save_export", name="BariStore-Pairing.plist",

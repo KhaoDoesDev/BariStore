@@ -225,6 +225,21 @@ def new_identifier(original, team):
     return original if original.endswith("." + team) else "%s.%s" % (original, team)
 
 
+def app_id_name(original, main_identifier, identifier, name, team):
+    """The name the App ID `identifier` of a bundle called `name` is
+    registered with, for an app first `original` installed as
+    `main_identifier`: the bundle's name under the app's own identifier
+    (`new_identifier`, `fresh_identifier`), else the identifier as Xcode
+    names its App IDs ("XC com example app"): an app under a custom or
+    random identifier is not named to Apple (issue #22: a custom App ID
+    still sent the app's name)."""
+    plain = lambda i: ".".join(p for p in i.split(".") if p != team)
+    base, own = plain(main_identifier), plain(original)
+    if base == own or (base.startswith(own) and base[len(own):].isdigit()):
+        return name
+    return "XC " + plain(identifier).replace(".", " ")
+
+
 def fresh_identifier(original, team, on_device):
     """"New App ID": the app's own identifier (when its App ID is left from an
     earlier install, that one is taken again), unless an app on the device is
@@ -497,7 +512,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
         if found is None:
             status("New App ID for %s" % b.name)
             try:
-                found = portal.add_app_id(team, new_id, b.name)
+                found = portal.add_app_id(team, new_id, app_id_name(main.id, main_new, new_id, b.name, team))
             except portal_mod.PortalError as e:
                 if e.code == 9401 or "maximum" in e.message:
                     raise InstallError("Apple has no App ID left for %s (%s). Turning on Remove extensions needs "

@@ -11,6 +11,7 @@ the page, which keeps polling, goes on by itself."""
 import json
 import os
 import pkgutil
+import re
 import socket
 import threading
 import time
@@ -141,6 +142,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, pkgutil.get_data(__package__, "page.html"), "text/html; charset=utf-8")
         if route == "/logo.png":
             return self._send(200, pkgutil.get_data(__package__, "logo.png"), "image/png", "private, max-age=604800")
+        if re.fullmatch(r"/lang/[a-z]{2}\.json", route):
+            # The page's texts in a language (page.html, useLanguage); the page asks again after an update.
+            try:
+                return self._send(200, pkgutil.get_data(__package__, route[1:]), "application/json; charset=utf-8")
+            except OSError:
+                return self._send(404)
         if route == "/icon":
             q = urllib.parse.parse_qs(query)
             url = (q.get("u") or [""])[0]
@@ -537,6 +544,10 @@ def action(app, r, web):
         if name == "settings":
             state.save_settings(r.get("settings") if isinstance(r.get("settings"), dict) else {})
             return ok("saved")
+        if name == "report":
+            opened, message = app.report("bug" if _s(r, "kind") == "bug" else "idea", _s(r, "title"), _s(r, "text"),
+                                         r.get("logs") is True)
+            return {"ok": True, "opened": opened, "message": message}
         if name == "log":
             return ok(doctor.report(app, False))
         if name == "checks":

@@ -128,7 +128,8 @@ class App:
             entries.append(d)
         with self.lock:
             i = self.i
-            return {"version": VERSION, "app_name": ashell.app_name(), "boot": boot_id(), "setup": dict(i["setup"]),
+            return {"version": VERSION, "app_name": ashell.app_name(), "languages": ashell.languages(),
+                    "boot": boot_id(), "setup": dict(i["setup"]),
                     "task": i["task"],
                     "question": i["question"], "pairing_code": i["pairing_code"],
                     "pairing_waiting": i["pairing_waiting"], "settings": state.settings(), "installed": entries,
@@ -332,8 +333,8 @@ class App:
                 code, attempt = value
                 with self.lock:
                     self.i["pairing_code"] = code
-                self.step("Type %s in Settings (it shows in the Picture in Picture too)"
-                          % ("the code" if attempt == 1 else "the new code"))
+                self.step("Type the code in Settings (it shows in the Picture in Picture too)" if attempt == 1
+                          else "Type the new code in Settings (it shows in the Picture in Picture too)")
             elif kind == "wrong":
                 with self.lock:
                     self.i["pairing_code"] = ""
@@ -478,7 +479,8 @@ class App:
         if e is None:
             raise TaskError("BariStore did not install this app.")
         with self.lock:
-            offered = any(v["source_url"] == e.origin and v["channel"] == channel
+            origin = self.origin(e)
+            offered = any(v["source_url"] == origin and v["channel"] == channel
                           for a in self.i["catalog"] if a["key"] == e.store_key for v in a["versions"])
         if not offered:
             raise TaskError("Its source does not offer that track.")
@@ -532,9 +534,11 @@ class App:
         if not url.startswith("https://"):
             raise TaskError("The address must start with https://")
         listed = store.sources()
-        if not any(s["url"] == url for s in listed):
-            listed.append({"url": url, "name": store.default_name(url) or url, "error": ""})
-            store.save_sources(listed)
+        same = store.listed_as(listed, url)
+        if same is not None:
+            raise TaskError("You have this source already: %s." % same["name"])
+        listed.append(store.source(url, store.default_name(url) or url))
+        store.save_sources(listed)
         self.refresh_catalog()
 
     def remove_source(self, url):
@@ -618,7 +622,8 @@ class App:
         started = time.monotonic()
         ipa_path = store.download(v, self.downloading())
         log("install: downloaded in %.1f s" % (time.monotonic() - started))
-        e = Installed(original_id=entry["bundle_id"], name=entry["name"], version=v["version"], source_url=v["url"],
+        e = Installed(original_id=entry["bundle_id"], name=v.get("app_name") or entry["name"], version=v["version"],
+                      source_url=v["url"],
                       ipa_path=ipa_path, icon_url=entry["icon"], store_key=entry["key"], origin=v["source_url"],
                       channel=v["channel"])
         opts = install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, v.get("copy") or "")
@@ -855,16 +860,23 @@ class App:
             entry.ipa_path = store.download(v, self.downloading())
         return self.sign_and_install(job, entry.ipa_path, entry.signing_options(), install.Reuse(), entry)
 
+    def origin(self, e):
+        """The address of the source an installed app came from, as the list
+        has it now (one found to be another's is kept as that one's)."""
+        same = store.listed_as(self.i["sources"], e.origin) if e.origin else None
+        return same["url"] if same else e.origin
+
     def offer(self, e):
         """The catalog's offer for an installed app: the same app from the same
         source and channel (older records: the same download address)."""
         with self.lock:
+            origin = self.origin(e)
             for a in self.i["catalog"]:
                 if e.store_key:
                     if a["key"] != e.store_key:
                         continue
                     at = next((n for n, v in enumerate(a["versions"])
-                               if v["source_url"] == e.origin and v["channel"] == e.channel), None)
+                               if v["source_url"] == origin and v["channel"] == e.channel), None)
                 else:
                     if a["bundle_id"] != e.original_id:
                         continue
@@ -973,6 +985,24 @@ class App:
         opened = ashell.open_url(url, lambda: self.hidden_at)
         log("open: %s %s" % (url.split("?")[0], "opened" if opened else "not opened"))
         return opened
+
+    def report(self, kind, title, text, logs):
+        """Options › Help › Report a problem or Request or suggestion: a new
+        GitHub issue with it, opened in the browser (`doctor.issue`). The
+        whole report is copied when the address holds less, or when the
+        browser did not open. (whether it opened, what to say)"""
+        from . import doctor
+        if not (title.strip() or text.strip()):
+            raise TaskError("Write what happened first." if kind == "bug" else "Write your request first.")
+        url, whole, cut = doctor.issue(self, kind, title, text, logs)
+        opened = self.open_app(url)
+        copied = (cut or not opened) and ashell.copy(whole)
+        if not opened:
+            return False, "GitHub did not open. %s" % (
+                "The report is copied: paste it in a new issue at github.com/barismd/BariStore/issues." if copied
+                else "Open a new issue at github.com/barismd/BariStore/issues.")
+        return True, "GitHub shows your report: check it and submit it there.%s" % (
+            " It was too long for GitHub's link: it is copied, paste it there." if copied else "")
 
     def give_certificate(self, cert):
         """LiveContainer's certificate import with the certificate BariStore

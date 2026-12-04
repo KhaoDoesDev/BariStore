@@ -169,6 +169,13 @@ alabilmeli"):
   the same; new SHAs). The release tags v1.0.1–v1.2.3 stayed on the old
   commits: the session that did it could not push tags; moving them onto
   the new commits is the owner's (one force push of the tags).
+- The `test` branch is main plus one commit of its own (owner, 2026-12-02):
+  `BRANCH = "test"` and its install line,
+  `curl -fsSL https://raw.githubusercontent.com/barismd/BariStore/test/docs/install.sh | sh`,
+  so its builds update from it (the owner runs it in a-Shell, the stable
+  build in a-Shell mini). Work goes there first; main takes it without that
+  commit once the owner says so. Its builds update only when its VERSION
+  changes: with the same one, the install line puts a new build in.
 - Releases (CI, `.github/workflows/release.yml`): a push to main that
   changes `baristore/` publishes `v<VERSION>` (a stable one as the latest
   release) with 1.1.3's `baristore-aarch64` and `.sha256` from v1.1.3, for
@@ -240,6 +247,44 @@ alabilmeli"):
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
   what floats (tab bar, sheets, toast); OLED black option. The logo is
   `logo.png` (rendered from `logo.svg`, which stays as its source).
+- **Languages** (owner, 2026-12-04: English, Spanish, Portuguese, Turkish,
+  Chinese, Arabic, Japanese, Russian, French, "hem sitede hem uygulamada",
+  right, in place and consistent, nothing translated that need not be): the
+  page's texts in `baristore/lang/<code>.json`, keyed by the English text:
+  `t()`, `plural()` (each language's plural forms) and `tr()` for what the
+  store says (the whole text, else a key with {0}…, else sentence by
+  sentence; what has no key, as a technical cause, stays English). The
+  device's language (CoreFoundation's list, `ashell.languages()`, then the
+  web view's) unless one is chosen on setup's first page or in Options
+  (`language`). The website's in `docs/lang/<code>.json` (`data-t`,
+  `data-ta`), chosen in its menu or the browser's. Each language uses iOS's
+  own words (TR aygıt, eşle, Kestirmeler, araç takımı; RU «Быстрые
+  команды»; JA App, デバイス; ZH App, 拷贝, 还原); names (BariStore, a-Shell,
+  LocalDevVPN, LiveContainer, App ID, the JIT scripts), commands and what
+  other apps show in English (Execute Command, Open the app, Connect
+  LocalDevVPN, the old builds' Switch to a-Shell) stay English. Arabic right
+  to left. `tests/test_lang.py` checks every catalog against the page and
+  the website. Pull request 24 (a contributor's languages for the page) was
+  compared text by text: its better wording is in; its loading (a list from
+  the server, an en.json) and words iOS does not use were left.
+- **Options › Help** (owner, 2026-12-04): Report a problem, Request or
+  suggestion, Log. A report opens a new GitHub issue in the browser, for the
+  user to check and submit (`doctor.issue`: titled "[Bug]" or "[Feature
+  Request]" as issue 22 was, BariStore's version, the app, the device's model
+  and iOS, the log in a <details>; the Apple ID, its owner's and team's names
+  and the device's name taken out; the log's oldest lines left out to fit
+  GitHub's link, and the whole report copied then). Send logs is a toggle, on
+  at first; off, sending offers to turn it on and goes on without it too.
+- **Sources** (owner, 2026-12-04): a source is tapped to see its own apps.
+  ARMSX2, Nuvio, Nuvio Enhanced and Stremio joined the defaults (the
+  addresses their READMEs and site give; Stremio's own source is for AltStore
+  PAL, Apple's encrypted packages, so gorlev's, which serves Stremio's IPA
+  from dl.strem.io). One source is never listed twice: addresses are
+  compared as files (`store.address`: http or https, www., the case of a host
+  or of a GitHub owner and repository, GitHub's raw, blob and refs/heads
+  forms), one AltSource `identifier` is one source (a second address is kept
+  in its `also`), a default joins only when the list has it under no
+  address, and adding one the list has says so.
 
 ## From rootshell's 1.2.x (ported) and what stayed rootshell's
 
@@ -277,7 +322,7 @@ store again after an update" (here it starts again by itself, as on Minis).
 `baristore/pairing/`. In short: a-Shell has no multicast entitlement, so a
 DNS-SD announcement of `_remotepairing-pairable-host._tcp` is sent as a unicast
 datagram to port 5353 of this device's own Wi-Fi IPv4 address, to the Wi-Fi
-subnet's broadcast address and to en0's own IPv6 addresses (every one of the
+subnet's broadcast address and to the Wi-Fi interface's own IPv6 addresses (every one of the
 twelve variants paired at full speed); mDNSResponder takes it only while its
 own question is open, so it is sent every second while Settings' Developer Mode
 page is shown; a new host identity per pairing, TTL 120 s, goodbyes at the
@@ -378,10 +423,10 @@ stopping a-Shell), `awake.py` (silent audio while JIT is served), `update.py`, `
 bundles, zip, PKCS#12); `device/` (RemotePairing, TLS-PSK, TCP, RemoteXPC,
 session, services, JIT); `pairing/` (the pairable host, its ways, the Pair
 flow); `switch.py` (a switch file from Open Minis or rootshell); `png.py`
-(PNGs without Pillow, for a-Shell mini); `certs/`,
-`logo.svg`. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`: the
-website (`index.html`, `logo.png`, `screens/`, `install.sh` the install
-line's script) and the guides. `.github/workflows/release.yml`: tests, then
+(PNGs without Pillow, for a-Shell mini); `lang/` (the page's languages);
+`certs/`, `logo.svg`. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`: the
+website (`index.html`, `logo.png`, `screens/`, `lang/` its languages,
+`install.sh` the install line's script) and the guides. `.github/workflows/release.yml`: tests, then
 the release.
 
 ## Rules
@@ -406,6 +451,35 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+Changed in 1.3.4-alpha.1 (reports on 1.3.3, 2026-12-04, and issues 22 and
+23), each from its cause, untested on device; the languages, Help and the
+sources above too:
+
+- "Not on Wi-Fi" on Wi-Fi (a user's iPhone14,5): its Wi-Fi address was on
+  en2 and en0 had none; 1.3.3 looked at en0 only. Interface names are not
+  API (Apple's developer forums report the same since iOS 16). Now any `en`
+  interface with an IPv4 address that is not link-local, the routed one
+  first, then en0 (`netinfo._lan`), for the Wi-Fi check, the announcement
+  and its IPv6 addresses.
+- "This .p12 uses an older encryption BariStore cannot open" (a user's
+  Kravasign certificate): 1.3.3 read only PBES2 with AES. Now PKCS#12's own
+  encryption too (SHA-1 with Triple DES or RC2, RC2 written here as no
+  library a-Shell has offers it) and PBES2 with Triple DES, an empty
+  password written either way, the MAC with SHA-1 to SHA-512; checked with
+  OpenSSL's `-legacy` files and RFC 2268's vectors.
+- Issue 22: a custom or random App ID was still registered with the app's
+  name. Now only an app under its own identifier is named; another is named
+  as Xcode names its App IDs ("XC com example app", `install.app_id_name`).
+- Issue 23: a source that gave a wrong size (160000000 for 143420947 bytes)
+  had its IPA refused as "download incomplete". Now a download is whole by
+  the server's Content-Length, its SHA-256 if published and the end of its
+  zip; a source's size only shows progress. The zip's end record without a
+  comment (most IPAs) was looked for three bytes too early and not found,
+  so the install sheet could not count an IPA's extensions; found now.
+- A source that did not answer brought every source's cached versions of
+  its apps back, which could keep a source that answered from adding its
+  newer one; now only its own.
 
 Changed in 1.3.3 (reports on 1.3.2, 2026-12-03; 1.3.3-alpha.1 on the test
 branch), each from its cause, untested on device:
@@ -454,7 +528,9 @@ enterprise certificate a second app deleted the first): their profile was for
 one App ID (`app.coyote3037.pomegranate5963`), so every app took it and each
 install replaced the last one, its data included, without a word. 1.3.2
 took that as not fixable for such a profile and asked before an install;
-1.3.3 gives each app its own identifier (above). Untested on device.
+1.3.3 gives each app its own identifier (above). The owner tried the 1.3.2
+test build and said it is fine ("ok her şey", 2026-12-02); the enterprise
+question itself is untested on device.
 
 Fixed in 1.3.1 (two users' reports on 1.3.0, 2026-12-01: "sending code to
 text and getting this error", "BariStore failed: TypeError: 'Headers' object

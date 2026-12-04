@@ -119,8 +119,8 @@ LocalDevVPN is a VPN that sends nothing anywhere: every packet for `10.7.0.1` co
 source and destination swapped. So a connection to `10.7.0.1` reaches the device's own services as if from another
 computer on the network.
 
-Before each connection BariStore checks both: Wi-Fi from `ifconfig` (en0 with an IPv4 address; a-Shell can run it
-at any time, so joining Wi-Fi later needs no restart), then a datagram from a port of its own to that same port at
+Before each connection BariStore checks both: Wi-Fi from `ifconfig` (an `en` interface with an IPv4 address: usually
+en0, on some devices en2; a-Shell can run it at any time, so joining Wi-Fi later needs no restart), then a datagram from a port of its own to that same port at
 `10.7.0.1`, which comes back only through LocalDevVPN. On mobile data the VPN answers but the device's services do
 not: installing and refreshing need Wi-Fi.
 
@@ -128,7 +128,7 @@ not: installing and refreshing need Wi-Fi.
 
 a-Shell has no multicast entitlement. BariStore announces itself as a pairable host
 (`_remotepairing-pairable-host._tcp`) with unicast datagrams to port 5353 of this device's own Wi-Fi address, the
-Wi-Fi subnet's broadcast address and en0's IPv6 addresses, every second while Settings looks: mDNSResponder takes
+Wi-Fi subnet's broadcast address and the Wi-Fi interface's IPv6 addresses, every second while Settings looks: mDNSResponder takes
 them into its cache and Settings › Privacy & Security › Developer Mode lists **Pair with BariStore**. You tap it and
 enter the passcode; the device connects, and BariStore makes a 6-digit code (shown in the Picture in Picture and on
 the page). Both sides run SRP pair-setup with it and keep each other's Ed25519 keys. Three tries, each with a new

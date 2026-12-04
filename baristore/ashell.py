@@ -19,6 +19,8 @@ opened: the page says when it went hidden (a beacon on visibilitychange),
 and a gap in time says iOS stopped a-Shell meanwhile (owner, 1.2.4-alpha.1
 and alpha.3: LiveContainer opened, BariStore said it did not)."""
 
+import ctypes
+import functools
 import os
 import subprocess
 import time
@@ -34,6 +36,36 @@ def app_name():
     """The app as the device names it (Files, Settings, Shortcuts): a-Shell
     or a-Shell mini (APPNAME, its bundle name: a-Shell or a-Shell-mini)."""
     return "a-Shell mini" if os.environ.get("APPNAME") == "a-Shell-mini" else "a-Shell"
+
+
+@functools.lru_cache(maxsize=1)
+def languages():
+    """The device's languages, best first ("tr-TR", "zh-Hans-CN"), from
+    CoreFoundation (iOS restarts every app when they change); [] where it
+    cannot be read. The page speaks the first one it has a catalog for; the
+    web view's own list may follow a-Shell's languages, not the device's."""
+    try:
+        cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    except OSError:
+        return []
+    ptr = ctypes.c_void_p
+    cf.CFLocaleCopyPreferredLanguages.restype = ptr
+    cf.CFArrayGetCount.restype, cf.CFArrayGetCount.argtypes = ctypes.c_long, [ptr]
+    cf.CFArrayGetValueAtIndex.restype, cf.CFArrayGetValueAtIndex.argtypes = ptr, [ptr, ctypes.c_long]
+    cf.CFStringGetCString.restype = ctypes.c_bool
+    cf.CFStringGetCString.argtypes = [ptr, ctypes.c_char_p, ctypes.c_long, ctypes.c_uint32]
+    cf.CFRelease.argtypes = [ptr]
+    found = cf.CFLocaleCopyPreferredLanguages()
+    if not found:
+        return []
+    out, buf = [], ctypes.create_string_buffer(64)
+    try:
+        for i in range(cf.CFArrayGetCount(found)):
+            if cf.CFStringGetCString(cf.CFArrayGetValueAtIndex(found, i), buf, len(buf), 0x08000100):   # UTF-8
+                out.append(buf.value.decode())
+    finally:
+        cf.CFRelease(found)
+    return out
 
 
 def _run(args, timeout=10, data=None):

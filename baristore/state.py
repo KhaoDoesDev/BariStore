@@ -81,10 +81,11 @@ def read_text(name, default=""):
         return default
 
 
-# What settings.json may hold, with the defaults: the page's theme, the
-# install defaults, whether setup is done, the anisette server chosen in
-# Options ("" = automatic) and the anisette servers the user added.
-DEFAULTS = {"theme": "system", "oled": False, "increased_memory": False, "remove_extensions": False,
+# What settings.json may hold, with the defaults: the page's theme and
+# language ("" = the device's), the install defaults, whether setup is done,
+# the anisette server chosen in Options ("" = automatic) and the anisette
+# servers the user added.
+DEFAULTS = {"theme": "system", "language": "", "oled": False, "increased_memory": False, "remove_extensions": False,
             "setup_done": False, "anisette": "", "anisette_servers": [], "jit_scripts": {}}
 
 _settings_lock = threading.Lock()
