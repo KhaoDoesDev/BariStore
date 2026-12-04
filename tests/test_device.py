@@ -89,6 +89,11 @@ class Jit(unittest.TestCase):
         # An app StikDebug does not list is served as its code asks.
         self.assertEqual(jit.choose("Provenance", "x.p", ["legacy"], txm), jit.LEGACY_JS)
         self.assertEqual(jit.choose("Other", "x.o", ["legacy", "universal"], txm), jit.UNIVERSAL_JS)
+        # Code that was not read (signed by 1.3.2, its IPA gone): universal.js answers either kind.
+        self.assertEqual(jit.choose("Delta", "x.delta", [], txm, read=False), jit.UNIVERSAL_JS)
+        self.assertEqual(jit.choose("UTM", "x.utm", [], txm, read=False), jit.LEGACY_JS)
+        self.assertEqual(jit.choose("Delta", "x.delta", [], {"ProductType": "iPhone12,1", "OSVersion": "18.5"},
+                                    read=False), jit.DETACH)
         # Without TXM attach and detach is all; the user's choice wins; not connected yet: as with TXM.
         old = {"ProductType": "iPhone12,1", "OSVersion": "18.5"}
         self.assertEqual(jit.choose("MeloNX", "x.melonx", ["universal"], old), jit.DETACH)

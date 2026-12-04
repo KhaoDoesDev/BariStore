@@ -206,7 +206,7 @@ input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
   background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; margin-inline-start: 5px; vertical-align: 1px; }
 .gear { width: 30px; height: 30px; border-radius: 50%; background: var(--chip); color: var(--muted); display: grid; place-items: center; flex: none; }
 .gear svg { width: 17px; height: 17px; }
-.tag { font-size: 12px; color: var(--muted); font-weight: 400; margin-inline-start: 6px; }
+.tag { font-size: 12px; color: var(--muted); font-weight: 400; margin: 0 6px; }
 .secret { font: 600 22px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; text-align: center; padding: 12px;
   background: var(--chip); border-radius: 12px; margin: 10px 0; user-select: all; -webkit-user-select: all; }
 /* The Picture in Picture source: rendered (never inside anything hidden), but too small and faint to see. */
@@ -268,6 +268,31 @@ nav.tabs.dragging .lens::before { transform: scale(1.06); background-color: colo
 @keyframes pop { from { opacity: 0; transform: translate(-50%, 12px) scale(.92); } }
 .view-enter > .wrap { animation: rise .4s var(--spring); }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+/* The glass's rim, lit from above: what glisse (0kzh/glisse) draws where WebKit cannot refract, a thin ring of light
+   that fades along the edge; painted once, nothing measured or moved. */
+.sheet { position: relative; }
+nav.tabs::after, .sheet::after, .toast::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  pointer-events: none; background: linear-gradient(165deg, var(--glass-edge), transparent 35%, transparent 72%,
+  color-mix(in srgb, var(--glass-edge) 55%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+nav.tabs .lens::before { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 28%, transparent), inset 0 1px 0 var(--glass-edge); }
+/* A sheet's own pages (Sources › a source › an app, Reuse an App ID) slide in from the side and back. */
+.sheet.push > *, .sheet.pop > * { animation: push .36s cubic-bezier(.25, .9, .3, 1) both; }
+.sheet.pop > *, [dir="rtl"] .sheet.push > * { animation-name: popback; }
+[dir="rtl"] .sheet.pop > * { animation-name: push; }
+@keyframes push { from { transform: translateX(22%); opacity: 0; } }
+@keyframes popback { from { transform: translateX(-22%); opacity: 0; } }
+.check { color: var(--accent); font-weight: 700; width: 16px; flex: none; text-align: center; }
+/* Right to left, the chevrons point the other way, as iOS mirrors them. */
+[dir="rtl"] .chev, [dir="rtl"] .sheet-close.back { transform: scaleX(-1); }
+[dir="rtl"] .sheet-close.back:active { transform: scaleX(-1) scale(.95); }
+/* A choice fills as iOS's radio does; a switch's knob stretches while held. */
+.choice { transition: background-color .2s, border-color .2s; }
+.radio { transition: border-width .3s var(--spring), border-color .2s; }
+.switch span::after { transition: transform .3s var(--spring), width .2s ease; }
+.switch:active input:not(:disabled) + span::after { width: 33px; }
+.switch:active input:checked:not(:disabled) + span::after { transform: translateX(14px); }
+[dir="rtl"] .switch:active input:checked:not(:disabled) + span::after { transform: translateX(-14px); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 </head>
@@ -277,6 +302,8 @@ nav.tabs.dragging .lens::before { transform: scale(1.06); background-color: colo
 <nav class="tabs" id="tabs" hidden></nav>
 <script>
 "use strict";
+// WebKit on iOS shows :active (every press above) only on a page that listens for touches.
+document.addEventListener("touchstart", () => {}, { passive: true });
 const T = location.pathname.replace(/\/$/, "");
 let S = null, C = { apps: [], sources: [], suggested: [], refreshing: false };
 /** What to do when BariStore stopped: this page is a-Shell's own browser, over the terminal BariStore ran in. */
@@ -1043,15 +1070,20 @@ let pickVersion = 0, opts = {};
 /** What the install sheet knows about the app's extensions: {state: "loading" | "ok" | "error", extensions, removable}. */
 let ipaInfo = null;
 /** reuse_id: the App ID choice the user tapped (null: the first one, see idChoices); custom_id: one typed for
- *  Custom App ID; icon: a picture BariStore keeps for the app's icon ("": the app's own), icon_url to show it. */
+ *  Custom App ID; icon: a picture BariStore keeps for the app's icon ("": the app's own), icon_url to show it;
+ *  main_profile: Use main profile (its extensions on the app's App ID and profile). */
 function freshOpts() {
   return { remove_extensions: !!S.settings.remove_extensions, increased_memory: !!S.settings.increased_memory,
-           reuse_id: null, reuse_extensions: false, custom_id: "", icon: "", icon_url: "" };
+           main_profile: !!S.settings.main_profile, reuse_id: null, reuse_extensions: false, custom_id: "", icon: "",
+           icon_url: "" };
 }
+/** The install sheet open, under its Reuse list too. */
+function installSheet() { return sheet?.kind === "reuse" ? sheet.parent : sheet; }
 /** The app of the install sheet that is open: a store app, or an added IPA. */
-function sheetApp() { return sheet?.kind === "local" ? sheet.ipa : detail; }
+function sheetApp() { const s = installSheet(); return s?.kind === "local" ? s.ipa : detail; }
 /** Taps an App ID choice. Replacing a copy BariStore installed takes its options over: Increased Memory Limit
- *  once it has it (owner, 1.1.0: an update turned it off), its icon, Remove extensions. */
+ *  once it has it (owner, 1.1.0: an update turned it off), its icon, Remove extensions, and how its extensions
+ *  were signed (an app installed before Use main profile keeps an App ID for each). */
 function pickChoice(id) {
   opts.reuse_id = id;
   copyDefaults(sheetApp());
@@ -1063,6 +1095,7 @@ function copyDefaults(app) {
   if (!copy) return;
   opts.increased_memory = !!(copy.options.increased_memory || copy.increased_memory);
   opts.remove_extensions = !!copy.options.remove_extensions;
+  opts.main_profile = !!copy.options.main_profile;
   opts.icon = copy.options.icon || "";
   opts.icon_url = opts.icon ? "custom:" + opts.icon : "";
 }
@@ -1083,7 +1116,7 @@ async function loadIpaInfo() {
   const key = detail.key, version = pickVersion;
   ipaInfo = { state: "loading" };
   const r = await act("ipa_info", { key, version });
-  if (sheet?.kind !== "detail" || detail?.key !== key || pickVersion !== version) return;
+  if (installSheet()?.kind !== "detail" || detail?.key !== key || pickVersion !== version) return;
   ipaInfo = r.ok ? { state: "ok", ...r.info } : { state: "error" };
   renderSheet();
 }
@@ -1092,7 +1125,7 @@ async function loadIpaInfo() {
  *  - its own App ID (identifier + team) when there is one: free, it is taken again (what a new one would be);
  *    installed under it another way, Replace; another app reused it, an option that replaces that app;
  *  - New App ID (one no app on the device is installed under);
- *  - App IDs of apps not on this device. */
+ *  - App IDs of apps not on this device, in one Reuse row and its list (reuseSheet). */
 function idChoices(app) {
   const team = S.setup.team, ids = S.app_ids, list = ids?.list || [];
   const own = app.bundle_id.endsWith("." + team) ? app.bundle_id : app.bundle_id + "." + team;
@@ -1113,11 +1146,34 @@ function idChoices(app) {
   if (other) out.push(other);
   for (const a of list) {
     if (!a.app && a.identifier !== own && !copies.some((i) => i.bundle_id === a.identifier)) {
-      out.push({ id: a.identifier, reused: true, title: t("Reuse {0}", a.name), note: a.identifier + until(a) });
+      out.push({ id: a.identifier, reused: true, name: a.name, tag: a.note, note: a.identifier, until: a.expires });
     }
   }
   out.push({ id: "custom", custom: true, title: t("Custom App ID"), note: t("One you type or a random one") });
   return out;
+}
+/** The install sheet's Reuse an App ID: the App IDs of apps not on this device by name, each with what it is under
+ *  (as My Apps tags it), its identifier, and until when on the right; an App ID under another follows it. */
+function openReuse() {
+  const parent = installSheet();
+  parent.scroll = $(".sheet-body")?.scrollTop || 0;
+  openSheet({ kind: "reuse", parent });
+}
+function reuseSheet() {
+  const app = sheetApp(), picked = idChoice(app);
+  const rows = idChoices(app).filter((c) => c.reused).sort((a, b) => a.id < b.id ? -1 : 1).map((c) => `<div class="row tap"
+      data-id="${esc(c.id)}" onclick="pickReuse(this.dataset.id)"><div class="grow">
+      <div dir="auto">${esc(c.name)}${c.tag ? `<span class="tag" dir="auto">${esc(tr(c.tag))}</span>` : ""}</div>
+      <div class="ell muted small" dir="auto">${esc(c.note)}</div></div>
+      ${c.until ? `<div class="small muted end" style="flex:none">${esc(t("until {0}", dateText(c.until)))}</div>` : ""}
+      <span class="check">${c.id === picked.id ? "✓" : ""}</span></div>`).join("");
+  return { title: t("Reuse an App ID"), body: `<div class="card" style="margin-top:12px">${rows}</div>
+    <div class="small muted" style="text-align:center">${t("App IDs of apps not on this device. The app takes the one you tap.")}</div>` };
+}
+function pickReuse(id) {
+  opts.reuse_id = id;
+  sheetMotion = "pop";
+  openSheet(sheet.parent);
 }
 /** A custom App ID as BariStore makes it (install.rs custom_identifier): the team appended; null when it is not one. */
 function customId(typed) {
@@ -1146,6 +1202,7 @@ function idChoice(app) {
 function extensionsToo(choice) {
   const ids = S.app_ids, pick = choice?.id;
   if (!pick || choice.replace || choice.custom || !ids?.list) return null;
+  if (opts.main_profile) return { ok: false, hidden: true };
   const freeUnder = ids.list.filter((a) => !a.app && a.identifier.startsWith(pick + ".")).length;
   const known = ipaInfo?.state === "ok";
   const need = known ? (opts.remove_extensions ? ipaInfo.extensions - ipaInfo.removable : ipaInfo.extensions) : null;
@@ -1168,15 +1225,26 @@ function installOptionsHtml(app) {
         oninput="opts.custom_id=this.value;$('#customnote').textContent=customIdNote()">
         <button class="pill quiet" onclick="randomId()">${t("Random")}</button></div>
         <div class="muted small" id="customnote" style="margin-top:6px">${esc(customIdNote())}</div>` : ""}</div></div>`;
+  // App IDs of apps not on this device: one row, their list behind it; the one picked shows in it.
+  const reusable = choices.filter((c) => c.reused), reusing = picked.reused;
+  const reuseRow = !reusable.length ? "" : `<div class="choice ${reusing ? "on" : ""}" onclick="openReuse()">
+      <div class="radio"></div><div class="grow"><div style="font-weight:600" class="ell">${t("Reuse an App ID")}</div>
+      ${reusing ? `<div class="small" dir="auto">${esc(picked.name)}${picked.tag ? `<span class="tag" dir="auto">${esc(tr(picked.tag))}</span>` : ""}</div>
+        <div class="muted small ell" dir="auto">${esc(picked.note)}${picked.until ? " · " + esc(t("until {0}", dateText(picked.until))) : ""}</div>`
+        : `<div class="muted small">${esc(plural(reusable.length, "free App ID"))}</div>`}</div>
+      <span class="chev" style="align-self:center">›</span></div>`;
   const ext = extensionsToo(picked);
-  const appIds = !S.setup.signed_in ? "" : `${choices.map(choice).join("")}
+  const appIds = !S.setup.signed_in ? "" : `${choices.filter((c) => !c.reused).map((c) => (c.custom ? reuseRow : "") + choice(c)).join("")}
        ${!ids || !ids.list ? `<div class="muted small" style="margin-top:6px">${appIdsError ? esc(tr(appIdsError)) : t("Loading your App IDs…")}</div>`
-         : choices.some((c) => c.reused) ? "" : `<div class="muted small" style="margin-top:6px">${t("No App ID of a deleted app is free to reuse.")}</div>`}
+         : reusable.length ? "" : `<div class="muted small" style="margin-top:6px">${t("No App ID of a deleted app is free to reuse.")}</div>`}
        ${ext && !ext.hidden ? `<div class="card" style="margin-top:8px">${toggleRow("opt:reuse_extensions", t("Extensions too"), `${t("Extensions take free App IDs under the chosen one instead of new ones.")} ${esc(ext.note)}`, opts.reuse_extensions && ext.ok, !ext.ok)}</div>` : ""}`;
   const shown = opts.icon ? { name: app.name, icon_url: opts.icon_url } : app;
   return `<h2>${t("Options")}</h2>
     <div class="card">
       ${toggleRow("opt:remove_extensions", t("Remove extensions"), `${freeTeam() ? t("Uses fewer App IDs (a free Apple ID has 10).") + " " : ""}${t("Widgets and share sheets of this app stop working.")}`, opts.remove_extensions)}
+      ${S.setup.enterprise || ipaInfo?.state === "ok" && !ipaInfo.extensions ? "" : toggleRow("opt:main_profile", t("Use main profile"),
+        t("Its extensions use the app's App ID and profile: one App ID for all. A few extensions may not work."),
+        opts.main_profile && !opts.remove_extensions, opts.remove_extensions)}
       ${toggleRow("opt:increased_memory", t("Increased Memory Limit"), t("More memory for emulators and LiveContainer, where the device supports it."), opts.increased_memory)}
       <div class="row">${iconHtml(shown)}<div class="grow"><div>${t("App icon")}</div>
         <div class="muted small">${opts.icon ? t("Your picture") : t("The app's own")}</div></div>
@@ -1269,9 +1337,10 @@ function installLabel(app, version) {
   const copy = (S.installed || []).find((i) => i.bundle_id === c.id);
   return copy && version && copy.version !== version ? t("Update") : t("Install again");
 }
-/** A version's name on the detail sheet: its track ("Nightly"), "Stable" beside tracks, else its source. */
+/** A version's name on the detail sheet: its track as its source names it ("Nightly", in every language),
+ *  "Stable" beside tracks, else its source. */
 function channelName(a, x) {
-  if (x.channel) return tr(x.channel[0].toUpperCase() + x.channel.slice(1));
+  if (x.channel) return x.channel[0].toUpperCase() + x.channel.slice(1);
   return a.versions.some((v) => v.source_url === x.source_url && v.channel) ? t("Stable") : x.source;
 }
 /** What the install sheet sends: the App ID choice (a custom one as typed), "Extensions too" only when it is
@@ -1280,6 +1349,7 @@ function installOpts(app) {
   const c = idChoice(app);
   if (c?.custom && !customId(opts.custom_id)) { toast("Type a custom App ID such as com.example.app."); return null; }
   return { remove_extensions: opts.remove_extensions, increased_memory: opts.increased_memory, icon: opts.icon,
+           main_profile: !!opts.main_profile && !opts.remove_extensions && !S.setup.enterprise,
            reuse_id: c?.custom ? "" : c?.id || "", custom_id: c?.custom ? opts.custom_id.trim() : "",
            reuse_extensions: !!(opts.reuse_extensions && extensionsToo(c)?.ok) };
 }
@@ -1443,7 +1513,7 @@ function appIdsHtml() {
       : t("Loading your App IDs…")}</div></div>`;
   }
   const rows = ids.list.slice().sort((a, b) => a.expires - b.expires).map((a) => `<div class="row"><div class="grow">
-      <div class="ell">${esc(a.title || a.name)}${a.note ? `<span class="tag">${esc(tr(a.note))}</span>` : ""}</div><div class="ell muted small">${esc(a.identifier)}</div></div>
+      <div class="ell">${esc(a.title || a.name)}${a.note ? `<span class="tag" dir="auto">${esc(tr(a.note))}</span>` : ""}</div><div class="ell muted small" dir="auto">${esc(a.identifier)}</div></div>
       <div class="small muted end">${a.app ? "" : `<div class="note" style="margin:0">${t("Not on this device")}</div>`}${a.expires ? esc(t("until {0}", dateText(a.expires))) : ""}</div></div>`).join("");
   return `<h2>App IDs ${ids.free ? `<span class="muted small" style="font-weight:400">${t("{0} of {1} left", ids.left, ids.max)}</span>` : ""}</h2>
     <div class="card">${rows || `<div class="empty">${t("No App IDs yet.")}</div>`}</div>
@@ -1465,7 +1535,7 @@ function appMenuSheet(id) {
   const stable = (c) => c === "" || c === "stable";
   const tracks = offered.length > 1 ? offered.map((v) => v.channel) : [];
   const trackSeg = tracks.map((c) => `<button class="${c === i.channel || (stable(c) && stable(i.channel)) ? "on" : ""}" data-id="${esc(id)}" data-c="${esc(c)}"
-      onclick="setChannel(this.dataset.id, this.dataset.c)">${stable(c) ? t("Off") : esc(tr(c[0].toUpperCase() + c.slice(1)))}</button>`).join("");
+      onclick="setChannel(this.dataset.id, this.dataset.c)">${stable(c) ? t("Off") : esc(c[0].toUpperCase() + c.slice(1))}</button>`).join("");
   // JIT at the top, by the name; its script stays below.
   return {
     head: `<h2 class="ell" dir="auto">${esc(i.name)}</h2><button class="pill" data-id="${esc(id)}" data-name="${esc(i.name)}"
@@ -1477,7 +1547,7 @@ function appMenuSheet(id) {
         ${line(t("Expires"), left ? `${esc(new Date(i.expires * 1000).toLocaleString(locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}
           <div class="muted">${left.text}</div>` : "–")}
         ${line(t("Increased Memory Limit"), esc(memory))}
-        ${line(t("Extensions"), i.options.remove_extensions ? t("Removed") : t("Kept"))}
+        ${line(t("Extensions"), i.options.remove_extensions ? t("Removed") : i.options.main_profile ? t("Kept, on the main profile") : t("Kept"))}
         ${line(t("Installed from"), i.source_url ? t("Store") : t("Added IPA"))}
         ${line(ids.length > 1 ? "App IDs" : "App ID", (ids.length ? ids : [i.bundle_id]).map(esc).join("<br>"))}
       </div>
@@ -1498,7 +1568,8 @@ function appMenuSheet(id) {
 const JIT_NAMES = { universal: "Universal", legacy: "Legacy", geode: "Geode", macios: "maciOS", detach: "Attach only" };
 /** The app's JIT script, as StikDebug's: universal.js, legacy.js, Geode.js and maciOS.js answer the app's requests
  *  while it runs (an emulator, LiveContainer's apps), "Attach only" marks it debugged and lets go. Automatic:
- *  StikDebug's lists, else the requests found in the app's code; attach only on a device without TXM. */
+ *  StikDebug's lists, else the requests found in the app's code (universal when it was not read); attach only on a
+ *  device without TXM. */
 function jitScriptRow(i) {
   const saved = (S.settings.jit_scripts || {})[i.bundle_id] || "";
   const opt = (v, label) => `<option value="${v}"${saved === v ? " selected" : ""}>${label}</option>`;
@@ -1577,6 +1648,7 @@ function optionsView() {
     <h2>${t("Install options")}</h2>
     <div class="card">
       ${toggleRow("remove_extensions", t("Remove extensions"), t("Default for new installs: fewer App IDs, no widgets."), set.remove_extensions)}
+      ${S.setup.enterprise ? "" : toggleRow("main_profile", t("Use main profile"), t("Default for new installs: one App ID for an app and its extensions."), set.main_profile)}
       ${toggleRow("increased_memory", t("Increased Memory Limit"), t("Default for new installs."), set.increased_memory)}
     </div>
     <h2>${t("Appearance")}</h2>
@@ -1704,7 +1776,7 @@ function anisetteSheet() {
     title: t("Anisette server"),
     body: `<p class="muted small">${t("Apple asks for device-identity data (anisette) at sign-in. A server makes it from a random identifier: it never sees your Apple ID or password.")}</p>
       <div class="seg"><button class="${select ? "" : "on"}" onclick="anisetteMode('auto')">${t("Automatic")}</button>
-        <button class="${select ? "on" : ""}" onclick="anisetteMode('select')">${t("Select Anisette Server")}</button></div>
+        <button class="${select ? "on" : ""}" onclick="anisetteMode('select')">${t("Manual")}</button></div>
       ${!select ? `<p class="muted small">${t("BariStore tries its servers in turn until Apple accepts one.")}</p>${error("mode")}` : `
         ${chosen ? "" : `<p class="muted small">${t("Pick one. Until then BariStore stays on Automatic.")}</p>`}
         <h2>${t("BariStore's servers")}</h2>${(S.anisette_defaults || []).map((u) => row(u, false)).join("")}
@@ -1944,6 +2016,8 @@ async function copyLog() {
 }
 
 // ---------------------------------------------------------------- sheets
+/** How the next sheet comes in when one is open: "push" (a page of the sheet, with ‹), "pop" (‹ back to it). */
+let sheetMotion = "", motionTimer = 0;
 function openSheet(s) { sheet = s; renderSheet(); }
 function closeSheet() { sheet = null; renderSheet(); }
 /** An in-page confirmation, in the page's own look. */
@@ -2012,6 +2086,7 @@ function sheetParts() {
     case "picking": return { key: "picking", closable: true, ...pickingSheet() };
     case "upload": return { key: "upload", ...uploadSheet() };
     case "local": return { key: "local", closable: true, ...localSheet(sheet.ipa) };
+    case "reuse": return { key: "reuse", closable: true, back: "openSheet(sheet.parent)", ...reuseSheet() };
     case "certs": return { key: "certs", closable: true, ...certsSheet() };
     case "shortcuts": return { key: "shortcuts", closable: true, ...shortcutsSheet() };
     case "enterprise": return { key: "enterprise", closable: true, ...enterpriseSheet() };
@@ -2046,11 +2121,22 @@ function renderSheet() {
   const sh = bg.firstChild;
   const focused = document.activeElement && sh.contains(document.activeElement) && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName);
   if (sh.dataset.key === p.key && focused) return; // never re-render under typing hands
-  const html = `<div class="sheet-head">${p.back ? `<button class="sheet-close back" onclick="${p.back}" aria-label="${t("Back")}">‹</button>` : ""}${p.head || `<h2 dir="auto">${esc(tr(p.title))}</h2>`}${p.closable ? `<button class="sheet-close" onclick="closeSheet()" aria-label="${t("Close")}">✕</button>` : ""}</div>
+  const html = `<div class="sheet-head">${p.back ? `<button class="sheet-close back" onclick="sheetMotion='pop';${p.back}" aria-label="${t("Back")}">‹</button>` : ""}${p.head || `<h2 dir="auto">${esc(tr(p.title))}</h2>`}${p.closable ? `<button class="sheet-close" onclick="closeSheet()" aria-label="${t("Close")}">✕</button>` : ""}</div>
     <div class="sheet-body">${p.body || ""}</div>${p.foot ? `<div class="sheet-foot">${p.foot}</div>` : ""}`;
   if (sh.dataset.html === html) return;
-  const scroll = sh.dataset.key === p.key ? sh.querySelector(".sheet-body")?.scrollTop || 0 : 0;
+  const moved = sh.dataset.key && sh.dataset.key !== p.key;
+  // Another page of the same sheet slides in from the side, as a navigation stack does; back, from the other.
+  const motion = moved ? sheetMotion || (p.back ? "push" : "") : "";
+  sheetMotion = "";
+  const scroll = !moved ? sh.querySelector(".sheet-body")?.scrollTop || 0 : motion === "pop" ? sheet?.scroll || 0 : 0;
   sh.innerHTML = html; sh.dataset.html = html;
+  sh.classList.remove("push", "pop");
+  if (motion) {
+    void sh.offsetWidth;
+    sh.classList.add(motion);
+    clearTimeout(motionTimer);
+    motionTimer = setTimeout(() => sh.classList.remove("push", "pop"), 400);
+  }
   hydrate(sh);
   if (sh.querySelector(".sccards")) scShow(sheet.card || "home");   // drawn again: the same card
   if (sh.dataset.key !== p.key && p.key.startsWith("q")) setTimeout(() => $("#answer")?.focus(), 60);

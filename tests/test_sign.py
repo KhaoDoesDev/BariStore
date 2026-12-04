@@ -117,13 +117,19 @@ class Bundles(unittest.TestCase):
             ("Payload/A.app/Frameworks/libfat.dylib", fat(macho(0x8000)), 0o755),
             ("Payload/A.app/Frameworks/F.framework/Info.plist", info("com.f", "F"), 0o644),
             ("Payload/A.app/Frameworks/F.framework/F", macho(0x8000), 0o755),
+            # An App Store IPA's: not sent to the device (only Payload/ is, as AltStore and SideStore send it).
+            ("iTunesMetadata.plist", plistlib.dumps({"itemId": 1, "softwareVersionBundleId": "com.a"}), 0o644),
+            ("SwiftSupport/iphoneos/libswiftCore.dylib", macho(0x8000), 0o755),
+            ("Symbols/0A.symbols", b"symbols", 0o644),
         ]
+        payload = [f for f in files if f[0].startswith("Payload/")]
         d = scratch("ipa")
         src, out_path, twice = (os.path.join(d, n) for n in ("in.ipa", "out.ipa", "twice.ipa"))
         make_ipa(src, files)
         reported = []
         ipa = bundle.Ipa(src, lambda done, total: reported.append(done * 100 // total))
         self.assertEqual(reported[-1], 100)
+        self.assertEqual(ipa.left_out, 3)
         main = ipa.main_app()
         pic = io.BytesIO()
         Image.new("RGBA", (600, 400), (200, 30, 30, 255)).save(pic, "PNG")
@@ -140,8 +146,9 @@ class Bundles(unittest.TestCase):
         for archive in (out_path, twice):
             with zipfile.ZipFile(archive) as z:
                 self.assertIsNone(z.testzip())
-                self.assertEqual(len(z.namelist()), len(files) + 7,
-                                 "the files, the 4 icons, the profile and CodeResources ×2")
+                self.assertEqual(len(z.namelist()), len(payload) + 7,
+                                 "the app's files, the 4 icons, the profile and CodeResources ×2")
+                self.assertTrue(all(n.startswith("Payload/") for n in z.namelist()))
                 for name in ("Payload/A.app/A", "Payload/A.app/Frameworks/libx.dylib",
                              "Payload/A.app/Frameworks/libfat.dylib", "Payload/A.app/Frameworks/F.framework/F"):
                     assert_pages(self, z.read(name), name)

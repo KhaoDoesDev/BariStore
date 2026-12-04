@@ -182,9 +182,13 @@ A session stays open while BariStore runs and is checked before it is used again
    comes), and kept in `~/Documents/.baristore/ipas`.
 2. **Apple, once per task:** the certificate, the device registration, the team's App IDs and the device's apps,
    asked at the same time.
-3. **Reading:** the IPA stays in its file; BariStore reads its zip directory and each file once.
-4. **App IDs and profiles:** one App ID per app and per extension (your team's identifier appended), reused when it
-   exists, new when not; app groups and Increased Memory Limit when needed; then a profile for each.
+3. **Reading:** the IPA stays in its file; BariStore reads its zip directory and each file of `Payload/` once (the
+   app; an App Store IPA's metadata stays out, as other installers leave it).
+4. **App IDs and profiles:** with **Use main profile** (on at first) one App ID for the app, whose profile also signs
+   its extensions, each under its own identifier, as SideStore's "Keep App Extensions (Use Main Profile)" does;
+   without it one App ID per app and per extension. Your team's identifier is appended; an App ID is reused when it
+   exists, new when not; app groups and Increased Memory Limit when needed; then a profile for each. If iOS refuses
+   the extensions on the app's profile, BariStore asks: an App ID for each, without extensions, or cancel.
 5. **Signing,** deepest bundle first: identifiers, Info.plists and profiles; each binary's 16 KB pages hashed into a
    CodeDirectory, with requirements, entitlements and a CMS signature made with your certificate's key; each
    bundle's `_CodeSignature/CodeResources`. A binary goes straight from the original IPA into the signed one as it
@@ -278,8 +282,9 @@ over the pairing made by the earlier a-Shell pairing tool (`~/Documents/BariStor
 ## Free Apple ID limits
 
 Apple's, not BariStore's: apps last **7 days** (Refresh all renews them), **3** apps at a time (BariStore itself
-does not count; LiveContainer runs many apps inside one), **10** App IDs per 7 days (each app extension needs one;
-"Remove extensions" saves them). A paid developer account has none of these limits, and BariStore notices it.
+does not count; LiveContainer runs many apps inside one), **10** App IDs per 7 days (with Use main profile one per
+app; without it each extension needs one too). A paid developer account has none of these limits, and BariStore
+notices it.
 
 ## Tests
 

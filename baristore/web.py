@@ -363,7 +363,8 @@ def _reuse(app, r):
 
 
 def _options(r):
-    return install.Options(r.get("remove_extensions") is True, r.get("increased_memory") is True, _s(r, "icon"))
+    return install.Options(r.get("remove_extensions") is True, r.get("increased_memory") is True, _s(r, "icon"),
+                           main_profile=r.get("main_profile") is True)
 
 
 BUSY = "BariStore is busy with another task: try again once it ends."

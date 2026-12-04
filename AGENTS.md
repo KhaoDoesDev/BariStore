@@ -202,7 +202,12 @@ alabilmeli"):
   LiveContainer and its copies universal (its apps ask through its process),
   else the requests found in the app's code as it was signed,
   `codesign.jit_requests`, or read from its IPA the first time for an app
-  1.3.2 signed; else attach only). Every script answers `brk #0xf00d` and
+  1.3.2 signed; else attach only, and universal for an app whose code could
+  not be read). Not universal for every app (owner, 1.3.4-alpha.2, asked;
+  "bana güvenme çok"): StikDebug runs no script for an app it does not list,
+  on TXM an app gets JIT memory only by asking, and an app kept attached for
+  nothing has every signal it takes go through the debugger (an emulator's
+  fault handlers) and keeps a-Shell awake. Every script answers `brk #0xf00d` and
   `brk #0x69` alike (a legacy app in LiveContainer, ARMSX2 asking universal);
   any other stop goes back to the app. Served on a thread and a tunnel of its
   own, the device's heartbeat answered, a-Shell kept running (`awake.py`). An
@@ -247,6 +252,40 @@ alabilmeli"):
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
   what floats (tab bar, sheets, toast); OLED black option. The logo is
   `logo.png` (rendered from `logo.svg`, which stays as its source).
+  glisse (0kzh/glisse, owner, 1.3.4-alpha.2: "mantıklıysa yap") is React,
+  and its refraction is Chromium's alone (an SVG filter in backdrop-filter);
+  in WebKit it draws blur and a lit rim, and a moving filtered lens costs a
+  frame's time. So its look is borrowed, not the library: the lit rim on
+  what floats, a highlight on the lens; with what it lacked (owner: "eksik
+  animasyonlar geçişler"): a sheet's own pages (Sources › a source › an app,
+  Reuse an App ID) slide in from the side and back, a choice fills, a
+  switch's knob stretches while held, and a touch listener so WebKit shows
+  every press (:active).
+- **Use main profile** (owner, 2026-12-04, issues 26, 27, 28: "Keep App
+  Extensions (Use Main Profile)", on by default, in Options and on the
+  install sheet, with reused App IDs too): SideStore's PRs 1012 and 1013 and
+  AltSign (2025-06) read; LiveContainer's own guide installs
+  LiveContainer+SideStore so. Only the app's App ID and profile are asked
+  for; each extension keeps its identifier under the app's (the reused or
+  custom App ID's too) and is signed with the app's profile and its
+  application-identifier (Increased Memory Limit stays the app's); the quick
+  refresh renews that one profile. Installed apps keep how they were signed
+  (`Options.main_profile`; apps from before have an App ID for each), a
+  Replace takes its copy's, and "Extensions too" is not offered with it. When
+  iOS refuses such an app for its signature, entitlements, identifiers,
+  profile or extensions, the user picks: an App ID for each extension (how
+  many more), without extensions, or Cancel (no page: Cancel); the next try
+  keeps the refused one's App ID and identifiers. Not for an enterprise
+  certificate, whose one profile signs every bundle already.
+- The install sheet's App ID (owner, 1.3.4-alpha.2: a Reuse row for each App
+  ID took too much room): its own or a new App ID, Replace, one **Reuse an
+  App ID ›** row (the one picked shows in it), Custom App ID. Its list names
+  the App IDs of apps not on this device, each with what it is under (as My
+  Apps tags it: "under …", "extension"), its identifier, and until when on
+  the right.
+- Only an IPA's Payload/ is signed and sent (1.3.4-alpha.2), as AltStore,
+  SideStore and iloader send it: an App Store IPA's iTunesMetadata.plist,
+  SwiftSupport/ and Symbols/ are for Apple's store.
 - **Languages** (owner, 2026-12-04: English, Spanish, Portuguese, Turkish,
   Chinese, Arabic, Japanese, Russian, French, "hem sitede hem uygulamada",
   right, in place and consistent, nothing translated that need not be): the
@@ -260,10 +299,12 @@ alabilmeli"):
   `data-ta`), chosen in its menu or the browser's. Each language uses iOS's
   own words (TR aygıt, eşle, Kestirmeler, araç takımı; RU «Быстрые
   команды»; JA App, デバイス; ZH App, 拷贝, 还原); names (BariStore, a-Shell,
-  LocalDevVPN, LiveContainer, App ID, the JIT scripts), commands and what
-  other apps show in English (Execute Command, Open the app, Connect
-  LocalDevVPN, the old builds' Switch to a-Shell) stay English. Arabic right
-  to left. `tests/test_lang.py` checks every catalog against the page and
+  LocalDevVPN, LiveContainer, App ID, the JIT scripts, a source's tracks as
+  it names them, "Nightly" too: owner, 1.3.4-alpha.2, "gecelik"), commands
+  and what other apps show in English (Execute Command, Open the app,
+  Connect LocalDevVPN, the old builds' Switch to a-Shell) stay English.
+  Arabic right to left; a tag or an identifier there takes its own
+  direction, and chevrons point the other way. Anisette: Automatic or Manual. `tests/test_lang.py` checks every catalog against the page and
   the website. Pull request 24 (a contributor's languages for the page) was
   compared text by text: its better wording is in; its loading (a list from
   the server, an en.json) and words iOS does not use were left.
@@ -451,6 +492,25 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+Changed in 1.3.4-alpha.2 (the owner's notes on alpha.1, issues 26-28 and two
+users' logs, 2026-12-04), untested on device:
+
+- Use main profile, the Reuse list, the translations and the page's
+  transitions above.
+- "install failed: APIInternalError Failed to unarchive journal entry data
+  from /var/installd/Library/MobileInstallation/Journal/…" (a user's
+  YouTube IPA, a-Shell mini, iPhone18,5, 1.3.3). No report of it anywhere;
+  the IPA could not be fetched here (a draft release). BariStore sent every
+  file of the IPA, iTunesMetadata.plist of a decrypted App Store IPA too,
+  which installd takes in as App Store metadata; the tools that install it
+  send Payload/ alone. Now only Payload/: the likeliest cause, not a proven
+  one.
+- "download incomplete (7027297 of 21218913)" and "(715711 of 720000)" (the
+  owner's log on 1.3.3): sources that gave wrong sizes, issue 23, fixed in
+  1.3.4-alpha.1 (the servers sent 7027297 and 715711 bytes, whole).
+- JIT: an app 1.3.2 signed whose IPA is gone (its code not read) gets
+  universal.js instead of attach only.
 
 Changed in 1.3.4-alpha.1 (reports on 1.3.3, 2026-12-04, and issues 22 and
 23), each from its cause, untested on device; the languages, Help and the

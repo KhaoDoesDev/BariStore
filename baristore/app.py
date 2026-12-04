@@ -124,7 +124,7 @@ class App:
             d = e.json()
             d["icon_url"] = e.shown_icon()
             d["ipa"] = os.path.isfile(e.ipa_path)
-            d["jit_auto"] = jit.choose(e.name, e.bundle_id, e.jit_requests, self.facts)
+            d["jit_auto"] = jit.choose(e.name, e.bundle_id, e.jit_requests, self.facts, read=e.jit_read)
             entries.append(d)
         with self.lock:
             i = self.i
@@ -626,7 +626,8 @@ class App:
                       source_url=v["url"],
                       ipa_path=ipa_path, icon_url=entry["icon"], store_key=entry["key"], origin=v["source_url"],
                       channel=v["channel"])
-        opts = install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, v.get("copy") or "")
+        opts = install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, v.get("copy") or "",
+                               opts.main_profile)
         reuse = replacing(e, reuse)
         done = self.sign_and_install(job, ipa_path, opts, reuse, e)
         return done + self.finish(job)
@@ -648,6 +649,46 @@ class App:
         return done + self.finish(job)
 
     def sign_and_install(self, job, ipa, opts, reuse, entry):
+        """Signs and installs `ipa` as `entry`. When iOS refuses an app whose
+        extensions were signed with its profile (Use main profile), the user
+        picks another way (`main_profile_refused`), and the next try keeps
+        the App ID and the identifiers the refused one had."""
+        new = not entry.bundle_id
+        try:
+            return self._sign_and_install(job, ipa, opts, reuse, entry, new)
+        except services.ServiceError as e:
+            other = self.main_profile_refused(job, e, opts, entry)
+            if other is None:
+                raise
+            return self._sign_and_install(job, ipa, other, install.Reuse(), entry, new)
+
+    def main_profile_refused(self, job, error, opts, entry):
+        """How to install an app iOS refused with its extensions on its
+        profile, for what that can cause (their signature, entitlements,
+        identifiers or profile): an App ID for each extension, or without
+        them; None: the refusal stands (Cancel, no page to ask on, or a
+        refusal of another kind)."""
+        why = str(error)
+        extensions = [i for i in entry.ids.values() if i != entry.bundle_id]
+        if job.enterprise is not None or not opts.main_profile or not extensions or \
+                not why.startswith("install failed:") or \
+                not any(w in why.lower() for w in SIGNING_WORDS):
+            return None
+        log("install: iOS refused %s with its extensions on the main profile: %s" % (entry.name, why))
+        sh = job.shared[0]
+        more = sum(1 for i in extensions if not any(a.identifier == i for a in (sh.app_ids if sh else [])))
+        each = "An App ID for each extension (%d more)" % more if more else "An App ID for each extension"
+        without = "Install without extensions"
+        options = [each] + ([] if opts.remove_extensions else [without]) + ["Cancel"]
+        pick = self.ask("choice", "Main profile refused",
+                        "iOS refused %s with its extensions on the main profile." % entry.name, options)
+        if pick == each:
+            return install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, opts.copy, False)
+        if pick == without:
+            return install.Options(True, opts.increased_memory, opts.icon, opts.copy)
+        return None
+
+    def _sign_and_install(self, job, ipa, opts, reuse, entry, new):
         previous = (entry.bundle_id, dict(entry.ids)) if entry.bundle_id else None
         moved = None
         if job.enterprise is not None:
@@ -690,7 +731,7 @@ class App:
             self.i["app_ids"] = None
         # A new app and no other: the user has not trusted the Apple ID yet (one that replaced another
         # under its App ID keeps that one's trust).
-        first = previous is None and len(install.installed()) <= 1
+        first = new and len(install.installed()) <= 1
         job.first = job.first or first
         job.signed.append(entry.bundle_id)
         memory = " Apple did not add Increased Memory Limit to its profile." \
@@ -1241,7 +1282,7 @@ class App:
                         x.jit_requests, x.jit_read = found, True
                 install.save_installed(saved)
                 e.jit_requests = found
-        script = jit.choose(e.name, bundle_id, e.jit_requests, self.facts, chosen)
+        script = jit.choose(e.name, bundle_id, e.jit_requests, self.facts, chosen, e.jit_read)
         record = flow.load_record()
         return jit.enable(s, lambda: self._open_session(record), bundle_id, e.name, self.step, script)
 
@@ -1488,6 +1529,11 @@ def device_list(apps):
         out.append({"bundle_id": t("CFBundleIdentifier"), "name": t("CFBundleDisplayName") or t("CFBundleName"),
                     "version": t("CFBundleShortVersionString"), "signer": t("SignerIdentity")})
     return out
+
+
+# What installd says when it refuses an app for its signature, entitlements, identifiers, profile or extensions
+# (ApplicationVerificationFailed, MismatchedApplicationIdentifierEntitlement, …), in lower case.
+SIGNING_WORDS = ("verif", "entitlement", "identifier", "profile", "signature", "plugin", "extension", "appex")
 
 
 def replacing(entry, reuse):

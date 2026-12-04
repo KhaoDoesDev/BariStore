@@ -38,7 +38,7 @@
  "Sources and updates": "源和更新",
  "App sources, each with its own list, any IPA from Files, one-tap updates and beta tracks per app.": "App 源各有自己的列表，可从“文件”添加任意 IPA，一键更新，并可为每个 App 选择 Beta 通道。",
  "Your icons, your App IDs": "你的图标，你的 App ID",
- "Any picture as an app's icon, your own App IDs, Increased Memory Limit.": "任意图片都可作为 App 图标，使用你自己的 App ID，提高内存限制。",
+ "Any picture as an app's icon, your own App IDs, one App ID for an app and its extensions, Increased Memory Limit.": "任意图片都可作为 App 图标，使用你自己的 App ID，App 及其扩展只占一个 App ID，提高内存限制。",
  "Straight into LiveContainer": "直接装进 LiveContainer",
  "Send an app or an IPA into it; LiveContainer2 and 3 run more apps at once.": "把 App 或 IPA 发送给它；LiveContainer2 和 3 可同时运行更多 App。",
  "iPhone and iPad, one Apple ID": "iPhone 和 iPad，一个 Apple ID",

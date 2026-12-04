@@ -57,8 +57,8 @@ you like) and Open an app with JIT.
 - **Refresh in seconds:** only the profiles are renewed, nothing is signed or uploaded again.
 - **JIT with one tap** for emulators and other JIT apps, inside LiveContainer too.
 - **Sources and updates:** app sources, any IPA from Files, one-tap updates, beta tracks per app.
-- **Your App IDs, your icons:** reuse or type App IDs, keep or drop extensions, Increased Memory Limit, any
-  picture as an app's icon.
+- **Your App IDs, your icons:** reuse or type App IDs, one App ID for an app and its extensions (or drop them),
+  Increased Memory Limit, any picture as an app's icon.
 - **LiveContainer:** send an app or an IPA straight into it; LiveContainer2 and LiveContainer3 run more apps at
   once.
 - **iPhone and iPad with one Apple ID:** export the certificate on one, import it on the other.

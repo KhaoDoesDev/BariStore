@@ -294,10 +294,14 @@ class Ipa:
         is hashed as it is read and later copied from the file as it was, so a
         big app needs neither its size nor its unpacked size in memory.
         `progress` gets the compressed bytes done and their total. The file
-        must stay as it is until the IPA is written."""
+        must stay as it is until the IPA is written. Only Payload/ is kept, the
+        app the device installs, as AltStore, SideStore and iloader send it:
+        an App Store IPA's iTunesMetadata.plist, SwiftSupport/ and Symbols/
+        are for Apple's store (`left_out`)."""
         self.path = path
         self.files = {}
         self.order = []
+        self.left_out = 0
         z = archive(path)
         try:
             infos = []
@@ -307,6 +311,9 @@ class Ipa:
                 name = info.filename
                 if name.startswith("/") or ".." in name.split("/"):
                     raise BundleError("unsafe path in IPA: %s" % name)
+                if not name.startswith("Payload/"):
+                    self.left_out += 1
+                    continue
                 infos.append(info)
                 self.order.append(name)
             total = sum(i.compress_size for i in infos) or 1

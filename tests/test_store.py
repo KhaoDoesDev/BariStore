@@ -1,14 +1,17 @@
 """main 1.2.3's own unit tests for what the a-Shell build shares with it:
 sources and the catalog, install's identifiers and LiveContainer's
-certificate URL, App ID labels, anisette claims, the developer portal, the
-log's trim, the second factor's menu, the HTTP client.
+certificate URL, Use main profile (one App ID for an app and its extensions,
+against a portal played here), App ID labels, anisette claims, the developer
+portal, the log's trim, the second factor's menu, the HTTP client.
 
     python3 -I tests/test_store.py"""
 
 import base64
+import datetime
 import io
 import json
 import os
+import plistlib
 import socket
 import subprocess
 import sys
@@ -23,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helpers  # noqa: E402
 from baristore import app as app_mod, crypto, http, install, log, store  # noqa: E402
 from baristore.apple import anisette, gsa, portal  # noqa: E402
+from baristore.device import services  # noqa: E402
 from baristore.sign import bundle, p12  # noqa: E402
 
 SRC = {"url": "https://s", "name": "S", "error": ""}
@@ -399,6 +403,181 @@ class Install(unittest.TestCase):
         self.assertTrue(not install.reads_pairing_file(install.LIVECONTAINER)
                         and install.reads_pairing_file(install.LIVECONTAINER_SIDESTORE))
 
+
+class FakePortal:
+    """The developer portal's answers an install needs: App IDs it adds and
+    each one's profile, with Increased Memory Limit once asked for."""
+
+    def __init__(self, cert):
+        self.cert, self.added, self.profiles, self.memory = cert, [], [], set()
+
+    def add_app_id(self, team, identifier, name):
+        self.added.append(identifier)
+        return portal.AppId("id-" + identifier, identifier, name, {}, int(time.time()) + 7 * 86400)
+
+    def add_increased_memory(self, team, app):
+        self.memory.add(app.identifier)
+
+    def profile(self, team, app):
+        self.profiles.append(app.identifier)
+        ents = {"application-identifier": "%s.%s" % (team, app.identifier), "keychain-access-groups": [team + ".*"],
+                "get-task-allow": True, "com.apple.developer.team-identifier": team}
+        if app.identifier in self.memory:
+            ents[install.INCREASED_MEMORY] = True
+        d = {"AppIDName": app.name, "Entitlements": ents, "DeveloperCertificates": [self.cert],
+             "ExpirationDate": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=7)}
+        return b"\x30\x80" + plistlib.dumps(d) + b"\x00\x00"
+
+
+class MainProfile(unittest.TestCase):
+    """Use main profile (issues 26-28; SideStore's "Keep App Extensions (Use
+    Main Profile)", AltSign's signing): the app's App ID alone is registered,
+    and its profile signs every extension, each under its identifier, with
+    the app's application-identifier."""
+    TEAM = "TEAMID1234"
+    MAIN, WIDGET, SHARE = "Payload/A.app", "Payload/A.app/PlugIns/W.appex", "Payload/A.app/PlugIns/S.appex"
+
+    @classmethod
+    def setUpClass(cls):
+        ident, _, _ = helpers.identity()
+        cls.cert = type("Cert", (), {"der": ident.leaf, "key": ident.key, "serial": "5E21A1", "machine_id": ""})()
+        info = lambda id_, exe: plistlib.dumps({"CFBundleIdentifier": id_, "CFBundleExecutable": exe,
+                                                "CFBundleShortVersionString": "1.0"})
+        cls.ipa = os.path.join(helpers.scratch("main-profile"), "a.ipa")
+        helpers.make_ipa(cls.ipa, [(cls.MAIN + "/Info.plist", info("com.a", "A"), 0o644),
+                                   (cls.MAIN + "/A", helpers.macho(0x8000), 0o755),
+                                   (cls.WIDGET + "/Info.plist", info("com.a.widget", "W"), 0o644),
+                                   (cls.WIDGET + "/W", helpers.macho(0x8000), 0o755),
+                                   (cls.SHARE + "/Info.plist", info("com.a.share", "S"), 0o644),
+                                   (cls.SHARE + "/S", helpers.macho(0x8000), 0o755)])
+
+    def setUp(self):
+        self.portal = FakePortal(self.cert.der)
+        saved = install.portal_mod.Portal, install.chain_for
+        install.portal_mod.Portal = lambda gs, account: self.portal
+        install.chain_for = lambda leaf_info: []   # a self-signed certificate: no Apple chain
+        self.addCleanup(lambda: (setattr(install.portal_mod, "Portal", saved[0]),
+                                 setattr(install, "chain_for", saved[1])))
+
+    def sign(self, opts, existing=(), on_device=(), previous=None, reuse=None):
+        team = portal.Team(self.TEAM, "Team", "Individual", True)
+        ctx = install.Context(None, None, team, "UDID", "Device", None, lambda *a: "Cancel", reuse, previous)
+        holder = [install.Shared(self.cert, list(existing), list(on_device))]
+        return install.prepare_and_sign(ctx, holder, self.ipa, opts, lambda s: None, lambda s, p: None)
+
+    def test_one_app_id_signs_the_extensions(self):
+        prepared = self.sign(install.Options(increased_memory=True, main_profile=True))
+        main = "com.a." + self.TEAM
+        self.assertEqual((self.portal.added, self.portal.profiles), ([main], [main]))
+        self.assertEqual(prepared.ids, {self.MAIN: main, self.WIDGET: main + ".widget", self.SHARE: main + ".share"})
+        self.assertTrue(prepared.increased_memory)
+        with zipfile.ZipFile(prepared.path) as z:
+            profile = z.read(self.MAIN + "/embedded.mobileprovision")
+            for d, exe, ident in ((self.MAIN, "A", main), (self.WIDGET, "W", main + ".widget"),
+                                  (self.SHARE, "S", main + ".share")):
+                self.assertEqual(z.read(d + "/embedded.mobileprovision"), profile, d)
+                self.assertEqual(plistlib.loads(z.read(d + "/Info.plist"))["CFBundleIdentifier"], ident)
+                ents = plistlib.loads(helpers.blob_at(z.read(d + "/" + exe), 5)[8:])
+                self.assertEqual(ents["application-identifier"], "%s.%s" % (self.TEAM, main), d)
+                self.assertEqual(ents["com.apple.developer.team-identifier"], self.TEAM)
+                # Increased Memory Limit is the app's: its extensions do not ask for it.
+                self.assertEqual(install.INCREASED_MEMORY in ents, d == self.MAIN, d)
+
+    def test_an_app_id_for_each_without_it(self):
+        prepared = self.sign(install.Options())
+        main = "com.a." + self.TEAM
+        self.assertEqual(sorted(self.portal.added), sorted([main, main + ".widget", main + ".share"]))
+        with zipfile.ZipFile(prepared.path) as z:
+            ents = plistlib.loads(helpers.blob_at(z.read(self.WIDGET + "/W"), 5)[8:])
+        self.assertEqual(ents["application-identifier"], "%s.%s.widget" % (self.TEAM, main))
+
+    def test_a_free_team_with_one_app_id_left(self):
+        nine = [portal.AppId("x%d" % n, "com.x%d.%s" % (n, self.TEAM), "X", {}, 1) for n in range(9)]
+        apps = [a.identifier for a in nine]
+        with self.assertRaises(install.InstallError) as e:
+            self.sign(install.Options(), nine, apps)
+        self.assertIn("this app needs 3, 1 of 10 are left", str(e.exception))
+        self.assertTrue(str(e.exception).endswith(" Use main profile needs only one."))
+        self.assertEqual(self.sign(install.Options(main_profile=True), nine, apps).main_id, "com.a." + self.TEAM)
+        # A reused App ID: the extensions go under it, on its profile.
+        free = portal.AppId("old", "com.old." + self.TEAM, "Old", {}, 1)
+        prepared = self.sign(install.Options(main_profile=True), [free], reuse=install.Reuse(free.identifier))
+        self.assertEqual(prepared.ids[self.WIDGET], free.identifier + ".widget")
+        self.assertEqual(self.portal.profiles[-1], free.identifier)
+        self.assertNotIn(free.identifier + ".widget", self.portal.added)
+
+    def test_kept_and_refreshed_with_the_one_profile(self):
+        o = install.Options.of(install.Options(main_profile=True).json())
+        self.assertTrue(o.main_profile)
+        self.assertFalse(install.Options.of({"remove_extensions": False}).main_profile, "installed before 1.3.4")
+        main = "com.a." + self.TEAM
+        e = install.Installed(bundle_id=main, team=self.TEAM, cert_serial=self.cert.serial, options=o,
+                              ids={self.MAIN: main, self.WIDGET: main + ".widget"})
+        self.assertTrue(e.signing_options().main_profile)
+        sent = []
+        saved = services.install_profile
+        services.install_profile = lambda session, profile: sent.append(profile)
+        self.addCleanup(setattr, services, "install_profile", saved)
+        sh = install.Shared(self.cert, [portal.AppId("id", main, "A", {}, 1)], [main])
+        out = install.refresh_profiles(self.portal, self.TEAM, None, [e], sh, lambda s: None)
+        self.assertEqual(out[0][0], "ok")
+        self.assertEqual((self.portal.profiles, len(sent)), ([main], 1))
+        # Without it each extension's App ID is wanted: one gone needs the full refresh.
+        e.options = install.Options()
+        self.assertEqual(install.refresh_profiles(self.portal, self.TEAM, None, [e], sh, lambda s: None)[0][0], "full")
+
+    def test_asked_when_ios_refuses_it(self):
+        main = "com.a." + self.TEAM
+        entry = install.Installed(name="A", bundle_id=main, ids={self.MAIN: main, self.WIDGET: main + ".widget"})
+        job = type("Job", (), {"enterprise": None, "shared": [install.Shared(self.cert, [], [])]})()
+        asked = []
+
+        def store(answer):
+            def ask(kind, title, message, options):
+                asked.append((title, message, options))
+                return answer(options)
+            return type("Store", (), {"ask": staticmethod(ask)})()
+
+        refused = services.ServiceError("install failed: ApplicationVerificationFailed Failed to verify code "
+                                        "signature of A.app/PlugIns/W.appex : 0xe8008016 (The executable was "
+                                        "signed with invalid entitlements.)")
+        mp = install.Options(increased_memory=True, main_profile=True)
+        decide = lambda answer, error=refused, opts=mp: app_mod.App.main_profile_refused(
+            store(answer), job, error, opts, entry)
+        each = decide(lambda o: o[0])
+        self.assertEqual(asked[-1], ("Main profile refused", "iOS refused A with its extensions on the main profile.",
+                                     ["An App ID for each extension (1 more)", "Install without extensions",
+                                      "Cancel"]))
+        self.assertEqual((each.main_profile, each.remove_extensions, each.increased_memory), (False, False, True))
+        bare = decide(lambda o: o[1])
+        self.assertEqual((bare.main_profile, bare.remove_extensions), (False, True))
+        self.assertIsNone(decide(lambda o: None), "no page: the refusal stands")
+        self.assertIsNone(decide(lambda o: "Cancel"))
+        n = len(asked)
+        # Not asked: a refusal of another kind, an upload that failed, no main profile.
+        self.assertIsNone(decide(lambda o: o[0], services.ServiceError("install failed: APIInternalError Failed to "
+                                                                       "unarchive journal entry data")))
+        self.assertIsNone(decide(lambda o: o[0], services.ServiceError("afc: write failed")))
+        self.assertIsNone(decide(lambda o: o[0], refused, install.Options(main_profile=False)))
+        self.assertEqual(len(asked), n)
+
+        # The next try keeps the App ID and identifiers of the refused one, and a new app stays new.
+        tries = []
+
+        def attempt(job_, ipa, opts, reuse, e, new):
+            tries.append((opts.main_profile, e.bundle_id, new))
+            if len(tries) == 1:
+                e.bundle_id, e.ids = main, {self.MAIN: main, self.WIDGET: main + ".widget"}
+                raise refused
+            return "A is installed."
+
+        fresh = install.Installed(name="A")
+        me = type("Store", (), {"_sign_and_install": staticmethod(attempt), "main_profile_refused": staticmethod(
+            lambda job_, error, opts, e: app_mod.App.main_profile_refused(store(lambda o: o[0]), job_, error, opts,
+                                                                          e))})()
+        self.assertEqual(app_mod.App.sign_and_install(me, job, self.ipa, mp, install.Reuse(), fresh),
+                         "A is installed.")
+        self.assertEqual(tries, [(True, "", True), (False, main, True)])
 
 class _NoSideStore:
     """An IPA without SideStore's framework, for group_for."""

@@ -71,6 +71,16 @@ class Catalogs(unittest.TestCase):
             for k in counts:
                 self.assertNotIn(k, keys, "a count goes through plural(): %s" % k)
 
+    def test_app_id_notes(self):
+        """The tags My Apps and the Reuse list put by App IDs (app.label_app_ids), through tr()."""
+        with open(os.path.join(ROOT, "baristore", "app.py"), encoding="utf-8") as f:
+            src = f.read()
+        body = src[src.index("def label_app_ids"):src.index("def save_team")]
+        notes = {n.replace("%s", "{0}") for n in re.findall(r'"((?:used by|created under|under) [^"]*%s[^"]*|extension)"', body)}
+        self.assertEqual(len(notes), 4, notes)
+        for code, catalog in self.catalogs.items():
+            self.assertEqual(sorted(notes - set(catalog)), [], code)
+
     def test_alike(self):
         first = set(self.catalogs["tr"])
         for code, catalog in self.catalogs.items():

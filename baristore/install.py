@@ -46,21 +46,26 @@ class Options:
     Limit on the main App ID; icon: a picture of the user's as the app's icon
     (a file in app-icons/), "" keeps the app's own; copy: "LiveContainer2" or
     "LiveContainer3", made from LiveContainer as LiveContainer makes them
-    (bundle.livecontainer_copy), "" for the app as it is."""
+    (bundle.livecontainer_copy), "" for the app as it is; main_profile: the
+    extensions are signed with the app's profile, as SideStore's "Keep App
+    Extensions (Use Main Profile)" signs them: one App ID for the whole app
+    (an app installed before 1.3.4 has an App ID for each)."""
 
-    def __init__(self, remove_extensions=False, increased_memory=False, icon="", copy=""):
+    def __init__(self, remove_extensions=False, increased_memory=False, icon="", copy="", main_profile=False):
         self.remove_extensions, self.increased_memory, self.icon = remove_extensions, increased_memory, icon
         self.copy = copy if copy in LIVECONTAINER_COPIES else ""
+        self.main_profile = main_profile
 
     def json(self):
         return {"remove_extensions": self.remove_extensions, "increased_memory": self.increased_memory,
-                "icon": self.icon, "copy": self.copy}
+                "icon": self.icon, "copy": self.copy, "main_profile": self.main_profile}
 
     @classmethod
     def of(cls, d):
         d = d if isinstance(d, dict) else {}
         text = lambda k: d.get(k) if isinstance(d.get(k), str) else ""
-        return cls(d.get("remove_extensions") is True, d.get("increased_memory") is True, text("icon"), text("copy"))
+        return cls(d.get("remove_extensions") is True, d.get("increased_memory") is True, text("icon"), text("copy"),
+                   d.get("main_profile") is True)
 
 
 # Installed: what BariStore keeps of an app it installed (installed.json).
@@ -114,7 +119,8 @@ class Installed:
         """The options the app is signed with again (an update, a full
         refresh): its own, and Increased Memory Limit kept once it has it."""
         o = self.options
-        return Options(o.remove_extensions, o.increased_memory or self.increased_memory, o.icon, o.copy)
+        return Options(o.remove_extensions, o.increased_memory or self.increased_memory, o.icon, o.copy,
+                       o.main_profile)
 
 
 def custom_identifier(typed, team):
@@ -324,16 +330,23 @@ def identifiers(apps, main, main_new, previous=None):
     return out
 
 
-def fit_app_ids(ctx, apps, main, ids, sh, status):
+def fewer(own):
+    """What makes an app need fewer App IDs, said when Apple has too few."""
+    return " Use main profile needs only one." if len(own) > 1 else ""
+
+
+def fit_app_ids(ctx, apps, own, main, ids, sh, status):
     """Makes the App IDs fit a free team's 10: when more are needed than are
     left, App IDs of apps no longer on the device are reused (asking first).
-    The app takes one whole; its extensions take unused App IDs under it when
-    the settings allow, else new ones. A paid team has no such limit."""
+    `own`: the bundles that get an App ID of their own (with Use main profile
+    the app alone). The app takes one whole; its extensions take unused App
+    IDs under it when the settings allow, else new ones. A paid team has no
+    such limit."""
     existing = sh.app_ids
     known = lambda i: any(a.identifier == i for a in existing)
-    missing = lambda: sum(1 for i in ids.values() if not known(i))
+    missing = lambda: sum(1 for b in own if not known(ids[b.dir]))
     left = max(portal_mod.FREE_APP_IDS - len(existing), 0) if ctx.team.free else 1 << 30
-    wants_extensions = ctx.reuse.extensions and len(apps) > 1
+    wants_extensions = ctx.reuse.extensions and len(own) > 1
     if missing() <= left and not wants_extensions:
         return
     status("Looking for App IDs to reuse")
@@ -344,8 +357,8 @@ def fit_app_ids(ctx, apps, main, ids, sh, status):
 
     def out_of_ids():
         when = " The next one frees up on %s." % date(nxt) if nxt else ""
-        return InstallError("Not enough App IDs: this app needs %d, %d of %d are left.%s Remove extensions needs "
-                            "fewer." % (missing(), left, portal_mod.FREE_APP_IDS, when))
+        return InstallError("Not enough App IDs: this app needs %d, %d of %d are left.%s%s"
+                            % (missing(), left, portal_mod.FREE_APP_IDS, when, fewer(own)))
 
     if missing() > left and not known(ids[main.dir]):
         if not free:
@@ -363,7 +376,7 @@ def fit_app_ids(ctx, apps, main, ids, sh, status):
         ids.update(identifiers(apps, main, chosen.identifier))
     if wants_extensions or missing() > left:
         main_new = ids[main.dir]
-        for b in apps:
+        for b in own:
             if b.dir == main.dir or known(ids[b.dir]):
                 continue
             at = next((i for i, a in enumerate(free) if a.identifier.startswith(main_new + ".")), None)
@@ -454,7 +467,12 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
     """Prepares App IDs/profiles and signs. First Apple is asked what every
     app needs (`holder[0]`, the task's Shared, unless it has it already),
     then the IPA is read; the profiles of an app and its extensions are asked
-    for at the same time."""
+    for at the same time. With Use main profile only the app's App ID and
+    profile are: every extension keeps its identifier under the app's and is
+    signed with the app's profile and its application-identifier, as
+    SideStore's Use Main Profile and AltSign sign them (an extension's
+    identifier need not match its profile's App ID; LiveContainer's own
+    guide installs it so)."""
     portal = portal_mod.Portal(ctx.gs, ctx.account)
     team = ctx.team.id
     if holder[0] is None:
@@ -471,7 +489,8 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
             progress("Reading the app", pct)
 
     ipa = bundle.Ipa(ipa_path, reading)
-    log("install: read in %.1f s" % (time.monotonic() - started))
+    log("install: read in %.1f s%s" % (time.monotonic() - started, "; %d files outside Payload/ left out"
+                                         % ipa.left_out if ipa.left_out else ""))
     if opts.remove_extensions:
         log("install: removed %d extension files" % ipa.drop_extensions())
     if opts.copy:
@@ -487,6 +506,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
             raise InstallError("the icon cannot be used: %s" % e)
     bundles = ipa.bundles()
     apps = sorted((b for b in bundles if b.kind != bundle.FRAMEWORK), key=lambda b: b.depth())
+    own = [b for b in apps if b.dir == main.dir or not opts.main_profile]
     if ctx.previous:
         main_new = ctx.previous[1].get(main.dir) or ctx.previous[0]
     else:
@@ -499,14 +519,14 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
             log("install: an app on the device is installed under %s; %s gets %s" % (main_new, main.name, fresh))
             main_new = fresh
             ids = identifiers(apps, main, main_new)
-    fit_app_ids(ctx, apps, main, ids, sh, status)
+    fit_app_ids(ctx, apps, own, main, ids, sh, status)
     cert = sh.cert
     leaf_info = der.cert_info(cert.der)
     common_name = der.name_value(leaf_info.subject, "2.5.4.3") or ""
 
     # App IDs: the ones the team has, new ones only for what is missing.
     app_ids = {}
-    for b in apps:
+    for b in own:
         new_id = ids[b.dir]
         found = next((a for a in sh.app_ids if a.identifier == new_id), None)
         if found is None:
@@ -515,8 +535,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
                 found = portal.add_app_id(team, new_id, app_id_name(main.id, main_new, new_id, b.name, team))
             except portal_mod.PortalError as e:
                 if e.code == 9401 or "maximum" in e.message:
-                    raise InstallError("Apple has no App ID left for %s (%s). Turning on Remove extensions needs "
-                                       "fewer." % (b.name, e))
+                    raise InstallError("Apple has no App ID left for %s (%s).%s" % (b.name, e, fewer(own)))
                 if ctx.reuse.pick and b.dir == main.dir:
                     raise InstallError("Apple refused the App ID %s (%s). An App ID belongs to one developer "
                                        "everywhere: choose another." % (new_id, e))
@@ -528,7 +547,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
         sh.on_device.append(ids[main.dir])
     group = livecontainer_group(team) if opts.copy else group_for(main.id, team, ipa)
     group_id = portal.group_id(team, group) if group else None
-    status("Profile%s for %s" % ("" if len(apps) == 1 else "s", main.name))
+    status("Profile%s for %s" % ("" if len(own) == 1 else "s", main.name))
 
     def profile_for(b):
         app_id = app_ids[b.dir]
@@ -540,14 +559,11 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
                 log("install: increased memory refused: %s" % e)
         return grouped, portal.profile(team, app_id)
 
-    with ThreadPoolExecutor(min(len(apps), 8)) as pool:
-        answers = [f.result() for f in [pool.submit(profile_for, b) for b in apps]]
-    plan_bundles, info_edits = {}, {}
-    expires, increased_memory = None, False
-    for b, (grouped, profile) in zip(apps, answers):
-        new_id = ids[b.dir]
-        if grouped and group:
-            info_edits[b.dir] = {"ALTAppGroups": [group]}
+    with ThreadPoolExecutor(min(len(own), 8)) as pool:
+        answers = [f.result() for f in [pool.submit(profile_for, b) for b in own]]
+    profiles = {}
+    expires = None
+    for b, (grouped, profile) in zip(own, answers):
         p = bundle.profile_plist(profile)
         until = _unix(p.get("ExpirationDate"))
         if until:
@@ -555,14 +571,25 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
         entitlements = p.get("Entitlements")
         if not isinstance(entitlements, dict):
             raise InstallError("the profile has no entitlements")
+        profiles[b.dir] = (grouped, profile, entitlements, ids[b.dir])
+    increased_memory = profiles[main.dir][2].get(INCREASED_MEMORY) is True
+    if opts.increased_memory and not increased_memory:
+        log("install: Apple's profile for %s has no Increased Memory Limit" % main.name)
+    if len(own) < len(apps):
+        log("install: %d extension%s signed with the profile of %s" % (
+            len(apps) - len(own), "" if len(apps) - len(own) == 1 else "s", ids[main.dir]))
+    plan_bundles, info_edits = {}, {}
+    for b in apps:
+        # An extension of Use main profile: the app's profile, App ID and groups; Increased Memory Limit is the app's.
+        grouped, profile, entitlements, app_id = profiles.get(b.dir) or profiles[main.dir]
+        if grouped and group:
+            info_edits[b.dir] = {"ALTAppGroups": [group]}
         entitlements = dict(entitlements)
-        if b.dir == main.dir:
-            increased_memory = entitlements.get(INCREASED_MEMORY) is True
-            if opts.increased_memory and not increased_memory:
-                log("install: Apple's profile for %s has no Increased Memory Limit" % b.name)
-        entitlements["application-identifier"] = "%s.%s" % (team, new_id)
+        if b.dir not in profiles:
+            entitlements.pop(INCREASED_MEMORY, None)
+        entitlements["application-identifier"] = "%s.%s" % (team, app_id)
         entitlements["com.apple.developer.team-identifier"] = team
-        plan_bundles[b.dir] = bundle.Signing(new_id, profile, entitlements)
+        plan_bundles[b.dir] = bundle.Signing(ids[b.dir], profile, entitlements)
     add_files = alt_certificate(bundles, main, cert, ctx.udid, info_edits)
     plan = bundle.Plan(codesign.Identity(cert.der, chain_for(leaf_info), cert.key, team, common_name),
                        plan_bundles, info_edits, add_files)
@@ -630,7 +657,8 @@ def refresh_profiles(portal, team, session, entries, sh, status):
         if not signed_with(e, cert, team):
             plans.append("it is signed with another certificate")
             continue
-        wanted_ids = list(e.ids.values()) or [e.bundle_id]
+        # Use main profile: the extensions' identifiers are no App IDs; the app's profile is theirs.
+        wanted_ids = [e.bundle_id] if e.options.main_profile else list(e.ids.values()) or [e.bundle_id]
         apps = []
         for i in wanted_ids:
             a = next((x for x in existing if x.identifier == i), None)
