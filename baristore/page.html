@@ -1544,7 +1544,7 @@ function uploadIpa(file) {
     renderSheet();
     loadAppIds(true);
   };
-  xhr.onerror = () => { if (mine()) { closeSheet(); toast("The upload failed."); } };
+  xhr.onerror = () => { if (mine()) { closeSheet(); toast("Sending failed."); } };
   xhr.open("POST", T + "/api/upload");
   xhr.send(file);
 }

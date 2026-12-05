@@ -648,7 +648,7 @@ def refresh_profiles(portal, team, session, entries, sh, status):
     """The quick refresh, as AltStore and SideStore do it: an app on the
     device, signed with the certificate BariStore still signs with, only
     needs fresh profiles for its App IDs; misagent installs them and nothing
-    is signed or uploaded. Every profile is asked for at the same time. Per
+    is signed or sent. Every profile is asked for at the same time. Per
     app: ("ok", expires, cert serial) or ("full", why it needs a full
     refresh)."""
     cert, existing = sh.cert, sh.app_ids

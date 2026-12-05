@@ -231,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     piece = b""
                 if not piece:
-                    failure = "The upload stopped before the end."
+                    failure = "Sending stopped before the end."
                     break
                 try:
                     f.write(piece)

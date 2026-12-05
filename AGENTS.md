@@ -330,7 +330,9 @@ alabilmeli"):
   and what other apps show in English (Execute Command, Open the app,
   Connect LocalDevVPN, the old builds' Switch to a-Shell) stay English.
   Arabic right to left; a tag or an identifier there takes its own
-  direction, and chevrons point the other way. Anisette: Automatic or Manual. `tests/test_lang.py` checks every catalog against the page and
+  direction, and chevrons point the other way. Anisette: Automatic or Manual.
+  What goes to the device or into BariStore is "Sending", never "Uploading"
+  (owner, 2026-12-05: nothing goes to a server). `tests/test_lang.py` checks every catalog against the page and
   the website. Pull request 24 (a contributor's languages for the page) was
   compared text by text: its better wording is in; its loading (a list from
   the server, an en.json) and words iOS does not use were left.
@@ -519,15 +521,25 @@ the release.
 
 ## On device
 
-Changed in 1.3.4-alpha.3 (the owner's notes on alpha.2, 2026-12-04),
-untested on device: the page drawn by changing only what differs, the
-presses, switches, lens and sheet motion, and LiveContainer's App ID
-choices, all above; checked in Chromium (the same icon element across taps,
-no new icon requests; a switch's knob mid-slide; frames under 17 ms while
-the lens is slid).
+1.3.4 (1.3.4-alpha.1 to alpha.3 on the test branch, then the wording
+below) was tried by the owner on their device and released to main as
+verified (2026-12-05: "Beğendim", "1.3.4 verified olarak main'e pushla").
+What came from other users' devices (the YouTube IPA, en2, the Kravasign
+.p12) is as each item says.
+
+Changed in 1.3.4: "Sending", not "Uploading" (owner, 2026-12-05: nothing
+goes to a server, the IPA is sent to the device), in every language: an
+install's progress, an added IPA sent to BariStore failing or stopping, and
+the website's and README's Refresh in seconds.
+
+Changed in 1.3.4-alpha.3 (the owner's notes on alpha.2, 2026-12-04): the
+page drawn by changing only what differs, the presses, switches, lens and
+sheet motion, and LiveContainer's App ID choices, all above; checked in
+Chromium too (the same icon element across taps, no new icon requests; a
+switch's knob mid-slide; frames under 17 ms while the lens is slid).
 
 Changed in 1.3.4-alpha.2 (the owner's notes on alpha.1, issues 26-28 and two
-users' logs, 2026-12-04), untested on device:
+users' logs, 2026-12-04):
 
 - Use main profile, the Reuse list, the translations and the page's
   transitions above.
@@ -546,8 +558,7 @@ users' logs, 2026-12-04), untested on device:
   universal.js instead of attach only.
 
 Changed in 1.3.4-alpha.1 (reports on 1.3.3, 2026-12-04, and issues 22 and
-23), each from its cause, untested on device; the languages, Help and the
-sources above too:
+23), each from its cause; the languages, Help and the sources above too:
 
 - "Not on Wi-Fi" on Wi-Fi (a user's iPhone14,5): its Wi-Fi address was on
   en2 and en0 had none; 1.3.3 looked at en0 only. Interface names are not

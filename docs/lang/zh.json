@@ -32,7 +32,7 @@
  "All 3 app slots stay yours": "3 个 App 名额仍归你所有",
  "BariStore runs inside a-Shell or a-Shell mini, from the App Store.": "BariStore 运行在 a-Shell 或 a-Shell mini 中，二者均可从 App Store 获取。",
  "Refresh in seconds": "几秒即可刷新",
- "Only the profiles are renewed: nothing is signed or uploaded again.": "只续期描述文件：不会重新签名或上传任何内容。",
+ "Only the profiles are renewed: nothing is signed or sent again.": "只续期描述文件：不会重新签名或发送任何内容。",
  "JIT with one tap": "一键开启 JIT",
  "For emulators and other JIT apps, inside LiveContainer too.": "适用于模拟器和其他需要 JIT 的 App，在 LiveContainer 中也可以。",
  "Sources and updates": "源和更新",

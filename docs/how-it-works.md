@@ -194,7 +194,7 @@ A session stays open while BariStore runs and is checked before it is used again
    bundle's `_CodeSignature/CodeResources`. A binary goes straight from the original IPA into the signed one as it
    is signed, so a big app needs little memory.
 6. **Packing:** changed files are compressed into the signed IPA; the others are copied over still compressed.
-7. **Installing:** AFC uploads it and installation_proxy installs it over the app that was there, so its data stays.
+7. **Installing:** AFC sends it to the device and installation_proxy installs it over the app that was there, so its data stays.
 8. **Afterwards:** SideStore, AltStore and StikDebug get the pairing file in their folder, and LiveContainer can get
    the certificate for its JIT-less mode.
 
@@ -203,7 +203,7 @@ A session stays open while BariStore runs and is checked before it is used again
 A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore refresh`, or the Shortcut):
 
 - An app signed with the certificate BariStore still has only needs new profiles: Apple makes them and misagent
-  installs them. Nothing is downloaded, signed or uploaded, and it takes seconds.
+  installs them. Nothing is downloaded, signed or sent, and it takes seconds.
 - An app whose App ID expired, or that is signed with another certificate, is signed and installed again over
   itself from the kept IPA (downloaded again if it was cleared). Its data stays.
 - Apps deleted on the device are forgotten.

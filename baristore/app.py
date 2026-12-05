@@ -637,7 +637,7 @@ class App:
             raise TaskError("That file is not one BariStore received.")
 
     def install_local(self, path, opts, reuse):
-        """Installs an IPA the user picked (uploaded by the page into ipas/)."""
+        """Installs an IPA the user picked (sent by the page into ipas/)."""
         from . import icons
         self._received(path)
         info = bundle.peek(path)
@@ -710,10 +710,10 @@ class App:
         started = time.monotonic()
 
         def status(stage, pct):
-            self.progress("%s %d%%" % ("Uploading" if stage == "Uploading" else "Installing", pct), pct)
+            self.progress("%s %d%%" % ("Sending" if stage == "Sending" else "Installing", pct), pct)
 
         install.install_signed(job.session, prepared.path, entry, status)
-        log("install: uploaded and installed %d MB in %.1f s" % (prepared.size // 1000000,
+        log("install: sent and installed %d MB in %.1f s" % (prepared.size // 1000000,
                                                                  time.monotonic() - started))
         if moved:
             log("install: %s is %s now; %s, signed by another team, stays until it expires" % (
@@ -786,7 +786,7 @@ class App:
         """Asks Apple once for what every app needs; apps deleted on the device
         are forgotten (never installed again, their App IDs left to expire).
         Every app that can takes the quick refresh, all in one pass (new
-        profiles, nothing signed or uploaded); the others are signed and
+        profiles, nothing signed or sent); the others are signed and
         installed again, one after another, with what Apple already said."""
         job = self.job()
         if job.enterprise is not None:

@@ -32,7 +32,7 @@
  "All 3 app slots stay yours": "أماكن التطبيقات الثلاثة تبقى لك",
  "BariStore runs inside a-Shell or a-Shell mini, from the App Store.": "يعمل BariStore داخل a-Shell أو a-Shell mini، من App Store.",
  "Refresh in seconds": "التجديد في ثوانٍ",
- "Only the profiles are renewed: nothing is signed or uploaded again.": "تُجدَّد ملفات التعريف فقط: لا يُوقَّع شيء ولا يُرفع من جديد.",
+ "Only the profiles are renewed: nothing is signed or sent again.": "تُجدَّد ملفات التعريف فقط: لا يُوقَّع شيء ولا يُرسَل من جديد.",
  "JIT with one tap": "JIT بلمسة واحدة",
  "For emulators and other JIT apps, inside LiveContainer too.": "للمحاكيات وتطبيقات JIT الأخرى، وداخل LiveContainer أيضًا.",
  "Sources and updates": "المصادر والتحديثات",
