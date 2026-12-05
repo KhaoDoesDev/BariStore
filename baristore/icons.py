@@ -7,8 +7,13 @@ page of them would take the web view's memory. The icon of an app added as
 an IPA comes from inside the IPA ("ipa:<file>"); a picture the user chose as
 an app's icon from app-icons/ ("custom:<file>"). Pictures are decoded with
 Pillow, which a-Shell's Python ships. a-Shell mini's has no Pillow: there
-pictures are kept as they are (screenshots too), Apple's CgBI icons are made
-plain, and the user's icons are read and sized by png.py."""
+pictures are kept as they are, Apple's CgBI icons are made plain, and the
+user's icons are read and sized by png.py; a picture bigger than its size
+is shrunk by the page the first time it shows it, which gives the small
+copy back to keep in its place (`keep_small`): a source's 1024 px icons and
+1290×2796 screenshots, each 4 to 14 MB once decoded, filled the web view's
+memory as a big source was looked through (1.3.5-alpha.1, a user: "very
+laggy and sometimes crashes the store")."""
 
 import hashlib
 import io
@@ -79,6 +84,30 @@ def kind(data):
     if b"<svg" in data[:259]:
         return "image/svg+xml"
     return "application/octet-stream"
+
+
+def dimensions(data):
+    """(width, height) of PNG or JPEG bytes, from their header; None for
+    another kind or one that cannot be read."""
+    if data[:4] == b"\x89PNG":
+        return png.size_of(data)
+    if data[:2] != b"\xff\xd8":
+        return None
+    at = 2
+    while at + 9 <= len(data) and data[at] == 0xFF:
+        marker, n = data[at + 1], struct.unpack_from(">H", data, at + 2)[0]
+        # A frame's header (SOF0…SOF15 but DHT, JPG and DAC): its height, then its width.
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            h, w = struct.unpack_from(">HH", data, at + 5)
+            return w, h
+        at += 2 + n
+    return None
+
+
+def fits(data, size):
+    """Whether a picture is known to fit size×size (PNG or JPEG)."""
+    d = dimensions(data)
+    return d is not None and max(d) <= size
 
 
 def crushed(data):
@@ -375,6 +404,22 @@ def _make(client, url, size, path):
         f.write(data)
     os.replace(tmp, path)
     return data
+
+
+def keep_small(url, size, data):
+    """The page's smaller copy of a picture BariStore serves bigger than
+    `size` (a-Shell mini has no Pillow to make it): kept in its place, once
+    it is a PNG or JPEG that fits. Raises ValueError."""
+    if size not in SIZES or len(data) > MAX_BYTES or not fits(data, size):
+        raise ValueError("not a picture that fits")
+    old = cached(url, size)
+    if old is None or fits(old, size):
+        raise ValueError("no bigger picture to replace")
+    path = _path(url, size)
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
 
 
 def prefetch(urls, size):

@@ -212,6 +212,28 @@ class Web(unittest.TestCase):
         self.assertEqual(self.request("GET", "/%s/lang/../web.py" % KEY)[0].status, 404)
         self.assertEqual(self.request("GET", "/lang/tr.json")[0].status, 404)
 
+    def test_pictures_too_big_come_back_smaller(self):
+        """Without Pillow (a-Shell mini) a picture is served as it is, not kept by the browser, until the page sends
+        a copy that fits back (/api/picture); then that copy is served, kept by the browser."""
+        import urllib.parse
+        from baristore import icons, png
+        url = "https://example.com/icon.png"
+        path = icons._path(url, icons.ICON)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        big, small = png.encode(512, 512, bytes(512 * 512 * 3)), png.encode(120, 120, bytes(120 * 120 * 3))
+        with open(path, "wb") as f:
+            f.write(big)
+        icon = "/%s/icon?u=%s" % (KEY, urllib.parse.quote(url, safe=""))
+        r, data = self.request("GET", icon)
+        self.assertEqual((r.status, data, r.getheader("Cache-Control")), (200, big, "no-store"))
+        picture = "/%s/api/picture?u=%s&s=%d" % (KEY, urllib.parse.quote(url, safe=""), icons.ICON)
+        self.assertEqual(self.request("POST", picture, big)[0].status, 400)
+        self.assertEqual(self.request("POST", "/%s/api/picture?u=x&s=120" % KEY, small)[0].status, 400)
+        self.assertEqual(self.request("POST", picture, small)[0].status, 204)
+        r, data = self.request("GET", icon)
+        self.assertEqual((data, r.getheader("Cache-Control")), (small, "private, max-age=604800"))
+        self.assertEqual(self.request("POST", picture, small)[0].status, 400)    # it fits already
+
     def test_save_export(self):
         import base64
         got = self.action(action="save_export", name="BariStore-Pairing.plist",

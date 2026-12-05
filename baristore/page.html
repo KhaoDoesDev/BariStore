@@ -453,7 +453,7 @@ function loadPic(img, then) {
     finished = true;
     const box = img.parentNode;
     if (box) box.classList.remove("loading");
-    if (ok) { img.classList.add("ok"); shownPics.add(img.dataset.src); }
+    if (ok) { img.classList.add("ok"); shownPics.add(img.dataset.src); shrinkPic(img); }
     else {
       failedPics.set(img.dataset.src, Date.now());
       if (img.dataset.drop && box) box.remove(); else img.remove();
@@ -465,14 +465,31 @@ function loadPic(img, then) {
   setTimeout(() => done(img.complete && img.naturalWidth > 0), 30000);
   img.src = img.dataset.src;
 }
-/** Hands the new pictures in `root` to the loader, and watches Featured's "more" row. */
+/** A picture BariStore served bigger than it asked for (a-Shell mini has no Pillow to shrink it): drawn smaller
+ *  here, shown so, and given back to BariStore to keep in its place. A source's 1024 px icons and 1290×2796
+ *  screenshots, each 4 to 14 MB once decoded, filled the web view's memory as a big source was looked through. */
+function shrinkPic(img) {
+  const query = img.dataset.src.split("?")[1] || "", size = +(new URLSearchParams(query).get("s") || 120);
+  const w = img.naturalWidth, h = img.naturalHeight, k = size / Math.max(w, h);
+  if (!(k < 1) || img.src.startsWith("blob:")) return;
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  try { c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); } catch (e) { return; }
+  c.toBlob((blob) => {
+    if (!blob) return;
+    const small = URL.createObjectURL(blob);
+    img.addEventListener("load", () => URL.revokeObjectURL(small), { once: true });
+    img.src = small;
+    fetch(T + "/api/picture?" + query, { method: "POST", body: blob }).catch(() => {});
+  }, size === 120 ? "image/png" : "image/jpeg", 0.8);
+}
+/** Hands the new pictures in `root` to the loader, and watches the "more" rows of long lists. */
 function hydrate(root) {
   root.querySelectorAll("img[data-src]:not([data-seen])").forEach((i) => {
     i.dataset.seen = "1";
     if (shownPics.has(i.dataset.src)) loadPic(i); else picObserver.observe(i);
   });
-  const more = root.querySelector("#more");
-  if (more) moreObserver.observe(more);
+  root.querySelectorAll(".more").forEach((more) => moreObserver.observe(more));
 }
 /** Draws `html` into `el` by changing only what differs (owner, 1.3.4-alpha.3: a tap in a sheet brought every icon
  *  back, as innerHTML made every node again). A node that stays keeps its picture, its scroll and its focus, and a
@@ -1078,18 +1095,26 @@ function featuredView() {
  *  again when the category or the search changes. Short tiles fit many on a screen (an iPad's more): 30. */
 const BATCH = 30;
 let shown = BATCH;
-const moreObserver = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) showMore(); },
-  { rootMargin: "600px 0px" });
+const moreObserver = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) showMore(e.target);
+}, { rootMargin: "600px 0px" });
 /** Apps not installed (owner, 1.1.0: installed ones live in My Apps); a search finds those too. */
 function listedApps() {
   const searching = query.trim() !== "";
   return C.apps.filter((a) => matches(a) && (!category || categoryOf(a) === category) && (searching || !isInstalled(a)))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
-function showMore() {
-  const more = $("#more");
-  if (!more) return;
+function showMore(more) {
   moreObserver.unobserve(more);
+  if (!more.isConnected) return;
+  if (more.id === "srcmore") {
+    const found = sourceFound(sheet.url);
+    more.insertAdjacentHTML("beforebegin", found.slice(sourceShown, sourceShown + BATCH).map(sourceRow).join(""));
+    sourceShown += BATCH;
+    if (sourceShown >= found.length) more.remove();
+    hydrate(more.parentNode || $("#srclist"));
+    return;
+  }
   const apps = listedApps();
   const next = apps.slice(shown, shown + BATCH);
   shown += BATCH;
@@ -1136,24 +1161,29 @@ function sourcesSheet() {
       ${suggested ? `<h2>${t("Suggested")}</h2><div class="card">${suggested}</div>` : ""}`,
   };
 }
-/** Sources › a source: its apps alone, each as this source gives it (its name, its version). */
-let sourceQuery = "";
-function openSource(url) { sourceQuery = ""; openSheet({ kind: "source", url }); }
+/** Sources › a source: its apps alone, each as this source gives it (its name, its version), a batch at a time as
+ *  Featured shows them: a source of hundreds of apps drew all of them at once, and again at each redraw. */
+let sourceQuery = "", sourceShown = BATCH;
+function openSource(url) { sourceQuery = ""; sourceShown = BATCH; openSheet({ kind: "source", url }); }
 function sourceApps(url) {
   return C.apps.flatMap((a) => {
     const i = a.versions.findIndex((v) => v.source_url === url);
     return i < 0 ? [] : [{ a, i, name: a.versions[i].app_name || a.name }];
   }).sort((x, y) => x.name.localeCompare(y.name));
 }
+function sourceFound(url) { return sourceApps(url).filter((x) => matches(x.a, sourceQuery)); }
+function sourceRow({ a, i, name }) {
+  const v = a.versions[i];
+  return `<div class="row tap" data-key="${esc(a.key)}" data-i="${i}" onclick="openApp(this.dataset.key, +this.dataset.i, sheet.url)">
+    ${iconHtml(a)}<div class="grow"><div class="ell" style="font-weight:600" dir="auto">${esc(name)}</div>
+    <div class="ell muted small" dir="auto">${esc([v.version, a.developer].filter(Boolean).join(" · "))}</div></div>
+    ${isInstalled(a) ? `<span class="chip good">${t("Installed")}</span>` : ""}<span class="chev">›</span></div>`;
+}
 function sourceRows(url) {
-  const found = sourceApps(url).filter((x) => matches(x.a, sourceQuery));
-  return found.length ? found.map(({ a, i, name }) => {
-    const v = a.versions[i];
-    return `<div class="row tap" data-key="${esc(a.key)}" data-i="${i}" onclick="openApp(this.dataset.key, +this.dataset.i, sheet.url)">
-      ${iconHtml(a)}<div class="grow"><div class="ell" style="font-weight:600" dir="auto">${esc(name)}</div>
-      <div class="ell muted small" dir="auto">${esc([v.version, a.developer].filter(Boolean).join(" · "))}</div></div>
-      ${isInstalled(a) ? `<span class="chip good">${t("Installed")}</span>` : ""}<span class="chev">›</span></div>`;
-  }).join("") : `<div class="empty">${C.refreshing ? t("Loading sources…") : sourceQuery ? t("No apps match.") : t("No apps.")}</div>`;
+  const found = sourceFound(url);
+  const more = found.length > sourceShown ? '<div id="srcmore" class="more"><span class="spin"></span></div>' : "";
+  return found.length ? found.slice(0, sourceShown).map(sourceRow).join("") + more
+    : `<div class="empty">${C.refreshing ? t("Loading sources…") : sourceQuery ? t("No apps match.") : t("No apps.")}</div>`;
 }
 function sourceSheet(url) {
   const s = C.sources.find((x) => x.url === url);
@@ -1164,7 +1194,7 @@ function sourceSheet(url) {
     title: s.name,
     body: `<p class="muted small ell">${esc(s.url)}</p>${s.error ? `<div class="note">${esc(tr(s.error))}</div>` : ""}
       ${count > 8 ? `<input class="search" type="search" placeholder="${t("Search apps")}" value="${esc(sourceQuery)}"
-        oninput="sourceQuery=this.value;morph($('#srclist'),sourceRows(sheet.url))">` : ""}
+        oninput="sourceQuery=this.value;sourceShown=BATCH;morph($('#srclist'),sourceRows(sheet.url))">` : ""}
       <h2>${plural(count, "app")}</h2>
       <div class="card" id="srclist">${sourceRows(url)}</div>`,
   };
@@ -2260,7 +2290,13 @@ function renderSheet() {
   const motion = moved ? sheetMotion || (p.back ? "push" : "") : "";
   sheetMotion = "";
   const scroll = !moved ? sh.querySelector(".sheet-body")?.scrollTop || 0 : motion === "pop" ? sheet?.scroll || 0 : 0;
-  const before = drawn.has(sh) && !calm.matches ? sh.offsetHeight : 0;
+  const before = drawn.has(sh) ? sh.offsetHeight : 0;
+  // A sheet's pages (‹ and what it opened) keep at least the height it had, as iOS's sheets keep theirs: a short
+  // page (a source with one app) shrank the sheet and the next one grew it again, a glide of the blurred sheet
+  // drawn anew at every frame, each step (owner, 1.3.5-alpha.1: such sources were very slow, Team Picks was not).
+  if (motion) sh.dataset.keep = Math.max(before, +sh.dataset.keep || 0);
+  else if (moved) delete sh.dataset.keep;
+  sh.style.minHeight = sh.dataset.keep ? `min(${sh.dataset.keep}px, 100%)` : "";
   morph(sh, html);
   sh.classList.remove("push", "pop");
   if (motion) {
@@ -2275,7 +2311,7 @@ function renderSheet() {
   sh.querySelector(".sheet-body").scrollTop = scroll;
   // A sheet whose content grew or shrank glides to its new height instead of jumping.
   const after = before && sh.offsetHeight;
-  if (before && Math.abs(after - before) > 1) {
+  if (before && !calm.matches && Math.abs(after - before) > 1) {
     sh.animate([{ height: before + "px" }, { height: after + "px" }], { duration: 380, easing: "cubic-bezier(.32, .72, 0, 1)" });
   }
 }
