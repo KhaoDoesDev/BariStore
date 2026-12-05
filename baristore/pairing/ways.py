@@ -42,8 +42,8 @@ WAYS = {
                                                                       connect=True)),
     "bc-subnet-boundif": ("the same with IP_BOUND_IF on the Wi-Fi interface",
                           dict(family=4, dest="subnet", broadcast=True, bound_if=True)),
-    "uni6": ("unicast to en0's IPv6 link-local address", dict(family=6, dest="v6-link")),
-    "uni6-global": ("unicast to each of en0's other IPv6 addresses", dict(family=6, dest="v6-global")),
+    "uni6": ("unicast to the Wi-Fi interface's IPv6 link-local address", dict(family=6, dest="v6-link")),
+    "uni6-global": ("unicast to each of the Wi-Fi interface's other IPv6 addresses", dict(family=6, dest="v6-global")),
 }
 
 # What BariStore announces through: one name, three independent paths, so

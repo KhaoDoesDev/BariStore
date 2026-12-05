@@ -366,7 +366,8 @@ with 10.7.1.1):
   **receive** multicast: the lab heard 72 mDNS packets in 3.5 s, other hosts'
   and the device's own questions. Only sending multicast is refused. (Not needed:
   a responder answering Settings' questions could be built on it.)
-* `ifconfig` output: `baristore/pairing/netinfo.py` (en0 is Wi-Fi; LocalDevVPN is a utun
+* `ifconfig` output: `baristore/pairing/netinfo.py` (Wi-Fi is an `en` interface with an
+  IPv4 address, en0 on the lab's device and en2 on some others; LocalDevVPN is a utun
   with a 10.7.x address).
 
 ## 12. Files

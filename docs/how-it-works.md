@@ -119,8 +119,8 @@ LocalDevVPN is a VPN that sends nothing anywhere: every packet for `10.7.0.1` co
 source and destination swapped. So a connection to `10.7.0.1` reaches the device's own services as if from another
 computer on the network.
 
-Before each connection BariStore checks both: Wi-Fi from `ifconfig` (en0 with an IPv4 address; a-Shell can run it
-at any time, so joining Wi-Fi later needs no restart), then a datagram from a port of its own to that same port at
+Before each connection BariStore checks both: Wi-Fi from `ifconfig` (an `en` interface with an IPv4 address: usually
+en0, on some devices en2; a-Shell can run it at any time, so joining Wi-Fi later needs no restart), then a datagram from a port of its own to that same port at
 `10.7.0.1`, which comes back only through LocalDevVPN. On mobile data the VPN answers but the device's services do
 not: installing and refreshing need Wi-Fi.
 
@@ -128,7 +128,7 @@ not: installing and refreshing need Wi-Fi.
 
 a-Shell has no multicast entitlement. BariStore announces itself as a pairable host
 (`_remotepairing-pairable-host._tcp`) with unicast datagrams to port 5353 of this device's own Wi-Fi address, the
-Wi-Fi subnet's broadcast address and en0's IPv6 addresses, every second while Settings looks: mDNSResponder takes
+Wi-Fi subnet's broadcast address and the Wi-Fi interface's IPv6 addresses, every second while Settings looks: mDNSResponder takes
 them into its cache and Settings › Privacy & Security › Developer Mode lists **Pair with BariStore**. You tap it and
 enter the passcode; the device connects, and BariStore makes a 6-digit code (shown in the Picture in Picture and on
 the page). Both sides run SRP pair-setup with it and keep each other's Ed25519 keys. Three tries, each with a new
@@ -182,15 +182,19 @@ A session stays open while BariStore runs and is checked before it is used again
    comes), and kept in `~/Documents/.baristore/ipas`.
 2. **Apple, once per task:** the certificate, the device registration, the team's App IDs and the device's apps,
    asked at the same time.
-3. **Reading:** the IPA stays in its file; BariStore reads its zip directory and each file once.
-4. **App IDs and profiles:** one App ID per app and per extension (your team's identifier appended), reused when it
-   exists, new when not; app groups and Increased Memory Limit when needed; then a profile for each.
+3. **Reading:** the IPA stays in its file; BariStore reads its zip directory and each file of `Payload/` once (the
+   app; an App Store IPA's metadata stays out, as other installers leave it).
+4. **App IDs and profiles:** with **Use main profile** (on at first) one App ID for the app, whose profile also signs
+   its extensions, each under its own identifier, as SideStore's "Keep App Extensions (Use Main Profile)" does;
+   without it one App ID per app and per extension. Your team's identifier is appended; an App ID is reused when it
+   exists, new when not; app groups and Increased Memory Limit when needed; then a profile for each. If iOS refuses
+   the extensions on the app's profile, BariStore asks: an App ID for each, without extensions, or cancel.
 5. **Signing,** deepest bundle first: identifiers, Info.plists and profiles; each binary's 16 KB pages hashed into a
    CodeDirectory, with requirements, entitlements and a CMS signature made with your certificate's key; each
    bundle's `_CodeSignature/CodeResources`. A binary goes straight from the original IPA into the signed one as it
    is signed, so a big app needs little memory.
 6. **Packing:** changed files are compressed into the signed IPA; the others are copied over still compressed.
-7. **Installing:** AFC uploads it and installation_proxy installs it over the app that was there, so its data stays.
+7. **Installing:** AFC sends it to the device and installation_proxy installs it over the app that was there, so its data stays.
 8. **Afterwards:** SideStore, AltStore and StikDebug get the pairing file in their folder, and LiveContainer can get
    the certificate for its JIT-less mode.
 
@@ -199,7 +203,7 @@ A session stays open while BariStore runs and is checked before it is used again
 A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore refresh`, or the Shortcut):
 
 - An app signed with the certificate BariStore still has only needs new profiles: Apple makes them and misagent
-  installs them. Nothing is downloaded, signed or uploaded, and it takes seconds.
+  installs them. Nothing is downloaded, signed or sent, and it takes seconds.
 - An app whose App ID expired, or that is signed with another certificate, is signed and installed again over
   itself from the kept IPA (downloaded again if it was cleared). Its data stays.
 - Apps deleted on the device are forgotten.
@@ -278,8 +282,9 @@ over the pairing made by the earlier a-Shell pairing tool (`~/Documents/BariStor
 ## Free Apple ID limits
 
 Apple's, not BariStore's: apps last **7 days** (Refresh all renews them), **3** apps at a time (BariStore itself
-does not count; LiveContainer runs many apps inside one), **10** App IDs per 7 days (each app extension needs one;
-"Remove extensions" saves them). A paid developer account has none of these limits, and BariStore notices it.
+does not count; LiveContainer runs many apps inside one), **10** App IDs per 7 days (with Use main profile one per
+app; without it each extension needs one too). A paid developer account has none of these limits, and BariStore
+notices it.
 
 ## Tests
 

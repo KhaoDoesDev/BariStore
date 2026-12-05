@@ -124,11 +124,12 @@ class App:
             d = e.json()
             d["icon_url"] = e.shown_icon()
             d["ipa"] = os.path.isfile(e.ipa_path)
-            d["jit_auto"] = jit.choose(e.name, e.bundle_id, e.jit_requests, self.facts)
+            d["jit_auto"] = jit.choose(e.name, e.bundle_id, e.jit_requests, self.facts, read=e.jit_read)
             entries.append(d)
         with self.lock:
             i = self.i
-            return {"version": VERSION, "app_name": ashell.app_name(), "boot": boot_id(), "setup": dict(i["setup"]),
+            return {"version": VERSION, "app_name": ashell.app_name(), "languages": ashell.languages(),
+                    "boot": boot_id(), "setup": dict(i["setup"]),
                     "task": i["task"],
                     "question": i["question"], "pairing_code": i["pairing_code"],
                     "pairing_waiting": i["pairing_waiting"], "settings": state.settings(), "installed": entries,
@@ -332,8 +333,8 @@ class App:
                 code, attempt = value
                 with self.lock:
                     self.i["pairing_code"] = code
-                self.step("Type %s in Settings (it shows in the Picture in Picture too)"
-                          % ("the code" if attempt == 1 else "the new code"))
+                self.step("Type the code in Settings (it shows in the Picture in Picture too)" if attempt == 1
+                          else "Type the new code in Settings (it shows in the Picture in Picture too)")
             elif kind == "wrong":
                 with self.lock:
                     self.i["pairing_code"] = ""
@@ -478,7 +479,8 @@ class App:
         if e is None:
             raise TaskError("BariStore did not install this app.")
         with self.lock:
-            offered = any(v["source_url"] == e.origin and v["channel"] == channel
+            origin = self.origin(e)
+            offered = any(v["source_url"] == origin and v["channel"] == channel
                           for a in self.i["catalog"] if a["key"] == e.store_key for v in a["versions"])
         if not offered:
             raise TaskError("Its source does not offer that track.")
@@ -532,9 +534,11 @@ class App:
         if not url.startswith("https://"):
             raise TaskError("The address must start with https://")
         listed = store.sources()
-        if not any(s["url"] == url for s in listed):
-            listed.append({"url": url, "name": store.default_name(url) or url, "error": ""})
-            store.save_sources(listed)
+        same = store.listed_as(listed, url)
+        if same is not None:
+            raise TaskError("You have this source already: %s." % same["name"])
+        listed.append(store.source(url, store.default_name(url) or url))
+        store.save_sources(listed)
         self.refresh_catalog()
 
     def remove_source(self, url):
@@ -618,10 +622,12 @@ class App:
         started = time.monotonic()
         ipa_path = store.download(v, self.downloading())
         log("install: downloaded in %.1f s" % (time.monotonic() - started))
-        e = Installed(original_id=entry["bundle_id"], name=entry["name"], version=v["version"], source_url=v["url"],
+        e = Installed(original_id=entry["bundle_id"], name=v.get("app_name") or entry["name"], version=v["version"],
+                      source_url=v["url"],
                       ipa_path=ipa_path, icon_url=entry["icon"], store_key=entry["key"], origin=v["source_url"],
                       channel=v["channel"])
-        opts = install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, v.get("copy") or "")
+        opts = install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, v.get("copy") or "",
+                               opts.main_profile)
         reuse = replacing(e, reuse)
         done = self.sign_and_install(job, ipa_path, opts, reuse, e)
         return done + self.finish(job)
@@ -631,7 +637,7 @@ class App:
             raise TaskError("That file is not one BariStore received.")
 
     def install_local(self, path, opts, reuse):
-        """Installs an IPA the user picked (uploaded by the page into ipas/)."""
+        """Installs an IPA the user picked (sent by the page into ipas/)."""
         from . import icons
         self._received(path)
         info = bundle.peek(path)
@@ -643,6 +649,46 @@ class App:
         return done + self.finish(job)
 
     def sign_and_install(self, job, ipa, opts, reuse, entry):
+        """Signs and installs `ipa` as `entry`. When iOS refuses an app whose
+        extensions were signed with its profile (Use main profile), the user
+        picks another way (`main_profile_refused`), and the next try keeps
+        the App ID and the identifiers the refused one had."""
+        new = not entry.bundle_id
+        try:
+            return self._sign_and_install(job, ipa, opts, reuse, entry, new)
+        except services.ServiceError as e:
+            other = self.main_profile_refused(job, e, opts, entry)
+            if other is None:
+                raise
+            return self._sign_and_install(job, ipa, other, install.Reuse(), entry, new)
+
+    def main_profile_refused(self, job, error, opts, entry):
+        """How to install an app iOS refused with its extensions on its
+        profile, for what that can cause (their signature, entitlements,
+        identifiers or profile): an App ID for each extension, or without
+        them; None: the refusal stands (Cancel, no page to ask on, or a
+        refusal of another kind)."""
+        why = str(error)
+        extensions = [i for i in entry.ids.values() if i != entry.bundle_id]
+        if job.enterprise is not None or not opts.main_profile or not extensions or \
+                not why.startswith("install failed:") or \
+                not any(w in why.lower() for w in SIGNING_WORDS):
+            return None
+        log("install: iOS refused %s with its extensions on the main profile: %s" % (entry.name, why))
+        sh = job.shared[0]
+        more = sum(1 for i in extensions if not any(a.identifier == i for a in (sh.app_ids if sh else [])))
+        each = "An App ID for each extension (%d more)" % more if more else "An App ID for each extension"
+        without = "Install without extensions"
+        options = [each] + ([] if opts.remove_extensions else [without]) + ["Cancel"]
+        pick = self.ask("choice", "Main profile refused",
+                        "iOS refused %s with its extensions on the main profile." % entry.name, options)
+        if pick == each:
+            return install.Options(opts.remove_extensions, opts.increased_memory, opts.icon, opts.copy, False)
+        if pick == without:
+            return install.Options(True, opts.increased_memory, opts.icon, opts.copy)
+        return None
+
+    def _sign_and_install(self, job, ipa, opts, reuse, entry, new):
         previous = (entry.bundle_id, dict(entry.ids)) if entry.bundle_id else None
         moved = None
         if job.enterprise is not None:
@@ -664,10 +710,10 @@ class App:
         started = time.monotonic()
 
         def status(stage, pct):
-            self.progress("%s %d%%" % ("Uploading" if stage == "Uploading" else "Installing", pct), pct)
+            self.progress("%s %d%%" % ("Sending" if stage == "Sending" else "Installing", pct), pct)
 
         install.install_signed(job.session, prepared.path, entry, status)
-        log("install: uploaded and installed %d MB in %.1f s" % (prepared.size // 1000000,
+        log("install: sent and installed %d MB in %.1f s" % (prepared.size // 1000000,
                                                                  time.monotonic() - started))
         if moved:
             log("install: %s is %s now; %s, signed by another team, stays until it expires" % (
@@ -685,7 +731,7 @@ class App:
             self.i["app_ids"] = None
         # A new app and no other: the user has not trusted the Apple ID yet (one that replaced another
         # under its App ID keeps that one's trust).
-        first = previous is None and len(install.installed()) <= 1
+        first = new and len(install.installed()) <= 1
         job.first = job.first or first
         job.signed.append(entry.bundle_id)
         memory = " Apple did not add Increased Memory Limit to its profile." \
@@ -740,7 +786,7 @@ class App:
         """Asks Apple once for what every app needs; apps deleted on the device
         are forgotten (never installed again, their App IDs left to expire).
         Every app that can takes the quick refresh, all in one pass (new
-        profiles, nothing signed or uploaded); the others are signed and
+        profiles, nothing signed or sent); the others are signed and
         installed again, one after another, with what Apple already said."""
         job = self.job()
         if job.enterprise is not None:
@@ -855,16 +901,23 @@ class App:
             entry.ipa_path = store.download(v, self.downloading())
         return self.sign_and_install(job, entry.ipa_path, entry.signing_options(), install.Reuse(), entry)
 
+    def origin(self, e):
+        """The address of the source an installed app came from, as the list
+        has it now (one found to be another's is kept as that one's)."""
+        same = store.listed_as(self.i["sources"], e.origin) if e.origin else None
+        return same["url"] if same else e.origin
+
     def offer(self, e):
         """The catalog's offer for an installed app: the same app from the same
         source and channel (older records: the same download address)."""
         with self.lock:
+            origin = self.origin(e)
             for a in self.i["catalog"]:
                 if e.store_key:
                     if a["key"] != e.store_key:
                         continue
                     at = next((n for n, v in enumerate(a["versions"])
-                               if v["source_url"] == e.origin and v["channel"] == e.channel), None)
+                               if v["source_url"] == origin and v["channel"] == e.channel), None)
                 else:
                     if a["bundle_id"] != e.original_id:
                         continue
@@ -973,6 +1026,24 @@ class App:
         opened = ashell.open_url(url, lambda: self.hidden_at)
         log("open: %s %s" % (url.split("?")[0], "opened" if opened else "not opened"))
         return opened
+
+    def report(self, kind, title, text, logs):
+        """Options › Help › Report a problem or Request or suggestion: a new
+        GitHub issue with it, opened in the browser (`doctor.issue`). The
+        whole report is copied when the address holds less, or when the
+        browser did not open. (whether it opened, what to say)"""
+        from . import doctor
+        if not (title.strip() or text.strip()):
+            raise TaskError("Write what happened first." if kind == "bug" else "Write your request first.")
+        url, whole, cut = doctor.issue(self, kind, title, text, logs)
+        opened = self.open_app(url)
+        copied = (cut or not opened) and ashell.copy(whole)
+        if not opened:
+            return False, "GitHub did not open. %s" % (
+                "The report is copied: paste it in a new issue at github.com/barismd/BariStore/issues." if copied
+                else "Open a new issue at github.com/barismd/BariStore/issues.")
+        return True, "GitHub shows your report: check it and submit it there.%s" % (
+            " It was too long for GitHub's link: it is copied, paste it there." if copied else "")
 
     def give_certificate(self, cert):
         """LiveContainer's certificate import with the certificate BariStore
@@ -1211,7 +1282,7 @@ class App:
                         x.jit_requests, x.jit_read = found, True
                 install.save_installed(saved)
                 e.jit_requests = found
-        script = jit.choose(e.name, bundle_id, e.jit_requests, self.facts, chosen)
+        script = jit.choose(e.name, bundle_id, e.jit_requests, self.facts, chosen, e.jit_read)
         record = flow.load_record()
         return jit.enable(s, lambda: self._open_session(record), bundle_id, e.name, self.step, script)
 
@@ -1458,6 +1529,11 @@ def device_list(apps):
         out.append({"bundle_id": t("CFBundleIdentifier"), "name": t("CFBundleDisplayName") or t("CFBundleName"),
                     "version": t("CFBundleShortVersionString"), "signer": t("SignerIdentity")})
     return out
+
+
+# What installd says when it refuses an app for its signature, entitlements, identifiers, profile or extensions
+# (ApplicationVerificationFailed, MismatchedApplicationIdentifierEntitlement, …), in lower case.
+SIGNING_WORDS = ("verif", "entitlement", "identifier", "profile", "signature", "plugin", "extension", "appex")
 
 
 def replacing(entry, reuse):

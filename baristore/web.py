@@ -11,6 +11,7 @@ the page, which keeps polling, goes on by itself."""
 import json
 import os
 import pkgutil
+import re
 import socket
 import threading
 import time
@@ -141,6 +142,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, pkgutil.get_data(__package__, "page.html"), "text/html; charset=utf-8")
         if route == "/logo.png":
             return self._send(200, pkgutil.get_data(__package__, "logo.png"), "image/png", "private, max-age=604800")
+        if re.fullmatch(r"/lang/[a-z]{2}\.json", route):
+            # The page's texts in a language (page.html, useLanguage); the page asks again after an update.
+            try:
+                return self._send(200, pkgutil.get_data(__package__, route[1:]), "application/json; charset=utf-8")
+            except OSError:
+                return self._send(404)
         if route == "/icon":
             q = urllib.parse.parse_qs(query)
             url = (q.get("u") or [""])[0]
@@ -224,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     piece = b""
                 if not piece:
-                    failure = "The upload stopped before the end."
+                    failure = "Sending stopped before the end."
                     break
                 try:
                     f.write(piece)
@@ -356,7 +363,8 @@ def _reuse(app, r):
 
 
 def _options(r):
-    return install.Options(r.get("remove_extensions") is True, r.get("increased_memory") is True, _s(r, "icon"))
+    return install.Options(r.get("remove_extensions") is True, r.get("increased_memory") is True, _s(r, "icon"),
+                           main_profile=r.get("main_profile") is True)
 
 
 BUSY = "BariStore is busy with another task: try again once it ends."
@@ -537,6 +545,10 @@ def action(app, r, web):
         if name == "settings":
             state.save_settings(r.get("settings") if isinstance(r.get("settings"), dict) else {})
             return ok("saved")
+        if name == "report":
+            opened, message = app.report("bug" if _s(r, "kind") == "bug" else "idea", _s(r, "title"), _s(r, "text"),
+                                         r.get("logs") is True)
+            return {"ok": True, "opened": opened, "message": message}
         if name == "log":
             return ok(doctor.report(app, False))
         if name == "checks":

@@ -462,12 +462,17 @@ def has_txm(facts):
     return version >= (14.5 if m.group(1) == "iPad" else 14.2)
 
 
-def choose(name, bundle_id, requests, facts, chosen=None):
+def choose(name, bundle_id, requests, facts, chosen=None, read=True):
     """The script for an app: the user's (`chosen`), else StikDebug's choice:
     none without TXM, its lists by name, LiveContainer served; for apps it
-    does not list, what BariStore found in the app's code when it signed it
-    (`requests`, codesign.jit_requests), so that any app made to ask is
-    answered; else attach only. `facts` None (no connection yet): as with TXM."""
+    does not list (StikDebug runs no script for them), what BariStore found
+    in the app's code when it signed it (`requests`, codesign.jit_requests),
+    so that any app made to ask is answered. An app whose code asks nothing
+    is attached only: on TXM an app gets JIT memory only by asking, and kept
+    attached for nothing, every signal it takes (an emulator's fault
+    handlers) would go through the debugger. Code not read (`read` False):
+    universal.js, which answers either kind of request. `facts` None (no
+    connection yet): as with TXM."""
     if chosen in SCRIPTS:
         return chosen
     if facts is not None and not has_txm(facts):
@@ -477,6 +482,8 @@ def choose(name, bundle_id, requests, facts, chosen=None):
     for script, names in ASSIGNED:
         if _plain(name) in {_plain(n) for n in names}:
             return script
+    if not read:
+        return UNIVERSAL_JS
     for script in (UNIVERSAL_JS, LEGACY_JS):
         if script in requests:
             return script

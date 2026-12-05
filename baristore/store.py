@@ -5,9 +5,10 @@ offered by several sources keeps one entry with one version per source, so
 the user picks where it comes from. Only plain LiveContainer is recommended:
 the stores and LiveContainer + SideStore stay in the list.
 
-Shapes (as the page reads them): a source {url, name, error}; a version
-{source, source_url, channel, version, date, url, size, sha256, min_os,
-notes, warning}; an app {key, bundle_id, name, developer, subtitle,
+Shapes (as the page reads them): a source {url, name, error, identifier,
+also}; a version {source, source_url, channel, version, date, url, size,
+sha256, min_os, notes, warning, app_name (when its source names the app
+otherwise)}; an app {key, bundle_id, name, developer, subtitle,
 description, icon, tint, category, featured, recommended, screenshots,
 versions}."""
 
@@ -33,49 +34,93 @@ DEFAULT_SOURCES = [
     ("https://raw.githubusercontent.com/chachillie/Flycast-iOS/main/flycast-ios.json", "Flycast"),
     # Husk, AetherPS4, Utsuro, Henge… (the source Leviidev's README names).
     ("https://raw.githubusercontent.com/Leviidev/Husk/main/altsource.json", "Leviidev"),
+    # 1.3.4 (owner): the addresses their READMEs and site give.
+    ("https://ios.armsx2.net/apps.json", "ARMSX2"),
+    ("https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store.json", "Nuvio"),
+    ("https://github.com/luqmanfadlli/NuvioMobile-Enhanced/raw/refs/heads/enhanced/store.json", "Nuvio Enhanced"),
+    # Stremio's own source is for AltStore PAL (its apps are Apple's encrypted
+    # marketplace packages, which cannot be signed); this one serves Stremio's
+    # own IPA from dl.strem.io.
+    ("https://gorlev.github.io/stremio-altstore/stremio-ios.json", "Stremio"),
 ]
 
 
-def _source(url, name):
-    return {"url": url, "name": name, "error": ""}
+def source(url, name, identifier="", also=()):
+    return {"url": url, "name": name, "error": "", "identifier": identifier, "also": list(also)}
+
+
+def address(url):
+    """A source's address as compared: the same file under another spelling
+    (http or https, www., a trailing slash, the letters of a host or of a
+    GitHub owner and repository, GitHub's raw, blob and refs/heads forms of
+    one file) is the same source."""
+    u = url.strip()
+    scheme, sep, rest = u.partition("://")
+    if not sep:
+        rest = u
+    host, _, path = rest.partition("/")
+    host = host.lower().removeprefix("www.")
+    path, _, query = path.partition("?")
+    parts = [p for p in path.split("/") if p]
+    if host == "github.com" and len(parts) > 3 and parts[2] in ("raw", "blob"):
+        host, parts = "raw.githubusercontent.com", parts[:2] + parts[3:]
+        query = "" if query == "raw=true" else query
+    if host == "raw.githubusercontent.com" and len(parts) > 2:
+        parts[:2] = [parts[0].lower(), parts[1].lower()]
+        if parts[2:4] == ["refs", "heads"]:
+            del parts[2:4]
+    return host + "/" + "/".join(parts) + ("?" + query if query else "")
+
+
+def listed_as(listed, url):
+    """The source of `listed` that `url` is (its address, or one found to be
+    the same source: `also`), or None."""
+    a = address(url)
+    return next((s for s in listed if a == address(s["url"]) or any(a == address(u) for u in s["also"])), None)
 
 
 def sources():
     """The user's sources. A default source added in a later version joins an
     existing list once (`defaults-seen` records which were offered), so one
-    the user removed stays removed."""
+    the user removed stays removed; one the list has under another address
+    does not join."""
     try:
         with open(state.path("sources.json"), "rb") as f:
             raw = json.load(f)
-        listed = [_source(s["url"], s.get("name") or s["url"]) for s in raw
-                  if isinstance(s, dict) and isinstance(s.get("url"), str)]
+        listed = [source(s["url"], _text(s, "name") or s["url"], _text(s, "identifier"),
+                          [u for u in _list(s, "also") if isinstance(u, str)])
+                  for s in raw if isinstance(s, dict) and isinstance(s.get("url"), str)]
     except (OSError, ValueError, TypeError):
-        return [_source(u, n) for u, n in DEFAULT_SOURCES]
+        return [source(u, n) for u, n in DEFAULT_SOURCES]
     seen = state.read_text("defaults-seen").splitlines()
     new = [(u, n) for u, n in DEFAULT_SOURCES if u not in seen]
     if new:
         for u, n in new:
-            if not any(s["url"] == u for s in listed):
-                listed.append(_source(u, n))
+            if listed_as(listed, u) is None:
+                listed.append(source(u, n))
         save_sources(listed)
     return listed
 
 
 def suggested(listed):
     """Default sources the user's list does not have."""
-    return [_source(u, n) for u, n in DEFAULT_SOURCES if not any(s["url"] == u for s in listed)]
+    return [source(u, n) for u, n in DEFAULT_SOURCES if listed_as(listed, u) is None]
 
 
 def default_name(url):
-    return next((n for u, n in DEFAULT_SOURCES if u == url), None)
+    return next((n for u, n in DEFAULT_SOURCES if address(u) == address(url)), None)
 
 
 def save_sources(listed):
     """Errors are not kept: an error saved by an earlier run showed as soon as
     the page opened, before the new fetch had even started (owner, 1.1.0)."""
+    def saved(s):
+        d = {"url": s["url"], "name": s["name"]}
+        d.update({k: s[k] for k in ("identifier", "also") if s.get(k)})
+        return d
+
     try:
-        state.write_private(state.path("sources.json"),
-                            json.dumps([{"url": s["url"], "name": s["name"]} for s in listed], indent=2))
+        state.write_private(state.path("sources.json"), json.dumps([saved(s) for s in listed], indent=2))
         # A list saved by the user has seen every current default.
         state.write_private(state.path("defaults-seen"), "\n".join(u for u, _ in DEFAULT_SOURCES))
     except OSError:
@@ -348,14 +393,27 @@ def refresh():
     merged = {a["key"]: a for a in picked}
     if not any(a.get("featured") for a in merged.values()):
         merged.update({a["key"]: a for a in cached if a.get("featured")})
+    kept = []
     for s, doc in zip(listed, results):
         if isinstance(doc, dict):
             s["name"], apps = parse_source(doc, s)
-            s["error"] = ""
+            s["identifier"], s["error"] = _text(doc, "identifier"), ""
         else:
             log("store: %s: %s" % (s["url"], doc))
             s["error"] = doc
-            apps = [a for a in cached if any(v.get("source_url") == s["url"] for v in a.get("versions", []))]
+            # Its own versions only, in copies: another source's cached ones
+            # would keep that source's newer ones out, and two sources that
+            # did not answer can share an app.
+            apps = [dict(a, versions=[dict(v) for v in a["versions"] if v.get("source_url") == s["url"]])
+                    for a in cached if any(v.get("source_url") == s["url"] for v in a.get("versions", []))]
+        # One identifier is one source (AltStore adds a source once by it): a
+        # second address of it is kept as the first's (`also`), not listed.
+        same = next((k for k in kept if s["identifier"] and k["identifier"] == s["identifier"]), None)
+        if same is not None:
+            log("store: %s is %s (%s): left out" % (s["url"], same["url"], s["identifier"]))
+            same["also"] += [s["url"]] + s["also"]
+            continue
+        kept.append(s)
         for app in apps:
             existing = merged.get(app["key"])
             if existing is None:
@@ -364,10 +422,16 @@ def refresh():
                 for v in app["versions"]:
                     if not any(x["source_url"] == v["source_url"] and x["channel"] == v["channel"]
                                for x in existing["versions"]):
+                        # The name this source gives it, when it is another
+                        # (Nuvio Enhanced has Nuvio's bundle identifier).
+                        name = v.pop("app_name", None) or app["name"]
+                        if name and name != existing["name"]:
+                            v["app_name"] = name
                         existing["versions"].append(v)
                 for k in ("icon", "screenshots", "category"):
                     if not existing.get(k):
                         existing[k] = app.get(k)
+    listed = kept
     catalog = [merged[k] for k in sorted(merged)]
     try:
         state.write_private(state.path("catalog.json"), json.dumps(catalog))
@@ -399,7 +463,9 @@ def _le(b, at, n):
 def zip_directory(tail):
     """("found", at, size) or ("zip64", record offset) from the end of a zip
     file, or None."""
-    end = tail.rfind(b"PK\x05\x06", 0, max(len(tail) - 21, 0))
+    # The record is 22 bytes and a comment: its signature starts 22 or more
+    # bytes before the end.
+    end = tail.rfind(b"PK\x05\x06", 0, max(len(tail) - 18, 0))
     if end < 0:
         return None
     entries, size, at = _le(tail, end + 10, 2), _le(tail, end + 12, 4), _le(tail, end + 16, 4)
@@ -489,16 +555,36 @@ def file_sha256(path):
     return h.hexdigest()
 
 
+def whole_zip(path):
+    """Whether the file ends as a whole zip does: its end record there, and
+    its directory inside the file (a download cut short has neither)."""
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            if f.read(2) != b"PK":
+                return False
+            f.seek(max(size - 65558, 0))
+            found = zip_directory(f.read())
+    except OSError:
+        return False
+    if found is None:
+        return False
+    return found[1] < size if found[0] == "zip64" else found[1] + found[2] <= size
+
+
 def download(v, progress):
     """Downloads `v` into ~/.baristore/ipas/, reusing a complete earlier
-    copy; streamed to disk a mebibyte at a time, never whole in memory."""
+    copy; streamed to disk a mebibyte at a time, never whole in memory.
+    Whole when it has the length the server said (Content-Length), its
+    published SHA-256 if any, and the end of a zip. A source's `size` only
+    shows progress: some sources' are wrong (issue #23: 160000000 for an IPA
+    of 143420947 bytes, refused as "download incomplete" by 1.3.3)."""
     d = state.path("ipas")
     os.makedirs(d, exist_ok=True)
     path = cache_path(v)
-    if os.path.exists(path):
-        size_ok = not v["size"] or os.path.getsize(path) == v["size"]
-        if size_ok and (not v["sha256"] or file_sha256(path) == v["sha256"].lower()):
-            return path
+    # Only a checked download is ever put there.
+    if os.path.exists(path) and (not v["sha256"] or file_sha256(path) == v["sha256"].lower()) and whole_zip(path):
+        return path
     try:
         r = client().get(v["url"], timeout=1800)
     except http.HttpError as e:
@@ -506,9 +592,10 @@ def download(v, progress):
     if not r.ok:
         r.read()
         raise RuntimeError("download failed: HTTP %d" % r.status)
-    total = r.content_length() or v["size"]
+    length = r.content_length()
+    total = length or v["size"]
     partial = path[:-len(".ipa")] + ".part"
-    h, done, head = hashlib.sha256(), 0, b""
+    h, done = hashlib.sha256(), 0
     try:
         with open(partial, "wb", buffering=1 << 20) as f:
             while True:
@@ -518,18 +605,18 @@ def download(v, progress):
                     raise RuntimeError("download broke: %s" % e) from e
                 if not piece:
                     break
-                if len(head) < 2:
-                    head += piece[:2]
                 h.update(piece)
                 f.write(piece)
                 done += len(piece)
                 progress(done, total)
-        if v["size"] and done != v["size"]:
-            raise RuntimeError("download incomplete (%d of %d bytes)" % (done, v["size"]))
+        if length is not None and done != length:
+            raise RuntimeError("download incomplete (%d of %d bytes)" % (done, length))
         if v["sha256"] and h.hexdigest() != v["sha256"].lower():
             raise RuntimeError("the download does not match its published SHA-256")
-        if head[:2] != b"PK":
-            raise RuntimeError("the download is not an IPA")
+        if not whole_zip(partial):
+            raise RuntimeError("the download is not a whole IPA")
+        if v["size"] and done != v["size"]:
+            log("store: %s is %d bytes; its source says %d" % (v["url"], done, v["size"]))
     except BaseException:
         r.close()
         try:

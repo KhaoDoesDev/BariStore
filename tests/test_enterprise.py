@@ -49,7 +49,7 @@ class Enterprise(unittest.TestCase):
 
     def test_refused(self):
         other, _, _ = helpers.identity()
-        cases = [("wrong", profile(self.cert), "does not open"),
+        cases = [("wrong", profile(self.cert), "Wrong password for the .p12"),
                  ("secret", profile(other.leaf), "not made for this certificate"),
                  ("secret", profile(self.cert, ExpirationDate=datetime.datetime(2020, 1, 1)), "expired"),
                  ("secret", profile(self.cert, ProvisionsAllDevices=False, ProvisionedDevices=["other"]),

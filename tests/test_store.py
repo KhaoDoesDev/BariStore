@@ -1,13 +1,17 @@
 """main 1.2.3's own unit tests for what the a-Shell build shares with it:
 sources and the catalog, install's identifiers and LiveContainer's
-certificate URL, App ID labels, anisette claims, the developer portal, the
-log's trim, the second factor's menu, the HTTP client.
+certificate URL, Use main profile (one App ID for an app and its extensions,
+against a portal played here), App ID labels, anisette claims, the developer
+portal, the log's trim, the second factor's menu, the HTTP client.
 
     python3 -I tests/test_store.py"""
 
 import base64
+import datetime
 import io
+import json
 import os
+import plistlib
 import socket
 import subprocess
 import sys
@@ -22,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helpers  # noqa: E402
 from baristore import app as app_mod, crypto, http, install, log, store  # noqa: E402
 from baristore.apple import anisette, gsa, portal  # noqa: E402
+from baristore.device import services  # noqa: E402
 from baristore.sign import bundle, p12  # noqa: E402
 
 SRC = {"url": "https://s", "name": "S", "error": ""}
@@ -71,20 +76,25 @@ class Store(unittest.TestCase):
         self.assertEqual(apps[2]["category"], "games")
 
     def test_reads_the_zip_directory(self):
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w") as z:
-            for name in ("Payload/A.app/Info.plist", "Payload/A.app/A", "Payload/A.app/PlugIns/W.appex/Info.plist",
-                         "Payload/A.app/PlugIns/W.appex/W", "Payload/A.app/Frameworks/F.framework/Info.plist",
-                         "Payload/A.app/Watch/B.app/Info.plist"):
-                z.writestr(name, b"x")
-            z.comment = b"a comment"
-        data = out.getvalue()
-        found = store.zip_directory(data)
-        self.assertIsNotNone(found)
-        at, size = found[-2], found[-1]
-        names = store.directory_names(data[at:at + size])
-        self.assertEqual(len(names), 6)
-        self.assertEqual(bundle.extension_counts(names), (2, 1))
+        # With a comment and without one (most IPAs: 1.3.3 found no end
+        # record then, so the install sheet could not count extensions).
+        for comment in (b"a comment", b""):
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w") as z:
+                for name in ("Payload/A.app/Info.plist", "Payload/A.app/A", "Payload/A.app/PlugIns/W.appex/Info.plist",
+                             "Payload/A.app/PlugIns/W.appex/W", "Payload/A.app/Frameworks/F.framework/Info.plist",
+                             "Payload/A.app/Watch/B.app/Info.plist"):
+                    z.writestr(name, b"x")
+                z.comment = comment
+            data = out.getvalue()
+            found = store.zip_directory(data)
+            self.assertIsNotNone(found)
+            at, size = found[-2], found[-1]
+            names = store.directory_names(data[at:at + size])
+            self.assertEqual(len(names), 6)
+            self.assertEqual(bundle.extension_counts(names), (2, 1))
+            if not comment:
+                self.assertIsNone(store.zip_directory(data[:-1]))
 
     def test_a_lost_connection_is_tried_again(self):
         listener = socket.create_server(("127.0.0.1", 0))
@@ -113,6 +123,56 @@ class Store(unittest.TestCase):
         with self.assertRaises(http.HttpError) as e:
             store.get(http.Client(timeout=10), "http://127.0.0.1:%d/" % closed, "application/json")
         self.assertIn("refused", str(e.exception))
+
+    def test_downloads_are_checked_by_what_the_server_sent(self):
+        """Issue #23: a source's `size` (160000000) was not the IPA's: it only
+        shows progress. Content-Length, the SHA-256 and the zip's end decide."""
+        import hashlib
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("Payload/A.app/Info.plist", b"x" * 5000)
+        ipa = buf.getvalue()
+        listener = socket.create_server(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = listener.accept()
+                except OSError:
+                    return
+                with conn:
+                    path = conn.recv(4096).split(b" ")[1]
+                    if path == b"/short.ipa":       # says more than it sends, then closes
+                        conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(ipa) + ipa[:3000])
+                    elif path == b"/cut.ipa":       # no length: only the zip's end tells
+                        conn.sendall(b"HTTP/1.0 200 OK\r\n\r\n" + ipa[:3000])
+                    else:
+                        conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n"
+                                     % len(ipa) + ipa)
+
+        threading.Thread(target=serve, daemon=True).start()
+        old = store._client
+        store._client = http.Client(timeout=10, fresh=True)
+        try:
+            v = lambda name, **kw: {"url": "http://127.0.0.1:%d/%s" % (port, name), "version": "1", "date": name,
+                                    "size": kw.get("size", 0), "sha256": kw.get("sha256", "")}
+            seen = []
+            path = store.download(v("a.ipa", size=160000000), lambda done, total: seen.append(total))
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), ipa)
+            self.assertEqual(seen[-1], len(ipa))
+            self.assertEqual(store.download(v("a.ipa", size=160000000), None), path)     # the checked copy again
+            good = hashlib.sha256(ipa).hexdigest()
+            self.assertTrue(store.download(v("b.ipa", sha256=good.upper()), lambda d, t: None))
+            for name, words, kw in (("short.ipa", "incomplete", {}), ("cut.ipa", "not a whole IPA", {}),
+                                    ("c.ipa", "SHA-256", {"sha256": "00" * 32})):
+                with self.assertRaisesRegex(RuntimeError, words):
+                    store.download(v(name, **kw), lambda d, t: None)
+                self.assertFalse(os.path.exists(store.cache_path(v(name, **kw))))
+        finally:
+            store._client = old
+            listener.close()
 
     def test_livecontainer_copies_in_the_picks(self):
         rel = {"tag_name": "3.8.0", "draft": False, "prerelease": False, "body": "", "name": "3.8.0",
@@ -144,6 +204,118 @@ class Store(unittest.TestCase):
         self.assertTrue(store.is_unusable({"name": "0.6.4 (DO NOT USE)", "body": ""}))
         self.assertFalse(store.stable_tag("0.7.0-alpha"))
         self.assertTrue(store.stable_tag("3.8.0"))
+
+
+class Sources(unittest.TestCase):
+    def tearDown(self):
+        for name in ("sources.json", "defaults-seen", "catalog.json"):
+            try:
+                os.remove(store.state.path(name))
+            except OSError:
+                pass
+
+    def test_one_file_under_other_addresses(self):
+        raw = "raw.githubusercontent.com/luqmanfadlli/nuviomobile-enhanced/enhanced/store.json"
+        for url in ("https://github.com/luqmanfadlli/NuvioMobile-Enhanced/raw/refs/heads/enhanced/store.json",
+                    "https://raw.githubusercontent.com/luqmanfadlli/NuvioMobile-Enhanced/refs/heads/enhanced/store.json",
+                    "https://raw.githubusercontent.com/LuqmanFadlli/NuvioMobile-Enhanced/enhanced/store.json/",
+                    "https://github.com/luqmanfadlli/NuvioMobile-Enhanced/blob/enhanced/store.json?raw=true",
+                    " http://raw.githubusercontent.com/luqmanfadlli/NuvioMobile-Enhanced/enhanced/store.json"):
+            self.assertEqual(store.address(url), raw, url)
+        self.assertEqual(store.address("https://WWW.Example.com/Apps.json/"), "example.com/Apps.json")
+        self.assertNotEqual(store.address("https://example.com/apps.json"), store.address("https://example.com/Apps.json"))
+        self.assertNotEqual(store.address("https://example.com/a.json?v=1"), store.address("https://example.com/a.json"))
+
+    def test_new_defaults_join_once_and_never_twice(self):
+        old = [u for u, _ in store.DEFAULT_SOURCES[:8]]
+        mine = [{"url": u, "name": n} for u, n in store.DEFAULT_SOURCES[:8]] + [
+            {"url": "http://ios.armsx2.net/apps.json/", "name": "ARMSX2 iOS"},
+            {"url": "https://raw.githubusercontent.com/luqmanfadlli/NuvioMobile-Enhanced/enhanced/store.json",
+             "name": "Nuvio Enhanced (Unofficial)"}]
+        store.state.write_private(store.state.path("sources.json"), json.dumps(mine))
+        store.state.write_private(store.state.path("defaults-seen"), "\n".join(old))
+        listed = store.sources()
+        self.assertEqual([s["url"] for s in listed], [s["url"] for s in mine] + [
+            "https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store.json",
+            "https://gorlev.github.io/stremio-altstore/stremio-ios.json"])
+        self.assertEqual(store.suggested(listed), [])
+        self.assertEqual(store.default_name("https://ios.armsx2.net/apps.json/"), "ARMSX2")
+        # Removed, it stays removed, and is suggested.
+        store.save_sources([s for s in listed if "stremio" not in s["url"]])
+        listed = store.sources()
+        self.assertFalse(any("stremio" in s["url"] for s in listed))
+        self.assertEqual([s["name"] for s in store.suggested(listed)], ["Stremio"])
+
+    def test_one_identifier_is_one_source(self):
+        docs = {
+            "https://a.example/one.json": {"name": "One", "identifier": "com.one.source", "apps": [
+                {"bundleIdentifier": "com.nuvio.media", "name": "Nuvio", "downloadURL": "https://a.example/n.ipa",
+                 "version": "1"}]},
+            "https://mirror.example/one.json": {"name": "One mirror", "identifier": "com.one.source", "apps": [
+                {"bundleIdentifier": "com.nuvio.media", "name": "Nuvio", "downloadURL": "https://m.example/n.ipa",
+                 "version": "1"}]},
+            "https://b.example/two.json": {"name": "Two", "apps": [
+                {"bundleIdentifier": "com.nuvio.media", "name": "Nuvio Enhanced",
+                 "downloadURL": "https://b.example/e.ipa", "version": "2"}]},
+        }
+
+        class R:
+            ok, status = True, 200
+
+            def __init__(self, doc):
+                self.doc = doc
+
+            def json(self):
+                return self.doc
+
+        saved = store.get, store.picks
+        store.get, store.picks = (lambda c, url, accept: R(docs[url])), (lambda c: [])
+        try:
+            store.save_sources([store.source(u, u) for u in docs])
+            catalog, listed = store.refresh()
+        finally:
+            store.get, store.picks = saved
+        self.assertEqual([s["url"] for s in listed], ["https://a.example/one.json", "https://b.example/two.json"])
+        self.assertEqual(listed[0]["also"], ["https://mirror.example/one.json"])
+        self.assertEqual([(v["source"], v.get("app_name")) for v in catalog[0]["versions"]],
+                         [("One", None), ("Two", "Nuvio Enhanced")])
+        again = store.sources()
+        self.assertEqual(store.listed_as(again, "https://mirror.example/one.json/")["url"], "https://a.example/one.json")
+        self.assertEqual(again[0]["identifier"], "com.one.source")
+
+    def test_sources_that_do_not_answer_keep_their_cached_versions(self):
+        def version(src, number):
+            return {"source": src, "source_url": "https://%s.example/s.json" % src, "channel": "", "version": number,
+                    "date": "", "url": "https://%s.example/%s.ipa" % (src, number), "size": 0, "sha256": "",
+                    "min_os": "", "notes": "", "warning": ""}
+
+        cached = [{"key": "com.x", "bundle_id": "com.x", "name": "X",
+                   "versions": [version("a", "1"), version("b", "1"), version("c", "1")]}]
+        store.state.write_private(store.state.path("catalog.json"), json.dumps(cached))
+
+        class R:
+            ok, status = True, 200
+
+            def json(self):
+                return {"name": "c", "apps": [{"bundleIdentifier": "com.x", "name": "X", "version": "2",
+                                               "downloadURL": "https://c.example/2.ipa"}]}
+
+        def get(c, url, accept):
+            if not url.startswith("https://c."):
+                raise http.HttpError("timed out")
+            return R()
+
+        saved = store.get, store.picks
+        store.get, store.picks = get, (lambda c: [])
+        try:
+            store.save_sources([store.source("https://%s.example/s.json" % n, n) for n in "abc"])
+            catalog, listed = store.refresh()
+        finally:
+            store.get, store.picks = saved
+        # Both that did not answer keep theirs; the one that did has only its new one.
+        self.assertEqual(sorted((v["source"], v["version"]) for v in catalog[0]["versions"]),
+                         [("a", "1"), ("b", "1"), ("c", "2")])
+        self.assertTrue(listed[0]["error"] and listed[1]["error"] and not listed[2]["error"])
 
 
 class Install(unittest.TestCase):
@@ -194,6 +366,16 @@ class Install(unittest.TestCase):
             with self.assertRaises(install.InstallError, msg=bad):
                 install.custom_identifier(bad, "T1")
 
+    def test_app_id_names(self):
+        name = lambda main, ident=None: install.app_id_name("com.a.b", main, ident or main, "Delta", "T1")
+        self.assertEqual(name("com.a.b.T1"), "Delta")
+        self.assertEqual(name("com.a.b3.T1"), "Delta")
+        self.assertEqual(name("com.a.b.T1", "com.a.b.T1.widget"), "Delta")
+        self.assertEqual(name("com.me.x.T1"), "XC com me x")
+        self.assertEqual(name("com.a.bc.T1"), "XC com a bc")
+        self.assertEqual(name("com.me.x.T1", "com.me.x.T1.widget"), "XC com me x widget")
+        self.assertEqual(portal.clean_name(name("com.me-1.x.T1")), "XC com me 1 x")
+
     def test_copies_share_livecontainers_group(self):
         install.save_installed([])
         with self.assertRaises(install.InstallError):
@@ -221,6 +403,181 @@ class Install(unittest.TestCase):
         self.assertTrue(not install.reads_pairing_file(install.LIVECONTAINER)
                         and install.reads_pairing_file(install.LIVECONTAINER_SIDESTORE))
 
+
+class FakePortal:
+    """The developer portal's answers an install needs: App IDs it adds and
+    each one's profile, with Increased Memory Limit once asked for."""
+
+    def __init__(self, cert):
+        self.cert, self.added, self.profiles, self.memory = cert, [], [], set()
+
+    def add_app_id(self, team, identifier, name):
+        self.added.append(identifier)
+        return portal.AppId("id-" + identifier, identifier, name, {}, int(time.time()) + 7 * 86400)
+
+    def add_increased_memory(self, team, app):
+        self.memory.add(app.identifier)
+
+    def profile(self, team, app):
+        self.profiles.append(app.identifier)
+        ents = {"application-identifier": "%s.%s" % (team, app.identifier), "keychain-access-groups": [team + ".*"],
+                "get-task-allow": True, "com.apple.developer.team-identifier": team}
+        if app.identifier in self.memory:
+            ents[install.INCREASED_MEMORY] = True
+        d = {"AppIDName": app.name, "Entitlements": ents, "DeveloperCertificates": [self.cert],
+             "ExpirationDate": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=7)}
+        return b"\x30\x80" + plistlib.dumps(d) + b"\x00\x00"
+
+
+class MainProfile(unittest.TestCase):
+    """Use main profile (issues 26-28; SideStore's "Keep App Extensions (Use
+    Main Profile)", AltSign's signing): the app's App ID alone is registered,
+    and its profile signs every extension, each under its identifier, with
+    the app's application-identifier."""
+    TEAM = "TEAMID1234"
+    MAIN, WIDGET, SHARE = "Payload/A.app", "Payload/A.app/PlugIns/W.appex", "Payload/A.app/PlugIns/S.appex"
+
+    @classmethod
+    def setUpClass(cls):
+        ident, _, _ = helpers.identity()
+        cls.cert = type("Cert", (), {"der": ident.leaf, "key": ident.key, "serial": "5E21A1", "machine_id": ""})()
+        info = lambda id_, exe: plistlib.dumps({"CFBundleIdentifier": id_, "CFBundleExecutable": exe,
+                                                "CFBundleShortVersionString": "1.0"})
+        cls.ipa = os.path.join(helpers.scratch("main-profile"), "a.ipa")
+        helpers.make_ipa(cls.ipa, [(cls.MAIN + "/Info.plist", info("com.a", "A"), 0o644),
+                                   (cls.MAIN + "/A", helpers.macho(0x8000), 0o755),
+                                   (cls.WIDGET + "/Info.plist", info("com.a.widget", "W"), 0o644),
+                                   (cls.WIDGET + "/W", helpers.macho(0x8000), 0o755),
+                                   (cls.SHARE + "/Info.plist", info("com.a.share", "S"), 0o644),
+                                   (cls.SHARE + "/S", helpers.macho(0x8000), 0o755)])
+
+    def setUp(self):
+        self.portal = FakePortal(self.cert.der)
+        saved = install.portal_mod.Portal, install.chain_for
+        install.portal_mod.Portal = lambda gs, account: self.portal
+        install.chain_for = lambda leaf_info: []   # a self-signed certificate: no Apple chain
+        self.addCleanup(lambda: (setattr(install.portal_mod, "Portal", saved[0]),
+                                 setattr(install, "chain_for", saved[1])))
+
+    def sign(self, opts, existing=(), on_device=(), previous=None, reuse=None):
+        team = portal.Team(self.TEAM, "Team", "Individual", True)
+        ctx = install.Context(None, None, team, "UDID", "Device", None, lambda *a: "Cancel", reuse, previous)
+        holder = [install.Shared(self.cert, list(existing), list(on_device))]
+        return install.prepare_and_sign(ctx, holder, self.ipa, opts, lambda s: None, lambda s, p: None)
+
+    def test_one_app_id_signs_the_extensions(self):
+        prepared = self.sign(install.Options(increased_memory=True, main_profile=True))
+        main = "com.a." + self.TEAM
+        self.assertEqual((self.portal.added, self.portal.profiles), ([main], [main]))
+        self.assertEqual(prepared.ids, {self.MAIN: main, self.WIDGET: main + ".widget", self.SHARE: main + ".share"})
+        self.assertTrue(prepared.increased_memory)
+        with zipfile.ZipFile(prepared.path) as z:
+            profile = z.read(self.MAIN + "/embedded.mobileprovision")
+            for d, exe, ident in ((self.MAIN, "A", main), (self.WIDGET, "W", main + ".widget"),
+                                  (self.SHARE, "S", main + ".share")):
+                self.assertEqual(z.read(d + "/embedded.mobileprovision"), profile, d)
+                self.assertEqual(plistlib.loads(z.read(d + "/Info.plist"))["CFBundleIdentifier"], ident)
+                ents = plistlib.loads(helpers.blob_at(z.read(d + "/" + exe), 5)[8:])
+                self.assertEqual(ents["application-identifier"], "%s.%s" % (self.TEAM, main), d)
+                self.assertEqual(ents["com.apple.developer.team-identifier"], self.TEAM)
+                # Increased Memory Limit is the app's: its extensions do not ask for it.
+                self.assertEqual(install.INCREASED_MEMORY in ents, d == self.MAIN, d)
+
+    def test_an_app_id_for_each_without_it(self):
+        prepared = self.sign(install.Options())
+        main = "com.a." + self.TEAM
+        self.assertEqual(sorted(self.portal.added), sorted([main, main + ".widget", main + ".share"]))
+        with zipfile.ZipFile(prepared.path) as z:
+            ents = plistlib.loads(helpers.blob_at(z.read(self.WIDGET + "/W"), 5)[8:])
+        self.assertEqual(ents["application-identifier"], "%s.%s.widget" % (self.TEAM, main))
+
+    def test_a_free_team_with_one_app_id_left(self):
+        nine = [portal.AppId("x%d" % n, "com.x%d.%s" % (n, self.TEAM), "X", {}, 1) for n in range(9)]
+        apps = [a.identifier for a in nine]
+        with self.assertRaises(install.InstallError) as e:
+            self.sign(install.Options(), nine, apps)
+        self.assertIn("this app needs 3, 1 of 10 are left", str(e.exception))
+        self.assertTrue(str(e.exception).endswith(" Use main profile needs only one."))
+        self.assertEqual(self.sign(install.Options(main_profile=True), nine, apps).main_id, "com.a." + self.TEAM)
+        # A reused App ID: the extensions go under it, on its profile.
+        free = portal.AppId("old", "com.old." + self.TEAM, "Old", {}, 1)
+        prepared = self.sign(install.Options(main_profile=True), [free], reuse=install.Reuse(free.identifier))
+        self.assertEqual(prepared.ids[self.WIDGET], free.identifier + ".widget")
+        self.assertEqual(self.portal.profiles[-1], free.identifier)
+        self.assertNotIn(free.identifier + ".widget", self.portal.added)
+
+    def test_kept_and_refreshed_with_the_one_profile(self):
+        o = install.Options.of(install.Options(main_profile=True).json())
+        self.assertTrue(o.main_profile)
+        self.assertFalse(install.Options.of({"remove_extensions": False}).main_profile, "installed before 1.3.4")
+        main = "com.a." + self.TEAM
+        e = install.Installed(bundle_id=main, team=self.TEAM, cert_serial=self.cert.serial, options=o,
+                              ids={self.MAIN: main, self.WIDGET: main + ".widget"})
+        self.assertTrue(e.signing_options().main_profile)
+        sent = []
+        saved = services.install_profile
+        services.install_profile = lambda session, profile: sent.append(profile)
+        self.addCleanup(setattr, services, "install_profile", saved)
+        sh = install.Shared(self.cert, [portal.AppId("id", main, "A", {}, 1)], [main])
+        out = install.refresh_profiles(self.portal, self.TEAM, None, [e], sh, lambda s: None)
+        self.assertEqual(out[0][0], "ok")
+        self.assertEqual((self.portal.profiles, len(sent)), ([main], 1))
+        # Without it each extension's App ID is wanted: one gone needs the full refresh.
+        e.options = install.Options()
+        self.assertEqual(install.refresh_profiles(self.portal, self.TEAM, None, [e], sh, lambda s: None)[0][0], "full")
+
+    def test_asked_when_ios_refuses_it(self):
+        main = "com.a." + self.TEAM
+        entry = install.Installed(name="A", bundle_id=main, ids={self.MAIN: main, self.WIDGET: main + ".widget"})
+        job = type("Job", (), {"enterprise": None, "shared": [install.Shared(self.cert, [], [])]})()
+        asked = []
+
+        def store(answer):
+            def ask(kind, title, message, options):
+                asked.append((title, message, options))
+                return answer(options)
+            return type("Store", (), {"ask": staticmethod(ask)})()
+
+        refused = services.ServiceError("install failed: ApplicationVerificationFailed Failed to verify code "
+                                        "signature of A.app/PlugIns/W.appex : 0xe8008016 (The executable was "
+                                        "signed with invalid entitlements.)")
+        mp = install.Options(increased_memory=True, main_profile=True)
+        decide = lambda answer, error=refused, opts=mp: app_mod.App.main_profile_refused(
+            store(answer), job, error, opts, entry)
+        each = decide(lambda o: o[0])
+        self.assertEqual(asked[-1], ("Main profile refused", "iOS refused A with its extensions on the main profile.",
+                                     ["An App ID for each extension (1 more)", "Install without extensions",
+                                      "Cancel"]))
+        self.assertEqual((each.main_profile, each.remove_extensions, each.increased_memory), (False, False, True))
+        bare = decide(lambda o: o[1])
+        self.assertEqual((bare.main_profile, bare.remove_extensions), (False, True))
+        self.assertIsNone(decide(lambda o: None), "no page: the refusal stands")
+        self.assertIsNone(decide(lambda o: "Cancel"))
+        n = len(asked)
+        # Not asked: a refusal of another kind, an upload that failed, no main profile.
+        self.assertIsNone(decide(lambda o: o[0], services.ServiceError("install failed: APIInternalError Failed to "
+                                                                       "unarchive journal entry data")))
+        self.assertIsNone(decide(lambda o: o[0], services.ServiceError("afc: write failed")))
+        self.assertIsNone(decide(lambda o: o[0], refused, install.Options(main_profile=False)))
+        self.assertEqual(len(asked), n)
+
+        # The next try keeps the App ID and identifiers of the refused one, and a new app stays new.
+        tries = []
+
+        def attempt(job_, ipa, opts, reuse, e, new):
+            tries.append((opts.main_profile, e.bundle_id, new))
+            if len(tries) == 1:
+                e.bundle_id, e.ids = main, {self.MAIN: main, self.WIDGET: main + ".widget"}
+                raise refused
+            return "A is installed."
+
+        fresh = install.Installed(name="A")
+        me = type("Store", (), {"_sign_and_install": staticmethod(attempt), "main_profile_refused": staticmethod(
+            lambda job_, error, opts, e: app_mod.App.main_profile_refused(store(lambda o: o[0]), job_, error, opts,
+                                                                          e))})()
+        self.assertEqual(app_mod.App.sign_and_install(me, job, self.ipa, mp, install.Reuse(), fresh),
+                         "A is installed.")
+        self.assertEqual(tries, [(True, "", True), (False, main, True)])
 
 class _NoSideStore:
     """An IPA without SideStore's framework, for group_for."""
