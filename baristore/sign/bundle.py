@@ -151,7 +151,7 @@ def jit_requests(path):
     """The kinds of JIT request in the code of the app an IPA holds
     (codesign.jit_requests over its executable's __TEXT, read a piece at a
     time), for an app signed before BariStore looked (1.3.2 and older); a fat
-    executable's first slice."""
+    executable's first 64-bit slice (its 32-bit ones are not signed)."""
     found = set()
     with archive(path) as z:
         info_name = _main_info_name(z.namelist())
@@ -165,12 +165,19 @@ def jit_requests(path):
             raise BundleError("The app's executable is missing.")
         with z.open(member) as f:
             first, length = codesign.read_exact(f, 4), member.file_size
-            if first in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
-                fat = first + codesign.read_exact(f, 4 + 20)
-                if len(fat) < 28:
-                    raise BundleError("The app's executable is cut short.")
-                at, length = struct.unpack_from(">II", fat, 16)
-                codesign.read_exact(f, at - 28)
+            if first == b"\xca\xfe\xba\xbe":
+                fat = first + codesign.read_exact(f, 4)
+                count = struct.unpack_from(">I", fat, 4)[0] if len(fat) == 8 else 0
+                fat += codesign.read_exact(f, 20 * min(count, 16))
+                try:
+                    wide = [s for s in codesign.fat_slices(fat)
+                            if s[0] & codesign.CPU_ARCH_ABI64 and s[2] >= len(fat)]
+                except codesign.SignError:
+                    wide = []
+                if not wide:
+                    raise BundleError("The app's executable has no 64-bit code.")
+                at, length = wide[0][2], wide[0][3]
+                codesign.read_exact(f, at - len(fat))
                 first = codesign.read_exact(f, 4)
             head = codesign.read_head(f, length, first)
             try:

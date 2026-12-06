@@ -1,7 +1,8 @@
 """a-Shell mini, whose Python has no Pillow: png.py decodes every filter and
 colour type as Pillow does, makes the icon files signing needs, and icons.py
 falls back on it (Pillow hidden): Apple's CgBI icons made plain, screenshots
-kept as they are, the user's icon checked and sized into the app.
+kept as they are until the page gives a smaller copy back, the user's icon
+checked and sized into the app.
 
     python3 -I tests/test_png.py"""
 
@@ -132,6 +133,34 @@ class WithoutPillow(unittest.TestCase):
         back = Image.open(io.BytesIO(made))
         self.assertEqual(back.convert("RGBA").tobytes(), icon.tobytes())
         self.assertEqual(icons.shrink(b"\x89PNG\r\n\x1a\n\0\0\0\x0dCgBIbroken", icons.ICON), ("unreadable", None))
+
+    def test_the_pages_smaller_copy(self):
+        """1.3.5-alpha.1: pictures BariStore cannot shrink are shrunk by the page, which gives them back: kept in
+        place of the big one once each is a PNG or JPEG that fits, never in place of one that fits already."""
+        for kind, img in (("PNG", pattern(1024, 1024, "RGBA")), ("JPEG", pattern(1290, 2796, "RGB")),
+                          ("JPEG", Image.new("RGB", (300, 500)))):
+            self.assertEqual(icons.dimensions(saved(img, kind)), img.size)
+        progressive = io.BytesIO()
+        Image.new("RGB", (640, 480)).save(progressive, "JPEG", progressive=True)
+        self.assertEqual(icons.dimensions(progressive.getvalue()), (640, 480))
+        self.assertIsNone(icons.dimensions(b"<svg></svg>"))
+        url, shot = "https://example.com/shot.png", saved(pattern(1290, 2796, "RGB"))
+        path = icons._path(url, 1100)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(shot)
+        self.assertEqual(icons.get(None, url, 1100), shot)
+        self.assertFalse(icons.fits(shot, 1100))
+        for refused in (saved(pattern(600, 1200, "RGB"), "JPEG"), b"not a picture", b"<svg/>"):
+            with self.assertRaises(ValueError):
+                icons.keep_small(url, 1100, refused)
+        small = saved(pattern(508, 1100, "RGB"), "JPEG")
+        icons.keep_small(url, 1100, small)
+        self.assertEqual(icons.get(None, url, 1100), small)
+        with self.assertRaises(ValueError):
+            icons.keep_small(url, 1100, saved(pattern(400, 900, "RGB"), "JPEG"))
+        with self.assertRaises(ValueError):
+            icons.keep_small("https://example.com/never-served.png", 1100, small)
 
     def test_the_users_icon(self):
         # What the page sends: a square PNG drawn on white, 512 px.

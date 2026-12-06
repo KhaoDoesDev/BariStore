@@ -67,7 +67,10 @@ alabilmeli"):
   Its Python is python-stdlib + python-mini with the `cryptography`
   bindings, but no Pillow (only full a-Shell embeds `Python-PIL` and
   python-full). Without Pillow (`icons.Image is None`): pictures are kept as
-  they are (screenshots too), CgBI icons are made plain (`icons.plain`), and
+  they are, and the page shrinks one bigger than its size the first time it
+  shows it and gives the small copy back (`icons.keep_small`; 1.3.5-alpha.1:
+  a source's 1024 px icons and 1290×2796 screenshots, decoded whole, made
+  the page lag and the store crash), CgBI icons are made plain (`icons.plain`), and
   the user's icon is checked, sized and written by `png.py` (the page sends
   it as a PNG); signing an app with a custom icon works the same. The page
   and messages name the app as the device does (`ashell.app_name()`, the
@@ -248,7 +251,9 @@ alabilmeli"):
   knob springs across, a choice's dot pops, a sheet rises from the bottom
   edge over a dim that fades on its own, and glides to a new height when
   its content changes; a toast pops in and out. Reduce Motion makes all of
-  it instant.
+  it instant. A sheet's own pages keep its height (owner, 1.3.5-alpha.1: a
+  source of one app was very slow, Team Picks was not: the blurred sheet
+  glided 808→291→808 px at every step between Sources and a short source).
 - Pairing and Install to LiveContainer, which wait for another app, have
   Cancel (owner, alpha.3: Pair again tapped by mistake could not be left).
 - LiveContainer2 and LiveContainer3 are in the store (owner, alpha.4:
@@ -353,7 +358,10 @@ alabilmeli"):
   or of a GitHub owner and repository, GitHub's raw, blob and refs/heads
   forms), one AltSource `identifier` is one source (a second address is kept
   in its `also`), a default joins only when the list has it under no
-  address, and adding one the list has says so.
+  address, and adding one the list has says so. A source's apps come 30 at
+  a time as it is scrolled, as Featured's (1.3.5-alpha.1, a user: a big
+  source lagged and crashed the store; 795 rows drawn at once took 1.26 s
+  and 300 ms a frame).
 
 ## From rootshell's 1.2.x (ported) and what stayed rootshell's
 
@@ -520,6 +528,37 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.3.5 (1.3.5-alpha.1 on the test branch) was tried by the owner on their
+device and released to main as verified (2026-12-06: "1.3.5 alpha.1'i
+yayınla main'e ... verified"). What came from other users' devices (the fat
+dylibs, a big source, en2) is as each item says. The LiveContainer work that
+followed it on the test branch goes on as 1.4.0-alpha.
+
+Changed in 1.3.5-alpha.1 (2026-12-05: issues 29-31, a user's message about
+big sources, the owner seeing one-app sources lag):
+
+- Issue 31: "this IPA contains a 32-bit binary" for WeChat's
+  libsubstrate.dylib, a fat binary with an armv7 slice beside its arm64 one.
+  SideStore installs it. Now a fat binary's 32-bit slices are left out (as
+  `lipo -remove` does); an IPA with no 64-bit code is still refused.
+  Checked with a fat dylib LLVM built. Issue 32 (YouTube's
+  libundirect.dylib with armv7 and armv7s slices, on 1.3.4) is the same.
+- The sources' lag: the three causes above (the rows in batches, a sheet's
+  pages keeping its height, pictures shrunk without Pillow); checked in
+  Chromium.
+- Issue 29 (Refresh all from a Shortcut fails, "fetching the App ID takes
+  too long", asked for a delay): not reproduced, and nothing in the refresh
+  waits on time; each request has its own timeout (20-60 s). The delay asked
+  for is the Shortcut's Wait (3 seconds; more if the network is slow), and
+  "Open the app: Yes" gives a slow network the time the extension may not
+  have. No change; the log of a failed run would show the step.
+- Issue 30 (a-Shell mini, iPhone14,5, Wi-Fi on en2: pair-verify ok at
+  10.7.0.1:49152 each time, then every tunnel port the device gives times
+  out): the tunnel is dialled at the same address as the control channel
+  that answered, so the device's listener gets no SYN through LocalDevVPN
+  there. Not reproduced; nothing in the code tells it apart from the owner's
+  device. No change until more is known (what en2 is, another VPN or filter).
 
 1.3.4 (1.3.4-alpha.1 to alpha.3 on the test branch, then the wording
 below) was tried by the owner on their device and released to main as

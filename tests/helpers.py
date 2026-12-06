@@ -51,11 +51,25 @@ def macho(text):
     return bytes(d)
 
 
-def fat(slice_):
-    """A fat binary of one arm64 slice."""
-    d = bytearray(struct.pack(">7I", 0xCAFEBABE, 1, 0x0100000C, 0, 0x4000, len(slice_), 14))
+def armv7():
+    """A thin 32-bit (armv7) Mach-O's header, as old tweak libraries carry
+    beside their arm64 slice."""
+    return struct.pack("<7I", 0xFEEDFACE, 12, 9, 6, 0, 0, 0) + b"\0" * (0x4000 - 28)
+
+
+def fat(*slices):
+    """A fat binary of these slices (arm64, or armv7 for a 32-bit one), each
+    at a 16 KiB boundary."""
+    d = bytearray(struct.pack(">II", 0xCAFEBABE, len(slices)))
+    at, body = 0x4000, b""
+    for s in slices:
+        cpu = (12, 9) if s[:4] == b"\xce\xfa\xed\xfe" else (0x0100000C, 0)
+        d += struct.pack(">5I", cpu[0], cpu[1], at, len(s), 14)
+        padded = s + b"\0" * (-len(s) % 0x4000)
+        body += padded
+        at += len(padded)
     d += b"\0" * (0x4000 - len(d))
-    return bytes(d) + slice_
+    return bytes(d) + body
 
 
 def identity():

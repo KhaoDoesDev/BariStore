@@ -156,7 +156,10 @@ class Handler(BaseHTTPRequestHandler):
                 data = icons.get(store.client(), url, size)
             except ValueError:
                 return self._send(404)
-            return self._send(200, data, icons.kind(data), "private, max-age=604800")
+            # One bigger than its size (no Pillow) is not kept by the browser: the page sends a smaller copy
+            # back, which is what it gets the next time.
+            cache = "private, max-age=604800" if icons.fits(data, size) else "no-store"
+            return self._send(200, data, icons.kind(data), cache)
         if route == "/api/ping":
             from .app import boot_id
             return self._json({"boot": boot_id(), "busy": app.busy()})
@@ -170,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
         r = self._route()
         if r is None:
             return
-        route, _ = r
+        route, query = r
         app = self.server.web.app
         if route.startswith("/api/upload-icon"):
             # A picture for an app's icon (the page sends it square, 512 px).
@@ -184,6 +187,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "message": str(e)})
         if route.startswith("/api/upload"):
             return self._json(self._upload())
+        if route == "/api/picture":
+            # The page's smaller copy of a picture served bigger than its size (icons.keep_small).
+            q = urllib.parse.parse_qs(query)
+            body = self._body(icons.MAX_BYTES)
+            if body is None:
+                return
+            try:
+                icons.keep_small((q.get("u") or [""])[0], int((q.get("s") or [icons.ICON])[0]), body)
+            except (ValueError, OSError):
+                return self._send(400)
+            return self._send(204)
         if route == "/api/hidden":
             # The page went hidden (a beacon): another app came in front (ashell.open_url).
             self._body(1 << 10)

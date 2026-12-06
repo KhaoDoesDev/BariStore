@@ -18,6 +18,7 @@ LC_SEGMENT_64 = 0x19
 LC_CODE_SIGNATURE = 0x1D
 LC_UUID = 0x1B
 MH_EXECUTE = 2
+CPU_ARCH_ABI64 = 0x01000000     # a fat slice's cputype: 64-bit code (arm64, x86_64)
 
 CSMAGIC_REQUIREMENT = 0xFADE0C00
 CSMAGIC_REQUIREMENTS = 0xFADE0C01
@@ -110,7 +111,7 @@ class Thin:
     def __init__(self, head, length):
         if len(head) < 32:
             raise SignError("truncated Mach-O")
-        if head[:4] in (b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce"):
+        if is_32bit(head):
             raise SignError("this IPA contains a 32-bit binary; iOS 27 cannot run it")
         if head[:4] != THIN:
             raise SignError("not a little-endian 64-bit Mach-O")
@@ -442,8 +443,26 @@ def _sign_in_memory(data, target, identity):
     return b"".join(out.parts)
 
 
+def fat_slices(head):
+    """The slices a fat Mach-O's header lists, (cputype, cpusubtype, offset,
+    size, align) each; raises SignError for a header that cannot be."""
+    count = struct.unpack_from(">I", head, 4)[0] if len(head) >= 8 else 0
+    if not 0 < count <= 16 or len(head) < 8 + count * 20:
+        raise SignError("bad fat header")
+    return [struct.unpack_from(">5I", head, 8 + i * 20) for i in range(count)]
+
+
+def is_32bit(data):
+    """A thin 32-bit Mach-O (armv7, armv7s, arm64_32, i386)."""
+    return data[:4] in (b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xce")
+
+
 def sign_macho(data, target, identity):
-    """Signs a thin or fat (32-bit header) Mach-O in memory."""
+    """Signs a thin or fat (32-bit header) Mach-O in memory. A fat one's
+    32-bit slices are left out, as `lipo -remove` would: iOS has run no
+    32-bit code since iOS 11, and old tweak libraries carry an armv7 slice
+    beside their arm64 one (issue #31: WeChat's libsubstrate.dylib was
+    refused as "a 32-bit binary")."""
     if len(data) < 4:
         raise SignError("empty binary")
     magic = struct.unpack_from(">I", data, 0)[0]
@@ -451,15 +470,15 @@ def sign_macho(data, target, identity):
         raise SignError("64-bit fat binaries are not supported")
     if magic != 0xCAFEBABE:
         return _sign_in_memory(data, target, identity)
-    count = struct.unpack_from(">I", data, 4)[0]
-    if count > 16 or len(data) < 8 + count * 20:
-        raise SignError("bad fat header")
     slices = []
-    for i in range(count):
-        cpu, sub, off, size, align = struct.unpack_from(">5I", data, 8 + i * 20)
+    for cpu, sub, off, size, align in fat_slices(data):
         if off + size > len(data):
             raise SignError("fat slice runs past the file")
-        slices.append((cpu, sub, max(align, 4), _sign_in_memory(data[off:off + size], target, identity)))
+        if not is_32bit(data[off:off + 4]):
+            slices.append((cpu, sub, max(align, 4), _sign_in_memory(data[off:off + size], target, identity)))
+    if not slices:
+        raise SignError("this IPA contains a 32-bit binary; iOS 27 cannot run it")
+    count = len(slices)
     pos = 8 + count * 20
     placed = []
     for _, _, align, d in slices:

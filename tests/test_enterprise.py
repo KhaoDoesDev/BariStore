@@ -100,11 +100,12 @@ class Enterprise(unittest.TestCase):
         self.assertIn(b"keychain-access-groups", ents)
 
     def test_requests_read_from_a_kept_ipa(self):
-        # Apps 1.3.2 signed: their code is read from the IPA BariStore kept, thin or fat.
+        # Apps 1.3.2 signed: their code is read from the IPA BariStore kept, thin or fat (its 64-bit slice).
         code = bytearray(helpers.macho(0x8000))
         code[0x5000:0x5004] = b"\x20\x0d\x20\xd4"
         info = plistlib.dumps({"CFBundleIdentifier": "com.a", "CFBundleExecutable": "A"})
         for binary, found in ((bytes(code), {"legacy"}), (helpers.fat(bytes(code)), {"legacy"}),
+                              (helpers.fat(helpers.armv7(), bytes(code)), {"legacy"}),
                               (helpers.macho(0x8000), set())):
             src = os.path.join(helpers.scratch("ent-read"), "a.ipa")
             helpers.make_ipa(src, [("Payload/A.app/Info.plist", info, 0o644), ("Payload/A.app/A", binary, 0o755)])

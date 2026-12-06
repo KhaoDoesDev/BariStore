@@ -16,7 +16,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import helpers  # noqa: E402
-from helpers import blob_at, fat, identity, macho, make_ipa, scratch
+from helpers import armv7, blob_at, fat, identity, macho, make_ipa, scratch
 
 from baristore import der
 from baristore.sign import bundle, codesign, p12
@@ -86,6 +86,25 @@ class CodeSign(unittest.TestCase):
         helpers.rmtree(d)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_fat_with_32_bit_slices(self):
+        """Issue #31: WeChat's Frameworks/libsubstrate.dylib (armv7 and arm64)
+        was refused as "a 32-bit binary". Its 64-bit slice is signed, the
+        32-bit one left out (iOS runs none); one with no 64-bit slice, or a
+        thin 32-bit one, is still refused."""
+        target = codesign.Target("libsubstrate.dylib")
+        arm64 = macho(0x8000)
+        signed = codesign.sign_macho(fat(armv7(), arm64, armv7()), target, self.id)
+        self.assertEqual(struct.unpack_from(">II", signed, 0), (0xCAFEBABE, 1))
+        self.assertEqual(struct.unpack_from(">2I", signed, 8), (0x0100000C, 0))
+        assert_pages(self, signed, "libsubstrate.dylib")
+        alone = codesign.sign_macho(arm64, target, self.id)
+        off, size = struct.unpack_from(">II", signed, 16)
+        self.assertEqual(len(signed[off:off + size]), len(alone))
+        for refused in (fat(armv7(), armv7()), armv7()):
+            with self.assertRaises(codesign.SignError) as e:
+                codesign.sign_macho(refused, target, self.id)
+            self.assertEqual(str(e.exception), "this IPA contains a 32-bit binary; iOS 27 cannot run it")
+
     def test_der_entitlements(self):
         ent = {"b": True, "a": "x", "n": 3, "l": ["p", False], "d": {"z": 1}}
         e = codesign.der_entitlements(ent)
@@ -115,6 +134,7 @@ class Bundles(unittest.TestCase):
             ("Payload/A.app/res.txt", b"resource" * 5000, 0o644),
             ("Payload/A.app/Frameworks/libx.dylib", macho(0xC000), 0o755),
             ("Payload/A.app/Frameworks/libfat.dylib", fat(macho(0x8000)), 0o755),
+            ("Payload/A.app/Frameworks/libsubstrate.dylib", fat(armv7(), macho(0x8000)), 0o755),
             ("Payload/A.app/Frameworks/F.framework/Info.plist", info("com.f", "F"), 0o644),
             ("Payload/A.app/Frameworks/F.framework/F", macho(0x8000), 0o755),
             # An App Store IPA's: not sent to the device (only Payload/ is, as AltStore and SideStore send it).
@@ -150,7 +170,8 @@ class Bundles(unittest.TestCase):
                                  "the app's files, the 4 icons, the profile and CodeResources ×2")
                 self.assertTrue(all(n.startswith("Payload/") for n in z.namelist()))
                 for name in ("Payload/A.app/A", "Payload/A.app/Frameworks/libx.dylib",
-                             "Payload/A.app/Frameworks/libfat.dylib", "Payload/A.app/Frameworks/F.framework/F"):
+                             "Payload/A.app/Frameworks/libfat.dylib", "Payload/A.app/Frameworks/libsubstrate.dylib",
+                             "Payload/A.app/Frameworks/F.framework/F"):
                     assert_pages(self, z.read(name), name)
         with zipfile.ZipFile(out_path) as z:
             read = lambda n: z.read(n)
