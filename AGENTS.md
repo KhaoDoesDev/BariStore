@@ -276,7 +276,9 @@ alabilmeli"):
   asked if that was certain, 1.3.3). An app signed by another team is installed anew beside its old
   copy (iOS refuses an upgrade whose application-identifier changes).
 - The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
-  what floats (tab bar, sheets, toast); OLED black option. The logo is
+  what floats (tab bar, sheets, toast); OLED black option. Cards and tiles
+  have a hairline, no blurred shadow: WebKit painted it again at every
+  frame of a view's entrance (1.3.6, published again). The logo is
   `logo.png` (rendered from `logo.svg`, which stays as its source).
   glisse (0kzh/glisse, owner, 1.3.4-alpha.2: "mantıklıysa yap") is React,
   and its refraction is Chromium's alone (an SVG filter in backdrop-filter);
@@ -533,7 +535,12 @@ the release.
   (test_switch.py): make one with their store natively (`cargo build`,
   `HOME=<a home> target/debug/baristore`, then the page's Switch to a-Shell or
   `/api/action` `switch_export`). Check the page (every sheet, the Picture
-  in Picture faces, Reconnecting…) in Chromium after changing it.
+  in Picture faces, Reconnecting…) in Chromium after changing it, and its
+  motion in WebKit too, which Chromium does not show (1.3.6: shadows
+  painted at every frame): `apt-get install webkit2gtk-driver xvfb`, then
+  WebKitWebDriver drives `/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser`
+  (`--automation`) under `xvfb-run`; count requestAnimationFrame frames in
+  the 0.9 s after a tab's tap.
 - No dead code, no extra files. Only what a-Shell needs lives on main.
 - Never commit secrets, pairing records, keys, profiles or IPAs.
 - Bump `VERSION` in `baristore/__init__.py` on every functional change: the
@@ -544,7 +551,25 @@ the release.
 
 1.3.6 (1.3.6-alpha.1 and alpha.2 on the test branch) was released to main
 by the owner (2026-12-06: "1.3.6 main'e pushla"); each item below is
-untested on device as it says.
+untested on device as it says. Published again as 1.3.6 the same day
+(1.3.6-alpha.3 on the test branch; owner: "menüler arası geçişte çok
+kasıyor özellikle featured'e girerken bazen animasyon bile girmiyor ...
+1.3.6 yeniden yayınla"), with the item below; a store that already had the
+first 1.3.6 keeps it (updates compare versions), the install line puts the
+new one in.
+
+- Tab changes stuttered, Featured's most, and its entrance sometimes did
+  not show at all (owner, on 1.3.6). Not seen in Chromium (no long task);
+  seen in WebKit, the engine of a-Shell's web view (WebKitGTK 2.52 on the
+  real store's page and catalog): Featured came in with 15-19 frames in
+  0.9 s, up to 350 ms apart (My Apps 55). One thing at a time turned off
+  showed the cause: the blurred shadow of cards and tiles (0 6px 20px),
+  painted again at every frame of the entrance (with none, as in dark
+  mode, 53 frames; the animation's curve, keyframes, pictures, spinners
+  and the tab bar's blur changed nothing). Cards and tiles now have their
+  hairline alone in light mode too: Featured 43-50 frames, at most 50-70
+  ms apart; Options 38-44 frames before, 50-53 now. The look stays
+  (checked side by side).
 
 Changed in 1.3.6-alpha.2 (2026-12-06: the owner's correction on alpha.1,
 issue 36), each from its cause, untested on device:

@@ -11,7 +11,10 @@
   --brand: #15337F; --brand-soft: #E4EAF8; --accent: #15337F;
   --bg: #F3F5FA; --card: #FFFFFF; --raised: #FFFFFF; --text: #0E1525; --muted: #5E6779; --line: #E3E7F0;
   --good: #1F9D55; --warn: #B26A00; --bad: #D0342C; --chip: #EEF1F8;
-  --shadow: 0 1px 2px rgba(10,27,77,.06), 0 6px 20px rgba(10,27,77,.06);
+  /* Cards and tiles: a hairline, no blurred shadow. WebKit painted a tile's blur again at every frame of a view's
+     entrance: Featured's 30 tiles drew 16 frames in 0.9 s, up to 350 ms apart, so it stuttered or seemed not to
+     come in at all (owner, 1.3.6); with the hairline alone, 50 frames. Dark mode has neither. */
+  --shadow: inset 0 0 0 .5px color-mix(in srgb, var(--line) 70%, transparent);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -39,7 +42,7 @@ select.pick { appearance: none; -webkit-appearance: none; font: inherit; font-si
 .sctabs button[aria-selected="true"] { background: var(--accent); color: var(--bg); }
 .sccards { align-items: stretch; gap: 12px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; margin-top: 12px; padding-bottom: 6px; }
 .shortcut { flex: none; width: min(420px, calc(100% - 24px)); scroll-snap-align: start; background: var(--card); border-radius: 22px;
-  padding: 16px; box-shadow: var(--shadow), inset 0 0 0 .5px color-mix(in srgb, var(--line) 70%, transparent); }
+  padding: 16px; box-shadow: var(--shadow); }
 .shortcut h3 { margin: 0 0 4px; font-size: 17px; }
 .shortcut p { margin: 0; }
 .actions { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; counter-reset: a; }
@@ -219,7 +222,6 @@ input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
 :root[data-theme="dark"] { --glass-edge: rgba(255,255,255,.14); --glass-shade: 0 10px 32px rgba(0,0,0,.55); }
 body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
 .card, .tile { border-radius: 22px; }
-.card, .tile { box-shadow: var(--shadow), inset 0 0 0 .5px color-mix(in srgb, var(--line) 70%, transparent); }
 .hero { border-radius: 26px; box-shadow: 0 14px 34px rgba(10,27,77,.24), inset 0 1px 0 rgba(255,255,255,.2); }
 .btn { border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 8px 18px rgba(21,51,127,.2); }
 .btn.secondary, .btn.danger { box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--line) 80%, transparent); }
