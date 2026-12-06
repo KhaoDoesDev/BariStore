@@ -463,6 +463,9 @@ successful try; pairing without it is untested.
   a-Shell's extension, stdout and stderr together as the Shortcut's result
   (Refresh all ran so on the owner's device); a command started from a
   Shortcut begins in the App Group folder (BariStore moves to Documents).
+  With "Open the app: Yes" an automation does not run while the device is
+  locked; with No it does (issue 33; owner, 2026-12-06), as
+  docs/shortcut.md's Refresh all has it.
 - `shutil.rmtree` is not used, nor `tempfile.TemporaryDirectory` (its
   clean-up is rmtree): in the running store (other threads) it hung the
   whole process on the device, in Clear cache (alpha.1) and in the page's
@@ -538,6 +541,10 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.3.6 (1.3.6-alpha.1 and alpha.2 on the test branch) was released to main
+by the owner (2026-12-06: "1.3.6 main'e pushla"); each item below is
+untested on device as it says.
 
 Changed in 1.3.6-alpha.2 (2026-12-06: the owner's correction on alpha.1,
 issue 36), each from its cause, untested on device:
