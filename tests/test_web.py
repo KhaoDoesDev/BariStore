@@ -258,6 +258,73 @@ class Web(unittest.TestCase):
         web.Share.port = self.port
         self.assertEqual(made, [1])
 
+    def watch_through(self, waits, answers, asked=0.0, left=0.0):
+        """Web.watch over a fake listener: its waits last as `waits` says (a long one is a-Shell stopped), then
+        it ends. How often it made the listener again, the pages it opened, the page's address."""
+        w = web.Web(self.app, free_port(), KEY, lambda: None)
+        w.every, w.late = 0.05, 0.3
+        w.asked_at, w.left_at = asked, left
+        made, opened, lasting = [], [], iter(waits)
+        w.server = type("S", (), {"shutdown": lambda s: None, "server_close": lambda s: None})()
+        w.answers = lambda: answers(w)
+        w.start = lambda: made.append(1)
+
+        class Waits:
+            def wait(self, _):
+                d = next(lasting, None)
+                if d is not None:
+                    time.sleep(d)
+                return d is None
+        w.stopped = Waits()
+        saved = web.ashell.show_page
+        web.ashell.show_page = opened.append
+        try:
+            w.watch()
+        finally:
+            web.ashell.show_page = saved
+            web.Share.port = self.port
+        return len(made), opened, w.url()
+
+    def test_listener_made_again_at_once_after_a_stop(self):
+        # iOS took the listener while a-Shell was stopped: made again at the first miss, not a check later.
+        self.assertEqual(self.watch_through([0.5, 0.05], lambda w: False)[0], 1)
+        # Otherwise two misses in a row.
+        self.assertEqual(self.watch_through([0.05], lambda w: False)[0], 0)
+        self.assertEqual(self.watch_through([0.05, 0.05, 0.05], lambda w: False)[0], 1)
+
+    def test_a_blank_page_opened_again(self):
+        # Back in front, a-Shell reloads the page before the listener answers: a page iOS ended stays blank,
+        # and asks for nothing. Opened again once.
+        now = time.time()
+        _, opened, url = self.watch_through([0.5, 0.05, 0.05], lambda w: True, asked=now)
+        self.assertEqual(opened, [url])
+        # Stopped again before the next check: judged at the check after it.
+        _, opened, url = self.watch_through([0.5, 0.5, 0.05, 0.05], lambda w: True, asked=now)
+        self.assertEqual(opened, [url])
+
+        # The page asks for something after a-Shell came back: it is there.
+        def asks(w):
+            w.asked_at = time.time()
+            return True
+        self.assertEqual(self.watch_through([0.5, 0.05], asks, asked=now)[1], [])
+        # It was left (a-Shell's terminal) before a-Shell was stopped, or never there.
+        self.assertEqual(self.watch_through([0.5, 0.05], lambda w: True, asked=now, left=now + 0.01)[1], [])
+        self.assertEqual(self.watch_through([0.5, 0.05], lambda w: True)[1], [])
+        # No stop, no page opened.
+        self.assertEqual(self.watch_through([0.05, 0.05], lambda w: True, asked=now - 60)[1], [])
+
+    def test_the_page_there_or_left(self):
+        before = time.time()
+        self.request("GET", "/%s/api/ping" % KEY)
+        self.request("POST", "/%s/api/hidden" % KEY, b"")
+        self.assertLess(self.web.asked_at, before)          # the watch's checks and a beacon are not the page
+        self.request("GET", "/%s/api/state" % KEY)
+        self.assertGreaterEqual(self.web.asked_at, before)
+        self.assertLess(self.web.left_at, self.web.asked_at)
+        r, _ = self.request("POST", "/%s/api/hidden?left" % KEY, b"")
+        self.assertEqual(r.status, 204)
+        self.assertGreaterEqual(self.web.left_at, self.web.asked_at)
+
     def test_the_same_port_after_a_restart(self):
         # The page's last answers leave its port's connections in TIME_WAIT: the next build still gets the port.
         from baristore import main

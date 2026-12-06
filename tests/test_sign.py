@@ -195,6 +195,47 @@ class Bundles(unittest.TestCase):
             self.assertEqual(read("Payload/A.app/res.txt"), b"resource" * 5000)
         helpers.rmtree(d)
 
+    def test_sinf_paths_of_missing_bundles(self):
+        """SC_Info/Manifest.plist keeps only the FairPlay files the IPA has
+        (AltStore's and SideStore's removeMissingAppExtensionReferences): an
+        extension its maker took out, and one Remove extensions took out."""
+        sinf = lambda n: "PlugIns/%s.appex/SC_Info/%s.sinf" % (n, n)
+        paths = ["Frameworks/F.framework/SC_Info/F.sinf", sinf("Gone"), sinf("W"), "SC_Info/A.sinf"]
+        manifest = plistlib.dumps({"SinfPaths": ["SC_Info/A.sinf"], "SinfReplicationPaths": paths},
+                                  fmt=plistlib.FMT_BINARY)
+        files = [
+            ("Payload/A.app/Info.plist", info("com.a", "A"), 0o644),
+            ("Payload/A.app/A", macho(0x8000), 0o755),
+            ("Payload/A.app/SC_Info/Manifest.plist", manifest, 0o644),
+            ("Payload/A.app/SC_Info/A.sinf", b"sinf", 0o644),
+            ("Payload/A.app/Frameworks/F.framework/Info.plist", info("com.f", "F"), 0o644),
+            ("Payload/A.app/Frameworks/F.framework/F", macho(0x8000), 0o755),
+            ("Payload/A.app/Frameworks/F.framework/SC_Info/F.sinf", b"sinf", 0o644),
+            ("Payload/A.app/PlugIns/W.appex/Info.plist", info("com.a.w", "W"), 0o644),
+            ("Payload/A.app/PlugIns/W.appex/W", macho(0x8000), 0o755),
+            ("Payload/A.app/PlugIns/W.appex/SC_Info/W.sinf", b"sinf", 0o644),
+        ]
+        d = scratch("sinf")
+        src = os.path.join(d, "in.ipa")
+        make_ipa(src, files)
+        signing = lambda i: bundle.Signing(i + ".T", b"profile", {"application-identifier": "T." + i + ".T"})
+        for drop, kept in ((False, [paths[0], paths[2], paths[3]]), (True, [paths[0], paths[3]])):
+            ipa = bundle.Ipa(src)
+            plan = {"Payload/A.app": signing("com.a")}
+            if drop:
+                ipa.drop_extensions()
+            else:
+                plan["Payload/A.app/PlugIns/W.appex"] = signing("com.a.w")
+            out = os.path.join(d, "out.ipa")
+            ipa.write(bundle.sign(ipa, bundle.Plan(self.id, plan), out))
+            with zipfile.ZipFile(out) as z:
+                data = z.read("Payload/A.app/SC_Info/Manifest.plist")
+                self.assertTrue(data.startswith(b"bplist00"))
+                self.assertEqual(plistlib.loads(data), {"SinfPaths": ["SC_Info/A.sinf"], "SinfReplicationPaths": kept})
+                res = plistlib.loads(z.read("Payload/A.app/_CodeSignature/CodeResources"))
+                self.assertEqual(res["files2"]["SC_Info/Manifest.plist"]["hash2"], hashlib.sha256(data).digest())
+        helpers.rmtree(d)
+
     def test_peek_counts_and_refusals(self):
         d = scratch("peek")
         path = os.path.join(d, "a.ipa")

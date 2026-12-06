@@ -625,6 +625,7 @@ def _sign(ipa, plan, packing, progress):
         if changed:
             ipa.write_info(b.dir, info)
             b.info = info
+        _drop_missing_sinf_paths(ipa, b)
     missing = next((b for b in bundles if b.kind != FRAMEWORK and b.dir not in plan.bundles), None)
     if missing:
         raise BundleError("no profile was prepared for %s (%s)" % (missing.name, missing.id))
@@ -676,6 +677,28 @@ def _sign(ipa, plan, packing, progress):
         done += len(level)
         progress(done, total)
     verify(ipa)
+
+
+def _drop_missing_sinf_paths(ipa, b):
+    """An app from the App Store keeps SC_Info/Manifest.plist, whose
+    SinfReplicationPaths name the FairPlay file of each of its extensions and
+    frameworks. Those the IPA no longer has (extensions its maker or Remove
+    extensions took out) are taken out of it, as AltStore and SideStore do
+    before they sign (ResignAppOperation, removeMissingAppExtensionReferences):
+    a YouTube IPA that names five extensions it lacks failed in installd
+    ("Failed to unarchive journal entry data"), and they install it."""
+    path = b.dir + "/SC_Info/Manifest.plist"
+    entry = ipa.files.get(path)
+    manifest = _plist(entry.data) if entry else None
+    paths = manifest.get("SinfReplicationPaths") if manifest else None
+    if not isinstance(paths, list):
+        return
+    kept = [p for p in paths if isinstance(p, str) and b.dir + "/" + p in ipa.files]
+    if kept == paths:
+        return
+    manifest["SinfReplicationPaths"] = kept
+    binary = entry.data.startswith(b"bplist00")
+    ipa.put(path, plistlib.dumps(manifest, fmt=plistlib.FMT_BINARY if binary else plistlib.FMT_XML), entry.mode)
 
 
 def _thin_arm64(data):

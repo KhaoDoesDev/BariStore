@@ -6,7 +6,8 @@ a-Shell's own web view shows it (main.py). A file handed to another app
 
 iOS takes a suspended app's sockets: a listener that stops answering is
 made again on the same port (`Web.watch`, as Open Minis's server did), and
-the page, which keeps polling, goes on by itself."""
+the page, which keeps polling, goes on by itself; a page that went blank
+meanwhile is opened again."""
 
 import json
 import os
@@ -18,7 +19,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import icons, install, state, store, switch
+from . import ashell, icons, install, state, store, switch
 from .device import session as session_mod
 from .log import line as log
 from .sign import bundle
@@ -119,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(301, extra=[("Location", "/%s/" % web.key)])
             return None
         route, _, query = ("/" + route).partition("?")
+        if route not in ("/api/ping", "/api/hidden"):
+            web.asked_at = time.time()      # the page is there (Web.watch)
         return route, query
 
     def _body(self, most):
@@ -199,9 +202,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400)
             return self._send(204)
         if route == "/api/hidden":
-            # The page went hidden (a beacon): another app came in front (ashell.open_url).
+            # The page went hidden (a beacon): another app came in front (ashell.open_url);
+            # "left": it was left, for a-Shell's terminal or a reload (Web.watch).
             self._body(1 << 10)
             app.hidden_at = time.time()
+            if query == "left":
+                self.server.web.left_at = app.hidden_at
             return self._send(204)
         if route == "/api/switch":
             # Setup's "Switching from another version?": the switch file's
@@ -304,6 +310,7 @@ class Web:
         self.app, self.port, self.key, self.quit = app, port, key, on_quit
         self.server = None
         self.stopped = threading.Event()
+        self.asked_at = self.left_at = 0.0      # the page's last request (not a beacon), its last leaving
         Share.port = port
 
     def start(self):
@@ -319,6 +326,9 @@ class Web:
             self.server.shutdown()
             self.server.server_close()
 
+    def url(self):
+        return "http://127.0.0.1:%d/%s/" % (self.port, self.key)
+
     def answers(self):
         try:
             with socket.create_connection(("127.0.0.1", self.port), timeout=3) as s:
@@ -329,12 +339,23 @@ class Web:
 
     def watch(self):
         """Asks its own address every 3 s; two misses in a row make the
-        listener again (iOS takes a suspended app's sockets). Gaps from a
-        stopped a-Shell do not count."""
-        misses, last = 0, time.time()
+        listener again (iOS takes a suspended app's sockets), and one after
+        a-Shell was stopped. Coming back in front, a-Shell reloads the page
+        at once, before the listener is made again: a page iOS ended
+        meanwhile stayed blank (owner, 1.3.5: a white page until a-Shell was
+        left and opened again). So a page that was there when a-Shell was
+        stopped, and asks nothing until the next check, is opened again."""
+        misses, last, back = 0, time.time(), 0.0
         while not self.stopped.wait(self.every):
-            if time.time() - last > self.late:
-                misses = 0          # late by far: a-Shell was stopped; judge from now on
+            stopped = time.time() - last > self.late       # late by far: a-Shell was stopped
+            if back and not stopped and self.asked_at < back:
+                log("web: the page asked for nothing since a-Shell came back: opening it again")
+                ashell.show_page(self.url())
+            back = 0.0
+            if stopped:
+                misses = 1          # a miss now is the stop's: made again at once
+                if self.asked_at > self.left_at:
+                    back = time.time()
             answered = self.answers()
             last = time.time()      # after the check: one that hung is not a gap
             if answered:
