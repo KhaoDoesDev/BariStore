@@ -7,6 +7,7 @@ into the signed IPA (`Packing`)."""
 import hashlib
 import os
 import plistlib
+import re
 import struct
 import zipfile
 import zlib
@@ -444,6 +445,36 @@ class Ipa:
                   "^version\\.plist$": {"weight": 20.0}}
         return codesign.plist_xml({"files": files, "files2": files2, "rules": rules, "rules2": rules2})
 
+    def signed_entitlements(self, path, reader):
+        """The entitlements the Mach-O at `path` came signed with (a fat
+        one's first 64-bit slice), {} when none can be read; asked before it
+        is signed again. A thin one's signature is read from `reader`, the
+        archive, at the end of the file."""
+        entry = self.files[path]
+        try:
+            if entry.streamed is None:
+                data = entry.data
+                if data[:4] == b"\xca\xfe\xba\xbe":
+                    wide = [x for x in codesign.fat_slices(data) if x[0] & codesign.CPU_ARCH_ABI64]
+                    if not wide:
+                        return {}
+                    data = data[wide[0][2]:wide[0][2] + wide[0][3]]
+                signature = codesign.Thin(data, len(data)).signature
+                if signature:
+                    signature = data[signature[1]:signature[1] + signature[2]]
+            else:
+                signature = codesign.Thin(entry.data, entry.streamed).signature
+                if signature and signature[2] <= 1 << 24:
+                    with reader.open(entry.raw) as f:
+                        f.seek(signature[1])
+                        signature = codesign.read_exact(f, signature[2])
+                else:
+                    signature = None
+        except (codesign.SignError, OSError, EOFError, zipfile.BadZipFile, zlib.error):
+            return {}
+        found = codesign.entitlements_in(signature) if signature else None
+        return (_plist(found) or {}) if found else {}
+
     def _sign_entry(self, packing, path, target, identity, sealed):
         """Signs the Mach-O at `path`: a thin one straight from the archive
         into the signed IPA (inflated, hashed and compressed on its way, never
@@ -664,9 +695,10 @@ def _sign(ipa, plan, packing, progress):
             resources = ipa.code_resources(b.dir, b.executable)
             info = ipa.files.get(b.dir + "/Info.plist")
             s = plan.bundles.get(b.dir)
-            target = codesign.Target(b.id, s.entitlements if s else None, info.data if info else None, resources,
-                                     packing.requests)
             main = b.dir + "/" + b.executable
+            entitlements = s and _with_own_keychain_groups(s.entitlements,
+                                                            ipa.signed_entitlements(main, packing.reader))
+            target = codesign.Target(b.id, entitlements, info.data if info else None, resources, packing.requests)
             try:
                 ipa._sign_entry(packing, main, target, plan.identity, depth > 1)
             except (codesign.SignError, BundleError) as e:
@@ -677,6 +709,32 @@ def _sign(ipa, plan, packing, progress):
         done += len(level)
         progress(done, total)
     verify(ipa)
+
+
+def _with_own_keychain_groups(entitlements, own):
+    """A profile's `entitlements` with the keychain access groups the bundle
+    came signed with (`own`) added under this team, those the profile's
+    allow, as AltStore and SideStore sign (AltSign's ALTSigner puts the
+    app's own groups under the profile's team). LiveContainer keeps each
+    guest app's keychain in one of its 128 groups (com.kdt.livecontainer.
+    shared, .1 to .127) and keeps none apart without them (issue 36: its
+    Diagnose said "keychain-access-groups Correct: No", and guest apps lost
+    their sign-ins). The profile's groups stay first: an app's default
+    group, where its items are, stays as it was."""
+    allowed = entitlements.get("keychain-access-groups")
+    team = entitlements.get("com.apple.developer.team-identifier")
+    wanted = own.get("keychain-access-groups")
+    if not isinstance(allowed, list) or not isinstance(team, str) or not isinstance(wanted, list):
+        return entitlements
+    patterns = [p for p in allowed if isinstance(p, str)]
+    groups = list(allowed)
+    for group in wanted:
+        if not isinstance(group, str) or not re.match(r"[A-Z0-9]{10}\.", group):
+            continue        # com.apple.token, an unexpanded $(AppIdentifierPrefix)
+        group = team + group[10:]
+        if group not in groups and any(group == p or p.endswith("*") and group.startswith(p[:-1]) for p in patterns):
+            groups.append(group)
+    return dict(entitlements, **{"keychain-access-groups": groups}) if len(groups) > len(allowed) else entitlements
 
 
 def _drop_missing_sinf_paths(ipa, b):

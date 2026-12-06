@@ -444,12 +444,15 @@ function pumpPics() {
     }
   }
 }
-/** Loads one picture into its box; `then` once it is there or failed. */
+/** Loads one picture into its box; `then` once it is there or failed. One that never answers is let go after 30 s;
+ *  that wait ends when it answers (it kept the picture, and the view it was in, 30 s after the view was left: every
+ *  tile of a long Featured, at each visit). */
 function loadPic(img, then) {
-  let finished = false;
+  let finished = false, wait = 0;
   const done = (ok) => {
     if (finished) return;
     finished = true;
+    clearTimeout(wait);
     const box = img.parentNode;
     if (box) box.classList.remove("loading");
     if (ok) { img.classList.add("ok"); shownPics.add(img.dataset.src); shrinkPic(img); }
@@ -461,7 +464,7 @@ function loadPic(img, then) {
   };
   img.onload = () => done(true);
   img.onerror = () => done(false);
-  setTimeout(() => done(img.complete && img.naturalWidth > 0), 30000);
+  wait = setTimeout(() => done(img.complete && img.naturalWidth > 0), 30000);
   img.src = img.dataset.src;
 }
 /** A picture BariStore served bigger than it asked for (a-Shell mini has no Pillow to shrink it): drawn smaller

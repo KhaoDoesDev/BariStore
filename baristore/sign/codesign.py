@@ -443,6 +443,23 @@ def _sign_in_memory(data, target, identity):
     return b"".join(out.parts)
 
 
+def entitlements_in(signature):
+    """The entitlements plist (bytes) in a code signature's SuperBlob, or
+    None."""
+    try:
+        magic, _, count = struct.unpack_from(">III", signature, 0)
+        if magic != CSMAGIC_EMBEDDED_SIGNATURE:
+            return None
+        for i in range(min(count, 64)):
+            slot, off = struct.unpack_from(">II", signature, 12 + i * 8)
+            if slot == SLOT_ENTITLEMENTS:
+                magic, length = struct.unpack_from(">II", signature, off)
+                return signature[off + 8:off + length] if magic == CSMAGIC_ENTITLEMENTS else None
+    except struct.error:
+        pass
+    return None
+
+
 def fat_slices(head):
     """The slices a fat Mach-O's header lists, (cputype, cpusubtype, offset,
     size, align) each; raises SignError for a header that cannot be."""

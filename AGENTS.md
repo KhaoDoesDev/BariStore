@@ -319,7 +319,10 @@ alabilmeli"):
   SwiftSupport/ and Symbols/ are for Apple's store. A bundle's
   SC_Info/Manifest.plist keeps only the FairPlay files (.sinf) the IPA still
   has, as AltStore and SideStore leave it (1.3.6-alpha.1,
-  `bundle._drop_missing_sinf_paths`).
+  `bundle._drop_missing_sinf_paths`). A bundle keeps the keychain access
+  groups it came signed with, under this team, those its profile allows,
+  as AltStore and SideStore sign it (1.3.6-alpha.2, issue 36:
+  LiveContainer's 128).
 - **Languages** (owner, 2026-12-04: English, Spanish, Portuguese, Turkish,
   Chinese, Arabic, Japanese, Russian, French, "hem sitede hem uygulamada",
   right, in place and consistent, nothing translated that need not be): the
@@ -536,10 +539,40 @@ the release.
 
 ## On device
 
-Changed in 1.3.6-alpha.1 (2026-12-06: the owner's notes on 1.3.5, a
-friend's IPA), each from its cause, untested on device:
+Changed in 1.3.6-alpha.2 (2026-12-06: the owner's correction on alpha.1,
+issue 36), each from its cause, untested on device:
 
-- A YouTube IPA (a friend's YouTubePlus 5.2b4; 1.3.3's log: "install
+- Issue 36: LiveContainer's Diagnose said "keychain-access-groups Correct:
+  No" and its guest apps lost their sign-ins. LiveContainer keeps each guest
+  app's keychain in one of 128 groups (TEAM.com.kdt.livecontainer.shared,
+  .1 to .127, its SharedModel's keychainAccessGroupCount), which its IPA
+  comes signed with and its check asks for by name; BariStore signed every
+  bundle with its profile's groups alone (a free profile's TEAM.* and
+  com.apple.token). AltStore and SideStore (AltSign's ALTSigner) sign with
+  the app's own groups put under the profile's team; now so here, after
+  the profile's (an app's default group stays as 1.3.5 signed it), those
+  the profile allows (`bundle._with_own_keychain_groups`, the signature
+  read before it is signed again, `Ipa.signed_entitlements`). Checked by
+  signing LiveContainer's IPA here and running its check's logic on the
+  result (130 groups; Yes for LiveContainer and its LiveProcess). Reading a
+  compressed main binary's signature costs about a second for YouTube's
+  189 MB one.
+- The top of a view at tab changes, again (owner, on alpha.1: BariStore's
+  logo, the title and the rest of the top broke on the other tabs too once
+  Featured did): a picture's 30 s wait (`loadPic`, for one that never
+  answers) stayed after the picture answered, and kept it, its tile and the
+  view it was in for 30 s after the view was left: every tile of a long
+  Featured (about 16,000 nodes a visit in Chromium with real-sized icons,
+  freed 30 s later), piling up at each return. With a source's big icons
+  shrunk by the page (a-Shell mini), the CPU 4 times slower, Featured's
+  return took 3.6 s and Options and My Apps after it 1.3-1.7 s; now 0.5-0.6
+  s each, the nodes the same at every visit. The wait ends when the picture
+  answers.
+
+Changed in 1.3.6-alpha.1 (2026-12-06: the owner's notes on 1.3.5, a
+user's IPA), each from its cause, untested on device:
+
+- A YouTube IPA (a user's YouTubePlus 5.2b4; 1.3.3's log: "install
   failed: APIInternalError Failed to unarchive journal entry data from
   /var/installd/Library/MobileInstallation/Journal/…") that AltStore and
   SideStore install. It has only Payload/, so 1.3.4-alpha.2's cause was not
@@ -635,7 +668,7 @@ users' logs, 2026-12-04):
   file of the IPA, iTunesMetadata.plist of a decrypted App Store IPA too,
   which installd takes in as App Store metadata; the tools that install it
   send Payload/ alone. Now only Payload/: the likeliest cause, not a proven
-  one (a friend's YouTube IPA with only Payload/ failed so too: its cause is
+  one (a user's YouTube IPA with only Payload/ failed so too: its cause is
   in 1.3.6-alpha.1).
 - "download incomplete (7027297 of 21218913)" and "(715711 of 720000)" (the
   owner's log on 1.3.3): sources that gave wrong sizes, issue 23, fixed in

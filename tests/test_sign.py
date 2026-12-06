@@ -236,6 +236,44 @@ class Bundles(unittest.TestCase):
                 self.assertEqual(res["files2"]["SC_Info/Manifest.plist"]["hash2"], hashlib.sha256(data).digest())
         helpers.rmtree(d)
 
+    def test_own_keychain_groups(self):
+        """The keychain access groups a bundle came signed with join the
+        profile's under this team, after them, those the profile allows
+        (AltSign's ALTSigner; LiveContainer's 128, issue 36): a thin binary's
+        read from the archive, a fat one's in memory."""
+        team, wild = "TEAM123456", ["TEAM123456.*", "com.apple.token"]
+        shared = ["AAAAA11111.com.kdt.livecontainer.shared"] + [
+            "AAAAA11111.com.kdt.livecontainer.shared.%d" % i for i in range(1, 128)]
+        came = lambda groups: codesign.sign_macho(macho(0x8000), codesign.Target("x", {"keychain-access-groups": groups}),
+                                                 self.id)
+        files = [
+            ("Payload/L.app/Info.plist", info("com.kdt.livecontainer", "L"), 0o644),
+            ("Payload/L.app/L", came(shared + ["com.apple.token", "$(AppIdentifierPrefix)x"]), 0o755),
+            ("Payload/L.app/PlugIns/P.appex/Info.plist", info("com.kdt.livecontainer.P", "P"), 0o644),
+            ("Payload/L.app/PlugIns/P.appex/P", fat(armv7(), came(shared[:2])), 0o755),
+            ("Payload/L.app/PlugIns/S.appex/Info.plist", info("com.kdt.livecontainer.S", "S"), 0o644),
+            ("Payload/L.app/PlugIns/S.appex/S", macho(0x8000), 0o755),
+        ]
+        d = scratch("keychain")
+        src, out = os.path.join(d, "in.ipa"), os.path.join(d, "out.ipa")
+        make_ipa(src, files)
+        signing = lambda i, groups: bundle.Signing(i, b"profile", {
+            "application-identifier": "%s.%s" % (team, i), "com.apple.developer.team-identifier": team,
+            "keychain-access-groups": groups})
+        one = [team + ".com.kdt.livecontainer.shared"]
+        plan = {"Payload/L.app": signing("com.kdt.livecontainer", wild),
+                "Payload/L.app/PlugIns/P.appex": signing("com.kdt.livecontainer.P", one),
+                "Payload/L.app/PlugIns/S.appex": signing("com.kdt.livecontainer.S", wild)}
+        ipa = bundle.Ipa(src)
+        ipa.write(bundle.sign(ipa, bundle.Plan(self.id, plan), out))
+        signed = bundle.Ipa(out)
+        with zipfile.ZipFile(out) as z:
+            groups = lambda p: signed.signed_entitlements(p, z)["keychain-access-groups"]
+            self.assertEqual(groups("Payload/L.app/L"), wild + [team + g[10:] for g in shared])
+            self.assertEqual(groups("Payload/L.app/PlugIns/P.appex/P"), one)      # .1 is not the profile's
+            self.assertEqual(groups("Payload/L.app/PlugIns/S.appex/S"), wild)
+        helpers.rmtree(d)
+
     def test_peek_counts_and_refusals(self):
         d = scratch("peek")
         path = os.path.join(d, "a.ipa")
