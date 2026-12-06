@@ -174,7 +174,6 @@ a { color: var(--accent); }
 .cat { flex: none; padding: 7px 14px; border-radius: 999px; background: var(--chip); font-size: 14px; font-weight: 600; }
 .cat.on { background: var(--brand); color: #fff; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
-/* Tiles off screen are neither laid out nor painted (long catalogs). */
 /* A tile: icon, name, a short text and GET; screenshots only on the app's page (owner, 1.1.0: they loaded slowly,
    and short tiles show more apps). */
 .tile { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; display: flex;
@@ -445,12 +444,15 @@ function pumpPics() {
     }
   }
 }
-/** Loads one picture into its box; `then` once it is there or failed. */
+/** Loads one picture into its box; `then` once it is there or failed. One that never answers is let go after 30 s;
+ *  that wait ends when it answers (it kept the picture, and the view it was in, 30 s after the view was left: every
+ *  tile of a long Featured, at each visit). */
 function loadPic(img, then) {
-  let finished = false;
+  let finished = false, wait = 0;
   const done = (ok) => {
     if (finished) return;
     finished = true;
+    clearTimeout(wait);
     const box = img.parentNode;
     if (box) box.classList.remove("loading");
     if (ok) { img.classList.add("ok"); shownPics.add(img.dataset.src); shrinkPic(img); }
@@ -462,7 +464,7 @@ function loadPic(img, then) {
   };
   img.onload = () => done(true);
   img.onerror = () => done(false);
-  setTimeout(() => done(img.complete && img.naturalWidth > 0), 30000);
+  wait = setTimeout(() => done(img.complete && img.naturalWidth > 0), 30000);
   img.src = img.dataset.src;
 }
 /** A picture BariStore served bigger than it asked for (a-Shell mini has no Pillow to shrink it): drawn smaller
@@ -2464,6 +2466,13 @@ function switchTab(t) {
   if (Date.now() - dragEndedAt < 300 && !lensDrag && t !== tab) return;   // the click a slide leaves behind
   const from = TABS.indexOf(tab), changed = tab !== t;
   tab = t;
+  if (changed) {
+    // A field of the old view lets go (a slide is no tap: a focused search field kept the old view drawn), and
+    // Featured starts again from its first batch, as it starts at its top: it drew every app scrolled through
+    // before, at each return and each redraw (owner, 1.3.5: the top came in seconds late, until a-Shell was left).
+    if ($("#root").contains(document.activeElement)) document.activeElement.blur();
+    if (t === "featured") shown = BATCH;
+  }
   render();
   if (changed) enterView(TABS.indexOf(t) > from ? "from-end" : "from-start");
   window.scrollTo(0, 0);
@@ -2547,10 +2556,11 @@ async function loadCatalog() {
   act("catalog_refresh").then(() => setTimeout(loadCatalog, 800));
   check();
   setInterval(() => { if (S || failures) poll(); }, 900);
-  // Hidden: another app came in front (BariStore knows then that LiveContainer or Shortcuts opened).
-  const hidden = () => { try { navigator.sendBeacon(T + "/api/hidden"); } catch (e) {} };
+  // Hidden: another app came in front (BariStore knows then that LiveContainer or Shortcuts opened). Left: for
+  // a-Shell's terminal or a reload (BariStore opens a page that was there again after a-Shell was stopped).
+  const hidden = (left) => { try { navigator.sendBeacon(T + "/api/hidden" + (left ? "?left" : "")); } catch (e) {} };
   document.addEventListener("visibilitychange", () => { if (document.hidden) hidden(); });
-  window.addEventListener("pagehide", hidden);
+  window.addEventListener("pagehide", () => hidden(true));
   // Back from the background: ask at once instead of at the next tick, and paint the page again.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); repaint(); } });
   window.addEventListener("pageshow", repaint);

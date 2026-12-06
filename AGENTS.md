@@ -316,7 +316,13 @@ alabilmeli"):
   its earlier copy's App ID, which New App ID would have taken).
 - Only an IPA's Payload/ is signed and sent (1.3.4-alpha.2), as AltStore,
   SideStore and iloader send it: an App Store IPA's iTunesMetadata.plist,
-  SwiftSupport/ and Symbols/ are for Apple's store.
+  SwiftSupport/ and Symbols/ are for Apple's store. A bundle's
+  SC_Info/Manifest.plist keeps only the FairPlay files (.sinf) the IPA still
+  has, as AltStore and SideStore leave it (1.3.6-alpha.1,
+  `bundle._drop_missing_sinf_paths`). A bundle keeps the keychain access
+  groups it came signed with, under this team, those its profile allows,
+  as AltStore and SideStore sign it (1.3.6-alpha.2, issue 36:
+  LiveContainer's 128).
 - **Languages** (owner, 2026-12-04: English, Spanish, Portuguese, Turkish,
   Chinese, Arabic, Japanese, Russian, French, "hem sitede hem uygulamada",
   right, in place and consistent, nothing translated that need not be): the
@@ -433,6 +439,10 @@ successful try; pairing without it is untested.
   BrokenPipeError traceback in the terminal. Ignore BrokenPipeError and
   ConnectionResetError in the handler's writes and in the server's
   `handle_error` (`web.py`).
+- Coming back in front, a-Shell reloads the page its web view shows
+  (SceneDelegate's sceneWillEnterForeground: `reloadFromOrigin`), and it has
+  no handler for a web view whose process iOS ended: a reload that finds no
+  listener leaves such a page white (1.3.6-alpha.1, `Web.watch`).
 - `internalbrowser URL` loads the window's own WKWebView ("a-Shell navigator":
   back, a terminal button that goes back to the terminal and loads its own page
   in that web view, reload, forward). That web view allows every navigation, so
@@ -453,6 +463,9 @@ successful try; pairing without it is untested.
   a-Shell's extension, stdout and stderr together as the Shortcut's result
   (Refresh all ran so on the owner's device); a command started from a
   Shortcut begins in the App Group folder (BariStore moves to Documents).
+  With "Open the app: Yes" an automation does not run while the device is
+  locked; with No it does (issue 33; owner, 2026-12-06), as
+  docs/shortcut.md's Refresh all has it.
 - `shutil.rmtree` is not used, nor `tempfile.TemporaryDirectory` (its
   clean-up is rmtree): in the running store (other threads) it hung the
   whole process on the device, in Clear cache (alpha.1) and in the page's
@@ -529,11 +542,84 @@ the release.
 
 ## On device
 
+1.3.6 (1.3.6-alpha.1 and alpha.2 on the test branch) was released to main
+by the owner (2026-12-06: "1.3.6 main'e pushla"); each item below is
+untested on device as it says.
+
+Changed in 1.3.6-alpha.2 (2026-12-06: the owner's correction on alpha.1,
+issue 36), each from its cause, untested on device:
+
+- Issue 36: LiveContainer's Diagnose said "keychain-access-groups Correct:
+  No" and its guest apps lost their sign-ins. LiveContainer keeps each guest
+  app's keychain in one of 128 groups (TEAM.com.kdt.livecontainer.shared,
+  .1 to .127, its SharedModel's keychainAccessGroupCount), which its IPA
+  comes signed with and its check asks for by name; BariStore signed every
+  bundle with its profile's groups alone (a free profile's TEAM.* and
+  com.apple.token). AltStore and SideStore (AltSign's ALTSigner) sign with
+  the app's own groups put under the profile's team; now so here, after
+  the profile's (an app's default group stays as 1.3.5 signed it), those
+  the profile allows (`bundle._with_own_keychain_groups`, the signature
+  read before it is signed again, `Ipa.signed_entitlements`). Checked by
+  signing LiveContainer's IPA here and running its check's logic on the
+  result (130 groups; Yes for LiveContainer and its LiveProcess). Reading a
+  compressed main binary's signature costs about a second for YouTube's
+  189 MB one.
+- The top of a view at tab changes, again (owner, on alpha.1: BariStore's
+  logo, the title and the rest of the top broke on the other tabs too once
+  Featured did): a picture's 30 s wait (`loadPic`, for one that never
+  answers) stayed after the picture answered, and kept it, its tile and the
+  view it was in for 30 s after the view was left: every tile of a long
+  Featured (about 16,000 nodes a visit in Chromium with real-sized icons,
+  freed 30 s later), piling up at each return. With a source's big icons
+  shrunk by the page (a-Shell mini), the CPU 4 times slower, Featured's
+  return took 3.6 s and Options and My Apps after it 1.3-1.7 s; now 0.5-0.6
+  s each, the nodes the same at every visit. The wait ends when the picture
+  answers.
+
+Changed in 1.3.6-alpha.1 (2026-12-06: the owner's notes on 1.3.5, a
+user's IPA), each from its cause, untested on device:
+
+- A YouTube IPA (a user's YouTubePlus 5.2b4; 1.3.3's log: "install
+  failed: APIInternalError Failed to unarchive journal entry data from
+  /var/installd/Library/MobileInstallation/Journal/…") that AltStore and
+  SideStore install. It has only Payload/, so 1.3.4-alpha.2's cause was not
+  its cause: its SC_Info/Manifest.plist names the .sinf files of five
+  extensions its maker took out. AltStore and SideStore take those names
+  out before they sign (ResignAppOperation,
+  removeMissingAppExtensionReferences); now so here, for every bundle and
+  for the extensions Remove extensions takes out. Checked by signing that
+  IPA here (Frameworks' and the app's .sinf kept); installd's answer is the
+  device's.
+- The top of a view (title, search field) came in late at tab changes,
+  rarely, and stayed so until a-Shell was left and opened again (owner, on
+  1.3.5): once Featured was scrolled far, every app scrolled through was
+  drawn again at each return to it and each redraw, and the view's entrance
+  waited (Chromium, 800 apps, the CPU 6 times slower: 2.2 s, now 0.17 s;
+  a-Shell's reload as it comes back in front started it over). A tab change
+  now starts Featured from its first batch, as it starts at its top. Also: a
+  slide to another tab while the search field had the focus left the old
+  view drawn (a slide is no tap, and `render` leaves a view whose field has
+  the focus); the field lets go at a tab change now.
+- A white page after a-Shell was in the background, until it was left and
+  opened again (owner, on 1.3.5): coming back in front, a-Shell reloads the
+  page at once, and the listener iOS took was made again two checks later
+  (3-6 s); a page whose process iOS ended meanwhile had nothing to show and
+  nothing asked for it again. Reproduced with Chromium and the real server
+  (its process stopped, its listener closed, the page's process ended, the
+  reload at the return): white, never opened again. Now one miss after a
+  stop makes the listener again, and a page that was there when a-Shell
+  was stopped (it asked for something after it was last left: the page's
+  pagehide beacon says so) and asks nothing until the next check is opened
+  again with `internalbrowser` (`Web.watch`). A page that lived on and
+  a-Shell's terminal are left as they are (checked the same way).
+
 1.3.5 (1.3.5-alpha.1 on the test branch) was tried by the owner on their
 device and released to main as verified (2026-12-06: "1.3.5 alpha.1'i
 yayınla main'e ... verified"). What came from other users' devices (the fat
 dylibs, a big source, en2) is as each item says. The LiveContainer work that
-followed it on the test branch goes on as 1.4.0-alpha.
+followed it on the test branch (1.4.0-alpha.1 to alpha.3, its last commit
+042c91f) was cancelled by the owner (2026-12-06: it did not come out as they
+expected) and taken off the branch.
 
 Changed in 1.3.5-alpha.1 (2026-12-05: issues 29-31, a user's message about
 big sources, the owner seeing one-app sources lag):
@@ -589,7 +675,8 @@ users' logs, 2026-12-04):
   file of the IPA, iTunesMetadata.plist of a decrypted App Store IPA too,
   which installd takes in as App Store metadata; the tools that install it
   send Payload/ alone. Now only Payload/: the likeliest cause, not a proven
-  one.
+  one (a user's YouTube IPA with only Payload/ failed so too: its cause is
+  in 1.3.6-alpha.1).
 - "download incomplete (7027297 of 21218913)" and "(715711 of 720000)" (the
   owner's log on 1.3.3): sources that gave wrong sizes, issue 23, fixed in
   1.3.4-alpha.1 (the servers sent 7027297 and 715711 bytes, whole).
