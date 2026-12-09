@@ -17,7 +17,7 @@ LANG = os.path.join(ROOT, "baristore", "lang")
 # Intl.PluralRules' categories (CLDR) of each language.
 FORMS = {"es": {"one", "many", "other"}, "pt": {"one", "many", "other"}, "fr": {"one", "many", "other"},
          "tr": {"one", "other"}, "ru": {"one", "few", "many", "other"},
-         "ar": {"zero", "one", "two", "few", "many", "other"}, "zh": {"other"}, "ja": {"other"}}
+         "ar": {"zero", "one", "two", "few", "many", "other"}, "zh": {"other"}, "zh-Hant": {"other"}, "ja": {"other"}}
 # Whose nouns change with the count: a count is a set of forms there, never one text.
 INFLECTED = {"es", "pt", "fr", "ru", "ar"}
 

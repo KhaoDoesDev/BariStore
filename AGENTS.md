@@ -90,7 +90,7 @@ alabilmeli"):
   front; a stop is noticed and said (`held.py`).
   WebKit pauses the video when a-Shell leaves the front (owner, alpha.1): the
   page plays it again (a muted video needs no tap); when iOS closes the
-  Picture in Picture, the task sheet offers to show it again.
+  Picture in Picture, the task's square offers to show it again.
 - Installed with one line (owner, 2026-12-01):
   `curl -fsSL https://barismd.github.io/BariStore/install.sh | sh`
   (`docs/install.sh`, the website's). The code in `~/Documents/.baristore/app`
@@ -218,17 +218,23 @@ alabilmeli"):
   2) is logged, not run: no app is known to send one. A script per app in My
   Apps; `baristore openjit APP [script]` for Shortcuts, which starts the app
   at once (no page, no Picture in Picture).
-- My Apps' row is the name, the version and the time left in short ("6 days
-  left", one line; days rounded, so a fresh 7-day app says 7); the rest is in
-  its •••, with the expiry's date, hour and the days and hours left, and JIT
-  as a button by the name at its top (its script stays below) (owner,
-  2026-12-02: "No extensions" there, and the time left wrapping, were too
-  much). Updates shows the new version, then the one installed ("Now …"):
-  "old → new" in one line was cut before the new one.
-- A tab's view comes in once, from the side of the tab it comes from, its
-  parts one after another; a redraw (a toggle in Options) does not play it
+- My Apps' row is the icon in its ring, the name, the version and the time
+  left in short ("6 days left", one line; days rounded, so a fresh 7-day app
+  says 7) (owner, 2026-12-02: "No extensions" there, and the time left
+  wrapping, were too much). The ring has the icon's own shape, a little
+  outside it, and empties clockwise from the top (owner, 1.4.0: "yuvarlak
+  yapmayıp default ios uygulama ikonu kenarları ölçüsünde biraz dıştan";
+  `ringIcon`): a free team's apps on 7 days, a paid team's and a
+  certificate's on a year. A tap opens the app's page (the expiry's date,
+  hour, days and hours left, JIT and its script, what signed it); a long
+  press lifts the row with its menu. Updates shows the new version, then the
+  one installed ("Now …"): "old → new" in one line was cut before the new
+  one; Update all when there are more than one (1.4.0).
+- A tab's view comes in once, rising a little as it fades in; a page opened
+  from it slides in from the side and back, as iOS's navigation does, and
+  each tab keeps its own pages; a redraw (a toggle in Options) plays nothing
   again (owner, 1.3.1: the screen jumped up and down).
-- The page and its sheets are drawn by changing only what differs
+- The page and what shows over it are drawn by changing only what differs
   (`morph`; owner, 1.3.4-alpha.3: a tap on an option, even on the install
   sheet, brought every icon back with its spinner and fade, as innerHTML
   made every node again on every redraw: a tap, a toggle, a poll that
@@ -237,23 +243,22 @@ alabilmeli"):
   and a switch or a choice moves with its transition (they were made anew:
   no animation was seen). A picture shown once is drawn shown; one that
   failed is not asked for again for two minutes.
-- The tab bar's lens can be held and slid to another tab; sheets slide out
-  as they slid in (owner, alpha.2). The lens only translates, on a layer of
-  its own; its look grows on a layer inside it (a scale on it scaled its
-  slide: it overran the bar's right end, alpha.3), measured once per slide.
-  Each frame it closes on the finger by a part of the way, its look
-  stretching with its speed, and lands with a squash; a redraw while it is
-  slid leaves it alone (owner, 1.3.4-alpha.3: it still stuttered; a poll's
-  redraw put it back under its tab for a frame).
+- The tab bar floats (owner, 1.4.0: "Tek isteğim 1'in altındaki bar'ın
+  yüzen olması"); 900 px wide and more (an iPad) a sidebar takes its place.
+  Its lens can be held and slid to another tab (owner, alpha.2). The lens
+  only translates (a scale on it scaled its slide: it overran the bar's right
+  end, alpha.3), measured once per slide; each frame it closes on the finger
+  by a part of the way; a redraw while it is slid leaves it alone (owner,
+  1.3.4-alpha.3: it still stuttered; a poll's redraw put it back under its
+  tab for a frame).
 - Every press is felt (owner, 1.3.4-alpha.3: toggles, presses and zooms
   were not felt): what can be tapped sinks while held and springs back with
   a bounce, a quick tap too (`.press`, kept at least 120 ms); a switch's
-  knob springs across, a choice's dot pops, a sheet rises from the bottom
-  edge over a dim that fades on its own, and glides to a new height when
-  its content changes; a toast pops in and out. Reduce Motion makes all of
-  it instant. A sheet's own pages keep its height (owner, 1.3.5-alpha.1: a
-  source of one app was very slow, Team Picks was not: the blurred sheet
-  glided 808→291→808 px at every step between Sources and a short source).
+  knob springs across, a choice's dot pops; an alert and the task's square
+  pop in over a dim and fade out; a toast drops in and out. Where WebKit
+  gives its switch a tap the device feels (iOS 18), a hidden switch is
+  toggled for a tab slid to, a long press, Refresh (`haptic`; untested on
+  device). Reduce Motion makes all of it instant.
 - Pairing and Install to LiveContainer, which wait for another app, have
   Cancel (owner, alpha.3: Pair again tapped by mistake could not be left).
 - LiveContainer2 and LiveContainer3 are in the store (owner, alpha.4:
@@ -265,8 +270,16 @@ alabilmeli"):
   Mach-O UUID, the grey icon, PrimaryLiveContainerTeamId, no PlugIns, SideStore
   frameworks or intents), with the installed LiveContainer's app group;
   `Options.copy` keeps it for updates and refreshes.
-- An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
-  Apple ID (owner, 2026-12-01), `enterprise.py`. Apps keep BariStore's
+- Enterprise certificates (.p12 + .mobileprovision) sign instead of an Apple
+  ID (owner, 2026-12-01), or beside it, several of them (owner, 1.4.0, issue
+  41), `enterprise.py`: each in `enterprise/<serial>/` (1.3.x's one is moved
+  there). With more than one way to sign, Install asks every time: the Apple
+  ID on top (its App IDs left, how many reusable, its apps on the device),
+  then each certificate (its team, until when, its apps); one tapped
+  installs. An installed app is updated and refreshed with what signed it
+  (`App.signer_of`: its certificate while BariStore has it, else the Apple
+  ID; one job per signer, `App.jobs`), a refresh of both says each part.
+  Use main profile is the Apple ID's. Apps keep BariStore's
   identifiers (under its prefix for a `TEAM.prefix.*` profile); a profile
   for one App ID signs every app with that App ID's application-identifier,
   each under its own identifier, as Feather and zsign do (1.3.3-alpha.1;
@@ -275,22 +288,24 @@ alabilmeli"):
   Feather keeps them (1.3.2 and alpha.1 removed them on an assumption; owner
   asked if that was certain, 1.3.3). An app signed by another team is installed anew beside its old
   copy (iOS refuses an upgrade whose application-identifier changes).
-- The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
-  what floats (tab bar, sheets, toast); OLED black option. Cards and tiles
-  have a hairline, no blurred shadow: WebKit painted it again at every
-  frame of a view's entrance (1.3.6, published again). The logo is
-  `logo.png` (rendered from `logo.svg`, which stays as its source).
-  glisse (0kzh/glisse, owner, 1.3.4-alpha.2: "mantıklıysa yap") is React,
-  and its refraction is Chromium's alone (an SVG filter in backdrop-filter);
-  in WebKit it draws blur and a lit rim, and a moving filtered lens costs a
-  frame's time. So its look is borrowed, not the library: the lit rim on
-  what floats, a highlight on the lens; with what it lacked (owner: "eksik
-  animasyonlar geçişler"): a sheet's own pages (Sources › a source › an app,
-  Reuse an App ID) slide in from the side and back, a choice fills, a
-  switch's knob stretches while held, and every press shows (above).
+- The page (1.4.0, made anew; owner: plain, light, not AI-looking, familiar
+  to a new user, icons, less clutter, an iPad layout, pages instead of
+  sheets; of five designs they chose "iOS Klasik") is drawn as iOS draws its
+  own apps: grouped lists on grey, large titles, the floating tab bar
+  (Featured, News, My Apps, Options), pages that slide in, alerts in the
+  middle, a task as a square with the app's icon in a ring (Hide leaves a
+  pill above the tab bar), setup one full screen a step. BariStore's navy
+  (#15337F), very round corners, dark mode as the system's, OLED black
+  option. An app's page: Install on top, Install to LiveContainer under it,
+  the version, options and App ID in Advanced (closed; the newest stable
+  version, a track's when none is). No blur anywhere (a backdrop filter is
+  drawn again at every frame); cards and tiles have a hairline, no blurred
+  shadow (WebKit painted it again at every frame of a view's entrance:
+  1.3.6, published again). The logo is `logo.png` (rendered from
+  `logo.svg`, which stays as its source).
 - **Use main profile** (owner, 2026-12-04, issues 26, 27, 28: "Keep App
-  Extensions (Use Main Profile)", on by default, in Options and on the
-  install sheet, with reused App IDs too): SideStore's PRs 1012 and 1013 and
+  Extensions (Use Main Profile)", on by default, in Options and in an app's
+  Advanced, with reused App IDs too): SideStore's PRs 1012 and 1013 and
   AltSign (2025-06) read; LiveContainer's own guide installs
   LiveContainer+SideStore so. Only the app's App ID and profile are asked
   for; each extension keeps its identifier under the app's (the reused or
@@ -304,9 +319,9 @@ alabilmeli"):
   many more), without extensions, or Cancel (no page: Cancel); the next try
   keeps the refused one's App ID and identifiers. Not for an enterprise
   certificate, whose one profile signs every bundle already.
-- The install sheet's App ID (owner, 1.3.4-alpha.2: a Reuse row for each App
+- The App ID, in an app's Advanced (owner, 1.3.4-alpha.2: a Reuse row for each App
   ID took too much room): its own or a new App ID, Replace, one **Reuse an
-  App ID ›** row (the one picked shows in it), Custom App ID. Its list names
+  App ID ›** row (the one picked shows in it), Custom App ID. Its page names
   the App IDs of apps not on this device, each with what it is under (as My
   Apps tags it: "under …", "extension"), its identifier, and until when on
   the right. New App ID is what `install.fresh_identifier` takes (its own
@@ -348,7 +363,10 @@ alabilmeli"):
   (owner, 2026-12-05: nothing goes to a server). `tests/test_lang.py` checks every catalog against the page and
   the website. Pull request 24 (a contributor's languages for the page) was
   compared text by text: its better wording is in; its loading (a list from
-  the server, an en.json) and words iOS does not use were left.
+  the server, an en.json) and words iOS does not use were left. Traditional
+  Chinese (`zh-Hant`, issue 42; 1.4.0) is made from the Simplified catalog:
+  Taiwan's iOS words first (裝置, 設定, 憑證, 捷徑, 子母畫面, 描述檔, 區域網路),
+  then ICU's Hans-Hant for the rest; zh-TW, zh-HK, zh-MO and zh-Hant take it.
 - **Options › Help** (owner, 2026-12-04): Report a problem, Request or
   suggestion, Log. A report opens a new GitHub issue in the browser, for the
   user to check and submit (`doctor.issue`: titled "[Bug]" or "[Feature
@@ -370,6 +388,16 @@ alabilmeli"):
   a time as it is scrolled, as Featured's (1.3.5-alpha.1, a user: a big
   source lagged and crashed the store; 795 rows drawn at once took 1.26 s
   and 300 ms a frame).
+- **News** (owner, 1.4.0: as SideStore's and AltStore's News; BariStore
+  posts none of its own): what the user's sources post (an AltSource's
+  `news`: title, caption, date, tintColor, imageURL, url, appID), newest
+  first, ten a source (`store.parse_news`), kept beside the catalog
+  (`news.json`; a source that does not answer keeps its own). A story opens
+  its link in Safari, else its app's page; the tab's dot says there is news
+  not seen yet. News › its sources: a switch for each source's news
+  (`news_off` in settings.json), the source and its apps kept (owner: "ipa
+  kaynağından bağımsız olarak kaynak silinmeden"); sources are added and
+  removed in Featured.
 
 ## From rootshell's 1.2.x (ported) and what stayed rootshell's
 
@@ -384,8 +412,9 @@ Shortcuts (`baristore`, `baristore refresh`, here a-Shell's Execute Command);
 `baristore refresh` in the terminal or in the running store; why iOS stopped
 the store, said once on the page, in the log and in a task that failed
 meanwhile; Local Network asked before the first pairing; Wi-Fi checked at
-every connection (1.2.0 kept the start's answer); no knocking on every port on
-mobile data or with LocalDevVPN off (1.2.0/1.2.1); certificate export/import
+every pairing (1.2.0 kept the start's answer; a paired device is tried off
+Wi-Fi too since 1.4.0, § a-Shell); no knocking on every port on mobile data
+or with LocalDevVPN off (1.2.0/1.2.1); certificate export/import
 (.p12) and the certificate list; LiveContainer's certificate, its sources and
 Install to LiveContainer (from a source, and of an added IPA); custom App IDs
 and reusing one; app icons the user picks; Increased Memory Limit; beta tracks
@@ -501,6 +530,21 @@ successful try; pairing without it is untested.
   closed ports a second: the search (`session._sweep`) opens connections
   without waiting for each, at most 250 a second, and tries the silent ones
   again slower.
+- Off Wi-Fi (mobile data, Airplane Mode) LocalDevVPN's echo comes back too,
+  so a paired device is tried there (1.4.0, issues 34 and 39: Refresh all
+  from an automation failed with "Not on Wi-Fi"; the owner saw it on an iPad
+  off Wi-Fi): only the port saved and 49152 (mDNSResponder's question goes
+  to the Wi-Fi address, and the ports are not searched); a refusal there
+  says to join Wi-Fi (`session.OFF_WIFI`). Pairing still needs Wi-Fi
+  (`route(wifi=True)`). Untested on device: whether the device's
+  RemotePairing and its tunnel answer through LocalDevVPN off Wi-Fi.
+- WebKit (a-Shell's web view) paints the page in tiles; back in front, or
+  short of memory, it left some unpainted: black above, the page under a
+  task drawn below (the owner's screenshot and recording on 1.3.6). The page
+  draws nothing with a backdrop filter or a blurred shadow, moves one layer
+  at a time, and, coming back in front, changes the root's colour for two
+  frames, too little to see, so all of it is painted again (`repaint`; a
+  transform on the root made the page black itself). Untested on device.
 
 ## Layout
 
@@ -534,7 +578,7 @@ the release.
   made> SWITCH_PASSWORD=<its password>` opens and checks a real switch file
   (test_switch.py): make one with their store natively (`cargo build`,
   `HOME=<a home> target/debug/baristore`, then the page's Switch to a-Shell or
-  `/api/action` `switch_export`). Check the page (every sheet, the Picture
+  `/api/action` `switch_export`). Check the page (every page, the Picture
   in Picture faces, Reconnecting…) in Chromium after changing it, and its
   motion in WebKit too, which Chromium does not show (1.3.6: shadows
   painted at every frame): `apt-get install webkit2gtk-driver xvfb`, then
@@ -548,6 +592,57 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.4.0-alpha.1 on the test branch (2026-12-09; the owner's request after
+1.3.6: Install to LiveContainer off Wi-Fi, the black page, issues 29, 30,
+34, 38, 39, 40, 41, 42, iOS 27, news, Update all, the page made anew),
+untested on device, each item from its cause:
+
+- The page made anew (above: "iOS Klasik", the floating tab bar, an iPad's
+  sidebar, pages instead of sheets, icons, the task's square, the ring in
+  the icon's shape). Checked in Chromium (every page, light and dark, 390
+  px and an iPad's width, Arabic) and in WebKit (WebKitGTK under xvfb): no
+  black page; a tab's second visit came in with 41-54 frames in 0.9 s
+  (Featured 41, News 44, My Apps and Options 54), the longest gap 113 ms.
+  The black page itself (the owner's recording on 1.3.6) is WebKit's tiles
+  (§ a-Shell); not reproduced here.
+- Install to LiveContainer did nothing off Wi-Fi: it read LiveContainer's
+  sources on the device first, and the device's "Not on Wi-Fi" ended the
+  task. LiveContainer needs neither Wi-Fi nor LocalDevVPN to download an
+  app: when the device cannot be asked, the IPA's address goes to it
+  (`livecontainer://install`); the device's apps last seen are kept
+  (`device-apps.json`), so the page offers it where LiveContainer is.
+- Issues 34 and 39 (refresh on mobile data; the owner's automation failing
+  on an iPad off Wi-Fi): a paired device is tried through LocalDevVPN off
+  Wi-Fi (§ a-Shell). Whether iOS answers there is the device's.
+- Issue 29 (Refresh all from a Shortcut failing at the App IDs): what only
+  reads from Apple's developer services is asked again after 2 and 5 s when
+  the network or the server fails (`portal.READS`); the Shortcut's Wait
+  stays.
+- Issue 38 (Refresh by itself's "If Network Details has any value: off
+  Wi-Fi it does nothing" was not understood): the step is gone, as off
+  Wi-Fi now refreshes too; Refresh by itself is the automation and Run
+  Shortcut: Refresh all (docs/shortcut.md, the website, Options ›
+  Shortcuts, every language).
+- Issue 40 (closed; sign-in failing with "win.ani.sidestore.io: HTTP 502"):
+  that server answers 502 since 2026-11-30 and was the last of the list, so
+  its error replaced Apple's answer to an earlier server. Apple's answer is
+  kept now, and the server is out of the list (SideStore's live list still
+  brings it back if it answers again).
+- Issue 41: several certificates beside the Apple ID, Install asks (above).
+- Issue 42: Traditional Chinese, the page's and the website's (above).
+- Issue 30 (every tunnel port timing out after pair-verify, Wi-Fi on en2):
+  not reproduced, nothing in BariStore tells that device apart (the tunnel
+  is dialled as the control channel that answered); closed with why and
+  what to try.
+- Setup refuses below iOS 27, where RemotePairing cannot pair with
+  BariStore, when the version can be read (`ashell.ios_version`:
+  SystemVersion.plist, else Darwin's version); an app's page says when a
+  version needs a newer iOS.
+- News from the user's sources, each source's news on or off; Update all.
+- The website's screens are the new page's (News among them), with the
+  signer, News and Traditional Chinese texts; its five buttons above the
+  phone fit 390 px in Russian (they overflowed).
 
 1.3.6 (1.3.6-alpha.1 and alpha.2 on the test branch) was released to main
 by the owner (2026-12-06: "1.3.6 main'e pushla"); each item below is

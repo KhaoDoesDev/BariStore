@@ -699,7 +699,11 @@ def login(email, password, ask, status, store_client):
             adv = anisette.advertised(http_client(), server)
         except RuntimeError as e:
             log("gsa: %s" % e)
-            last = Other(str(e))
+            # A server that does not answer says nothing about the sign-in:
+            # Apple's answer to an earlier one is kept (issue 40: the last
+            # server's 502 was all a failed sign-in said).
+            if not attempts:
+                last = Other(str(e))
             continue
         claims = list(anisette.CLAIMS)
         if route and route[0] == server:

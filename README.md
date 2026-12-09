@@ -18,6 +18,7 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 <p align="center">
 <img src="docs/screens/featured.jpg" width="200" alt="Featured">&nbsp;
 <img src="docs/screens/app.jpg" width="200" alt="An app">&nbsp;
+<img src="docs/screens/news.jpg" width="200" alt="News">&nbsp;
 <img src="docs/screens/my-apps.jpg" width="200" alt="My Apps">
 </p>
 
@@ -56,17 +57,18 @@ you like) and Open an app with JIT.
 - **All 3 app slots stay yours:** BariStore runs inside a-Shell or a-Shell mini.
 - **Refresh in seconds:** only the profiles are renewed, nothing is signed or sent again.
 - **JIT with one tap** for emulators and other JIT apps, inside LiveContainer too.
-- **Sources and updates:** app sources, any IPA from Files, one-tap updates, beta tracks per app.
+- **Sources, news and updates:** app sources and their news, any IPA from Files, Update all, beta tracks per app.
 - **Your App IDs, your icons:** reuse or type App IDs, one App ID for an app and its extensions (or drop them),
   Increased Memory Limit, any picture as an app's icon.
 - **LiveContainer:** send an app or an IPA straight into it; LiveContainer2 and LiveContainer3 run more apps at
   once.
 - **iPhone and iPad with one Apple ID:** export the certificate on one, import it on the other.
-- **Enterprise certificates:** sign with a .p12 and its profile instead of an Apple ID.
+- **Enterprise certificates:** sign with a .p12 and its profile, beside your Apple ID or instead of it: Install asks
+  which.
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
   certificate.
 - **In your language:** the store and the website speak English, Spanish, Portuguese, French, Turkish, Russian,
-  Arabic, Chinese and Japanese.
+  Arabic, Chinese (Simplified and Traditional) and Japanese.
 - **Help from the store:** report a problem or suggest something in Options › Help: it opens on GitHub, with the
   log if you want.
 

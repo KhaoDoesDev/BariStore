@@ -4,8 +4,9 @@ certificate and key) and the .mobileprovision made for it, usually an
 enterprise (in-house) profile for every device and every App ID of the team
 (`TEAM.*`). Nothing is asked of Apple: the profile gives the team, the
 entitlements and how long the apps last, so there is nothing to refresh until
-it expires. Kept in ~/Documents/.baristore/enterprise/, readable by this app
-only."""
+it expires. Several can be kept beside an Apple ID (1.4.0, issue 41), each in
+~/Documents/.baristore/enterprise/<its serial>/, readable by this app only;
+the install asks which signs when there is more than one way."""
 
 import datetime
 import os
@@ -16,6 +17,7 @@ from .log import line as log
 from .sign import bundle, codesign, p12
 
 DIR = "enterprise"
+FILES = ("cert.der", "key.der", "profile.mobileprovision")
 
 
 class EnterpriseError(Exception):
@@ -47,7 +49,7 @@ class Enterprise:
         return not self.app_id.endswith("*")
 
     def json(self):
-        return {"name": self.name, "team": self.team, "team_name": self.team_name, "app_id": self.app_id,
+        return {"serial": self.serial, "name": self.name, "team": self.team, "team_name": self.team_name, "app_id": self.app_id,
                 "expires": min(x for x in (self.expires, self.info.not_after) if x) if self.expires else 0}
 
 
@@ -57,22 +59,52 @@ def _unix(v):
     return 0
 
 
-def _path(name):
-    return os.path.join(state.path(DIR), name)
+def _read(folder):
+    with open(os.path.join(folder, "cert.der"), "rb") as f:
+        cert = f.read()
+    with open(os.path.join(folder, "key.der"), "rb") as f:
+        key = crypto.rsa_from_der(f.read())
+    with open(os.path.join(folder, "profile.mobileprovision"), "rb") as f:
+        profile = f.read()
+    return Enterprise(cert, key, profile)
 
 
-def load():
-    """The certificate and profile in use, or None (an Apple ID signs)."""
+def _moved_in():
+    """1.3.x kept its one certificate in enterprise/ itself: it goes into a
+    folder of its own, as every certificate is kept now."""
+    root = state.path(DIR)
+    if not os.path.isfile(os.path.join(root, "cert.der")):
+        return
     try:
-        with open(_path("cert.der"), "rb") as f:
-            cert = f.read()
-        with open(_path("key.der"), "rb") as f:
-            key = crypto.rsa_from_der(f.read())
-        with open(_path("profile.mobileprovision"), "rb") as f:
-            profile = f.read()
-        return Enterprise(cert, key, profile)
+        ent = _read(root)
     except (OSError, ValueError, bundle.BundleError):
-        return None
+        return
+    os.makedirs(os.path.join(root, ent.serial), exist_ok=True)
+    for name in FILES:
+        os.replace(os.path.join(root, name), os.path.join(root, ent.serial, name))
+
+
+def load_all():
+    """The certificates the user added, the first added first."""
+    _moved_in()
+    root = state.path(DIR)
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return []
+    found = []
+    for name in names:
+        folder = os.path.join(root, name)
+        try:
+            found.append((os.stat(os.path.join(folder, "cert.der")).st_mtime, name, _read(folder)))
+        except (OSError, ValueError, bundle.BundleError):
+            continue
+    return [e for _, _, e in sorted(found, key=lambda x: x[:2])]
+
+
+def load(serial):
+    """The certificate with this serial, or None."""
+    return next((e for e in load_all() if e.serial == serial), None)
 
 
 def save(p12_data, password, profile, udid):
@@ -99,16 +131,19 @@ def save(p12_data, password, profile, udid):
         raise EnterpriseError("The profile does not include this device.")
     if not ent.team:
         raise EnterpriseError("The profile names no team.")
-    os.makedirs(state.path(DIR), exist_ok=True)
-    state.write_private(_path("cert.der"), cert)
-    state.write_private(_path("key.der"), crypto.rsa_to_der(key))
-    state.write_private(_path("profile.mobileprovision"), profile)
-    log("enterprise: %s (team %s, App ID %s) in use" % (ent.name, ent.team, ent.app_id))
+    _moved_in()
+    folder = os.path.join(state.path(DIR), ent.serial)
+    os.makedirs(folder, exist_ok=True)
+    state.write_private(os.path.join(folder, "cert.der"), cert)
+    state.write_private(os.path.join(folder, "key.der"), crypto.rsa_to_der(key))
+    state.write_private(os.path.join(folder, "profile.mobileprovision"), profile)
+    log("enterprise: %s (team %s, App ID %s) added" % (ent.name, ent.team, ent.app_id))
     return ent
 
 
-def forget():
-    state.remove_tree(state.path(DIR))
+def forget(serial=""):
+    """One certificate (its serial), or every one."""
+    state.remove_tree(os.path.join(state.path(DIR), serial) if serial else state.path(DIR))
 
 
 def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):

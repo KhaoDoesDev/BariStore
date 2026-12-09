@@ -19,7 +19,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import helpers  # noqa: E402
-from baristore import app as app_mod, enterprise, install  # noqa: E402
+from baristore import app as app_mod, crypto, enterprise, install  # noqa: E402
 from baristore.device import services  # noqa: E402
 from baristore.sign import bundle, p12  # noqa: E402
 
@@ -59,17 +59,54 @@ class Enterprise(unittest.TestCase):
             with self.assertRaises(enterprise.EnterpriseError) as e:
                 enterprise.save(self.p12, password, prof, UDID)
             self.assertIn(words, str(e.exception))
-        self.assertIsNone(enterprise.load())
+        self.assertEqual(enterprise.load_all(), [])
         # A profile that lists this device is fine.
         enterprise.save(self.p12, "secret", profile(self.cert, ProvisionsAllDevices=False,
                                                     ProvisionedDevices=[UDID]), UDID)
 
+    def test_several(self):
+        """Several certificates side by side (issue 41), the first added first; one forgotten leaves the others.
+        1.3.x's one certificate, kept in enterprise/ itself, is taken into a folder of its own."""
+        other, _, _ = helpers.identity()
+        first = enterprise.save(self.p12, "secret", profile(self.cert), UDID)
+        second = enterprise.save(p12.pkcs12(other.leaf, other.key, "pw", "Other"), "pw",
+                                 profile(other.leaf, TeamName="Other Corp"), UDID)
+        self.assertEqual([e.serial for e in enterprise.load_all()], [first.serial, second.serial])
+        self.assertEqual(enterprise.load(second.serial).team_name, "Other Corp")
+        enterprise.forget(first.serial)
+        self.assertEqual([e.serial for e in enterprise.load_all()], [second.serial])
+        enterprise.forget()
+        root = os.path.join(helpers.os.environ["BARISTORE_HOME"], "enterprise")
+        os.makedirs(root, exist_ok=True)
+        for name, data in (("cert.der", self.cert), ("key.der", crypto.rsa_to_der(self.key)),
+                           ("profile.mobileprovision", profile(self.cert))):
+            with open(os.path.join(root, name), "wb") as f:
+                f.write(data)
+        self.assertEqual([e.serial for e in enterprise.load_all()], [first.serial])
+        self.assertFalse(os.path.exists(os.path.join(root, "cert.der")))
+
+    def test_signer(self):
+        """What signs an installed app again: the certificate that signed it while it is kept, else the Apple ID
+        when one is signed in, else the first certificate."""
+        ent = enterprise.save(self.p12, "secret", profile(self.cert), UDID)
+        store = app_mod.App()
+        by_cert = install.Installed(original_id="com.a", name="A", version="1", ipa_path="x", cert_serial=ent.serial)
+        by_apple = install.Installed(original_id="com.b", name="B", version="1", ipa_path="x", cert_serial="0a0b")
+        store.i["setup"]["signed_in"] = True
+        certs = enterprise.load_all()
+        self.assertEqual((store.signer_of(by_cert, certs), store.signer_of(by_apple, certs)), (ent.serial, "apple"))
+        store.i["setup"]["signed_in"] = False
+        self.assertEqual(store.signer_of(by_apple, certs), "")
+        self.assertEqual([c["serial"] for c in store.snapshot()["setup"]["enterprise"]], [ent.serial])
+        store.stop_enterprise(ent.serial)
+        self.assertEqual((enterprise.load_all(), store.i["setup"]["enterprise"]), ([], []))
+
     def test_kept_and_signs(self):
         ent = enterprise.save(self.p12, "secret", profile(self.cert), UDID)
-        again = enterprise.load()
+        again = enterprise.load(ent.serial)
         self.assertEqual((again.team, again.team_name, again.app_id), ("ENTTEAM123", "Example Corp", "*"))
         self.assertGreater(again.json()["expires"], 0)
-        self.assertEqual(oct(os.stat(os.path.join(helpers.os.environ["BARISTORE_HOME"], "enterprise",
+        self.assertEqual(oct(os.stat(os.path.join(helpers.os.environ["BARISTORE_HOME"], "enterprise", ent.serial,
                                                   "key.der")).st_mode & 0o777), "0o600")
         info = lambda id_, exe: plistlib.dumps({"CFBundleIdentifier": id_, "CFBundleExecutable": exe,
                                                 "CFBundleShortVersionString": "1.0"})
@@ -165,7 +202,7 @@ class Enterprise(unittest.TestCase):
         store.ask = lambda kind, title, message, options: asked.append((title, message))
 
         def job():
-            ent = enterprise.load()
+            ent = enterprise.load_all()[0]
             j = app_mod.Job(None, None, None, UDID, "device", ent)
             j.team = type("Team", (), {"id": ent.team, "name": ent.team_name})()
             return j

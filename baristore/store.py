@@ -366,9 +366,40 @@ def picks(c):
     return out
 
 
+NEWS_PER_SOURCE = 10
+
+
+def parse_news(doc, name, url):
+    """A source's news as AltStore and SideStore show it in their News tab
+    (`news`: title, caption, date, tintColor, imageURL, url, appID), its
+    newest first; BariStore posts none of its own (owner, 1.4.0)."""
+    out = []
+    for n in _list(doc, "news"):
+        title = _text(n, "title").strip()
+        if not title:
+            continue
+        link = _text(n, "url").strip()
+        out.append({"id": _text(n, "identifier") or title, "source": name, "source_url": url, "title": title,
+                    "caption": _text(n, "caption").strip(), "date": _text(n, "date")[:25],
+                    "tint": _text(n, "tintColor").lstrip("#")[:8], "image": _text(n, "imageURL"),
+                    "url": link if link.startswith(("https://", "http://")) else "", "app": _text(n, "appID")})
+    out.sort(key=lambda n: n["date"], reverse=True)
+    return out[:NEWS_PER_SOURCE]
+
+
+def cached_news():
+    try:
+        with open(state.path("news.json"), "rb") as f:
+            n = json.load(f)
+        return [x for x in n if isinstance(x, dict) and "title" in x] if isinstance(n, list) else []
+    except (OSError, ValueError):
+        return []
+
+
 def refresh():
     """Fetches everything (concurrently); falls back to the cached catalog
-    for sources that do not answer. (catalog, sources)."""
+    (and news) for sources that do not answer. (catalog, sources); the news
+    of every source is kept beside the catalog (cached_news)."""
     c = client()
     listed = sources()
 
@@ -389,7 +420,8 @@ def refresh():
         picked = pool.submit(picks, c)
         results = list(pool.map(fetch, listed))
         picked = picked.result()
-    cached = cached_catalog()
+    cached, old_news = cached_catalog(), cached_news()
+    news = []
     merged = {a["key"]: a for a in picked}
     if not any(a.get("featured") for a in merged.values()):
         merged.update({a["key"]: a for a in cached if a.get("featured")})
@@ -398,6 +430,7 @@ def refresh():
         if isinstance(doc, dict):
             s["name"], apps = parse_source(doc, s)
             s["identifier"], s["error"] = _text(doc, "identifier"), ""
+            found = parse_news(doc, s["name"], s["url"])
         else:
             log("store: %s: %s" % (s["url"], doc))
             s["error"] = doc
@@ -406,6 +439,7 @@ def refresh():
             # did not answer can share an app.
             apps = [dict(a, versions=[dict(v) for v in a["versions"] if v.get("source_url") == s["url"]])
                     for a in cached if any(v.get("source_url") == s["url"] for v in a.get("versions", []))]
+            found = [n for n in old_news if n.get("source_url") == s["url"]]
         # One identifier is one source (AltStore adds a source once by it): a
         # second address of it is kept as the first's (`also`), not listed.
         same = next((k for k in kept if s["identifier"] and k["identifier"] == s["identifier"]), None)
@@ -414,6 +448,7 @@ def refresh():
             same["also"] += [s["url"]] + s["also"]
             continue
         kept.append(s)
+        news += found
         for app in apps:
             existing = merged.get(app["key"])
             if existing is None:
@@ -433,10 +468,12 @@ def refresh():
                         existing[k] = app.get(k)
     listed = kept
     catalog = [merged[k] for k in sorted(merged)]
-    try:
-        state.write_private(state.path("catalog.json"), json.dumps(catalog))
-    except OSError:
-        pass
+    news.sort(key=lambda n: n["date"], reverse=True)
+    for name, value in (("catalog.json", catalog), ("news.json", news)):
+        try:
+            state.write_private(state.path(name), json.dumps(value))
+        except OSError:
+            pass
     save_sources(listed)
     return catalog, listed
 

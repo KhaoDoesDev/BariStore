@@ -485,6 +485,26 @@ class Finding(unittest.TestCase):
         with self.assertRaises(session.NoRoute):
             session._sweep([port], lambda pct: None, wait=0.3)
 
+    def test_off_wifi_only_the_ports_it_had(self):
+        # Refresh on mobile data (issues 34 and 39): LocalDevVPN is enough to
+        # try; mDNSResponder and the other ports are not searched there.
+        os.environ.pop("BARISTORE_DEVICE", None)
+        knocked = []
+        real = session.netinfo.wifi_joined, session.udp_echo, session.knock, session.advertised_ports
+        self.addCleanup(lambda: (setattr(session.netinfo, "wifi_joined", real[0]),
+                                 setattr(session, "udp_echo", real[1]), setattr(session, "knock", real[2]),
+                                 setattr(session, "advertised_ports", real[3]), session._forget_port()))
+        session.netinfo.wifi_joined = lambda: False
+        session.udp_echo = lambda host, data, wait: True
+        session.knock = lambda host, port, answer: knocked.append(port) or session.CLOSED
+        session.advertised_ports = lambda: self.fail("mDNSResponder asked off Wi-Fi")
+        self.assertIsNone(session.route())
+        self.assertEqual(session.route(wifi=True), session.NO_WIFI)
+        session._save_port(50321)
+        with self.assertRaises(session.NoRoute) as e:
+            session._Search()._find()
+        self.assertEqual((str(e.exception), knocked), (session.OFF_WIFI, [50321, session.PAIRING_PORT]))
+
     def test_one_search_for_everyone(self):
         os.environ.pop("BARISTORE_DEVICE", None)
         calls, release = [], threading.Event()

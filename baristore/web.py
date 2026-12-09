@@ -145,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, pkgutil.get_data(__package__, "page.html"), "text/html; charset=utf-8")
         if route == "/logo.png":
             return self._send(200, pkgutil.get_data(__package__, "logo.png"), "image/png", "private, max-age=604800")
-        if re.fullmatch(r"/lang/[a-z]{2}\.json", route):
+        if re.fullmatch(r"/lang/[a-z]{2}(-Hant)?\.json", route):
             # The page's texts in a language (page.html, useLanguage); the page asks again after an update.
             try:
                 return self._send(200, pkgutil.get_data(__package__, route[1:]), "application/json; charset=utf-8")
@@ -436,9 +436,10 @@ def action(app, r, web):
 
     try:
         if name == "check":
-            app.check_route()
             from .pairing import flow
-            if flow.load_record() is not None:
+            paired = flow.load_record() is not None
+            app.check_route(wifi=not paired)
+            if paired:
                 app.device(wait=False)
                 # What is on the device (whether LiveContainer is, for one).
                 try:
@@ -459,7 +460,7 @@ def action(app, r, web):
             except TaskError as e:
                 return {"ok": False, "message": str(e)}
         if name == "enterprise_stop":
-            app.stop_enterprise()
+            app.stop_enterprise(_s(r, "serial"))
             return ok("stopped")
         if name == "sign_out":
             app.sign_out()
@@ -484,11 +485,12 @@ def action(app, r, web):
             app.remove_source(_s(r, "url"))
             return ok("removed")
         if name == "install":
-            key, index, reuse, opts = _s(r, "key"), _int(r, "version"), _reuse(app, r), _options(r)
-            return started("Installing %s" % _s(r, "name"), lambda a: a.install_version(key, index, opts, reuse))
+            key, index, reuse, opts, signer = _s(r, "key"), _int(r, "version"), _reuse(app, r), _options(r), \
+                _s(r, "signer")
+            return started("Installing %s" % _s(r, "name"), lambda a: a.install_version(key, index, opts, reuse, signer))
         if name == "install_local":
-            path, reuse, opts = _s(r, "path"), _reuse(app, r), _options(r)
-            return started("Installing %s" % _s(r, "name"), lambda a: a.install_local(path, opts, reuse))
+            path, reuse, opts, signer = _s(r, "path"), _reuse(app, r), _options(r), _s(r, "signer")
+            return started("Installing %s" % _s(r, "name"), lambda a: a.install_local(path, opts, reuse, signer))
         if name == "lc_install":
             key, index = _s(r, "key"), _int(r, "version")
             return started("%s to LiveContainer" % _s(r, "name"), lambda a: a.lc_install(key, index))
@@ -596,6 +598,13 @@ def action(app, r, web):
             return ok("Copied." if ashell.copy(_s(r, "text")) else "")
         if name == "open_shortcuts":
             return ok("opened" if app.open_app("shortcuts://") else "")
+        if name == "open_link":
+            # A source's news or an app's page, in Safari: a link in a-Shell's
+            # web view would replace the store's page.
+            url = _s(r, "url")
+            if not re.fullmatch(r"https?://[^\s]+", url):
+                raise ValueError("not a web address")
+            return ok("opened" if app.open_app(url) else "")
         if name == "quit":
             threading.Thread(target=lambda: (time.sleep(0.3), web.quit()), daemon=True).start()
             return ok("bye")

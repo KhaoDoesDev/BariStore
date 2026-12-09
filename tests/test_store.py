@@ -1,8 +1,8 @@
 """main 1.2.3's own unit tests for what the a-Shell build shares with it:
-sources and the catalog, install's identifiers and LiveContainer's
+sources, their news and the catalog, install's identifiers and LiveContainer's
 certificate URL, Use main profile (one App ID for an app and its extensions,
 against a portal played here), App ID labels, anisette claims, the developer
-portal, the log's trim, the second factor's menu, the HTTP client.
+portal and its retries, the log's trim, the second factor's menu, the HTTP client.
 
     python3 -I tests/test_store.py"""
 
@@ -629,6 +629,52 @@ class Anisette(unittest.TestCase):
         self.assertFalse(anisette.android_adi(self.info(OLD_MAC, "")))
 
 
+class News(unittest.TestCase):
+    """A source's news, as AltStore and SideStore show it (1.4.0)."""
+
+    def test_parsed_newest_first(self):
+        doc = {"news": [{"title": "Old", "date": "2026-01-02", "identifier": "o", "url": "javascript:x"},
+                        {"title": " ", "date": "2026-12-01"},
+                        {"title": "New", "caption": " Out now ", "date": "2026-12-01T10:00:00Z",
+                         "tintColor": "#FF8800", "imageURL": "https://i/x.png", "url": "https://n/1",
+                         "appID": "com.x"}] + [{"title": "N%d" % n, "date": "2025-01-%02d" % (n + 1)}
+                                               for n in range(12)]}
+        out = store.parse_news(doc, "S", "https://s")
+        self.assertEqual(len(out), store.NEWS_PER_SOURCE)
+        self.assertEqual([n["title"] for n in out[:2]], ["New", "Old"])
+        self.assertEqual({k: out[0][k] for k in ("id", "caption", "tint", "url", "app", "source", "source_url")},
+                         {"id": "New", "caption": "Out now", "tint": "FF8800", "url": "https://n/1", "app": "com.x",
+                          "source": "S", "source_url": "https://s"})
+        self.assertEqual((out[1]["id"], out[1]["url"]), ("o", ""))
+        self.assertEqual(store.parse_news({"apps": []}, "S", "https://s"), [])
+
+    def test_a_source_that_does_not_answer_keeps_its_news(self):
+        store.state.write_private(store.state.path("catalog.json"), "[]")
+        store.state.write_private(store.state.path("news.json"), json.dumps([
+            {"title": "Kept", "date": "2026-01-01", "source_url": "https://a.example/s.json"},
+            {"title": "Gone", "date": "2026-01-01", "source_url": "https://b.example/s.json"}]))
+
+        class R:
+            ok, status = True, 200
+
+            def json(self):
+                return {"name": "b", "apps": [], "news": [{"title": "Fresh", "date": "2026-02-01"}]}
+
+        def get(c, url, accept):
+            if url.startswith("https://a."):
+                raise http.HttpError("timed out")
+            return R()
+
+        saved = store.get, store.picks
+        store.get, store.picks = get, (lambda c: [])
+        try:
+            store.save_sources([store.source("https://%s.example/s.json" % n, n) for n in "ab"])
+            store.refresh()
+        finally:
+            store.get, store.picks = saved
+        self.assertEqual([n["title"] for n in store.cached_news()], ["Fresh", "Kept"])
+
+
 class Portal(unittest.TestCase):
     def test_csr_verifies_with_openssl(self):
         path = os.path.join(helpers.scratch("csr"), "csr.pem")
@@ -647,6 +693,53 @@ class Portal(unittest.TestCase):
         self.assertFalse(portal.is_free(team("Individual", ["Apple Developer Program"])))
         self.assertFalse(portal.is_free(team("Individual", ["Apple Developer Program", "Xcode Free Provisioning Program"])))
         self.assertFalse(portal.is_free(team("Company/Organization", [])))
+
+    def test_reads_are_asked_again(self):
+        # Issue 29: what only reads is asked again when the network or
+        # Apple's server fails; what changes something is not.
+        answers, slept = [], []
+
+        class Reply:
+            def __init__(self, status, text):
+                self.status, self.text = status, text
+
+            def read(self):
+                return self.text
+
+        class Http:
+            def post(self, url, headers, body):
+                a = answers.pop(0)
+                if isinstance(a, Exception):
+                    raise a
+                return a
+
+        class Gs:
+            http = Http()
+
+            def portal_headers(self):
+                return type("H", (), {"pairs": lambda self: []})()
+
+            def base_headers(self, json):
+                return {}
+
+        account = type("A", (), {"xcode_token": "t", "adsid": "d"})()
+        p = portal.Portal(Gs(), account)
+        ok = Reply(200, plistlib.dumps({"resultCode": 0, "appIds": []}))
+        saved = portal.time.sleep
+        portal.time.sleep = slept.append
+        try:
+            answers[:] = [http.HttpError("timed out"), Reply(503, b"<html>"), ok]
+            self.assertEqual(p.call("listAppIds", "T")["appIds"], [])
+            self.assertEqual(slept, list(portal.RETRY_WAITS))
+            answers[:] = [http.HttpError("timed out")] * 3
+            with self.assertRaises(portal.PortalError):
+                p.call("listTeams")
+            answers[:] = [http.HttpError("timed out"), ok]
+            with self.assertRaises(portal.PortalError):
+                p.call("addAppId", "T")
+            self.assertEqual(len(answers), 1)
+        finally:
+            portal.time.sleep = saved
 
     def test_names_are_cleaned(self):
         self.assertEqual(portal.clean_name("LiveContainer+SideStore"), "LiveContainer SideStore")

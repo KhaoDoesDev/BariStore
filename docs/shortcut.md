@@ -30,7 +30,8 @@ Free Apple ID apps last 7 days. This renews them all in one tap and keeps their 
 
 It answers in one line: "All apps are refreshed for 7 more days.", or why not.
 
-- Refresh needs Wi-Fi with LocalDevVPN connected, as installing does.
+- Refresh needs LocalDevVPN connected. On Wi-Fi or mobile data: off Wi-Fi BariStore tries the port where it
+  found the device last (it has no search there), and says so when the device does not answer.
 - It takes seconds: only the profiles are renewed. An app signed with another certificate is signed and installed
   again, keeping its data; Open the app: Yes suits that better, as the background has less memory and time.
 - When Apple asks something only you can answer (a certificate to revoke, an App ID to reuse), the refresh stops
@@ -41,9 +42,7 @@ It answers in one line: "All apps are refreshed for 7 more days.", or why not.
 Make the Refresh all Shortcut first. Then **Shortcuts › Automation › New Automation**:
 
 1. **When**: Time of Day, Daily (or When Charger Is Connected). Choose **Run Immediately**.
-2. **Get Network Details**: Network Wi-Fi, Detail Network Name.
-3. **If** Network Details **has any value**: off Wi-Fi it does nothing.
-4. Inside the If: **Run Shortcut**: Refresh all.
+2. **Run Shortcut**: Refresh all.
 
 Once a day keeps 7-day apps going.
 
