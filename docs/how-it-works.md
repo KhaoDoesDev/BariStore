@@ -75,7 +75,8 @@ access while a-Shell is in front; refused, the terminal says where to allow it.
 `baristore` runs the store in its a-Shell window: a small HTTP server on a port of `127.0.0.1`, under an address
 with a random key, shown in a-Shell's own web view (`internalbrowser`). The page asks for the store's state about
 once a second and sends what you tap as actions. Long work runs as the one task at a time, on a thread of its own;
-the page shows its steps and asks its questions (a code, a choice) in sheets, and keeps answering meanwhile.
+the page shows its steps in a square in the middle and asks its questions (a code, a choice) in alerts, and keeps
+answering meanwhile.
 
 - **Quit:** Options › Quit BariStore, or `quit` typed in its window (the terminal button at the top left of
   a-Shell's browser goes back to it); `log` prints the log. An empty line does nothing: a Shortcut can send one
@@ -87,11 +88,15 @@ the page shows its steps and asks its questions (a code, a choice) in sheets, an
   own address every 3 s, and two misses in a row make a new listener on the same port. A check that hung counts
   as a miss, not as a suspension. The page shows "Reconnecting…" meanwhile and goes on by itself.
 - **After an update** the store starts again into the new build, in the same Python, at the same address
-  (`launcher.py`): the page says "Updated to …" and reloads.
-- **Its look** follows iOS 26: glass (blur) only on what floats, the tab bar, sheets and the toast, so the page
-  stays light; springs and a press on what can be tapped; the tab bar's lens can be held and slid to another tab;
-  sheets slide in and out. Options › Appearance › Black background puts dark mode
-  on pure black (OLED). The logo is a PNG (`logo.png`, made from `logo.svg`).
+  (`launcher.py`): the page says "Updated to …" and reloads. If the new build cannot start, the log says why;
+  typing `baristore` starts it.
+- **Its look** is iOS's own: grouped lists, large titles, a tab bar that floats on a tab's home (a sidebar on an
+  iPad), pages that slide in. Back, or a swipe from the left, goes back one page, down to the tab's home and no
+  further; a page left is not opened again by a swipe the other way; a tab tapped opens at its home. Nothing is
+  blurred (WebKit draws a blur again at every frame). A press sinks what is tapped; the tab bar's lens can be held
+  and slid to another tab. Options › Appearance › Black background puts dark mode on pure black (OLED). The logo
+  is a PNG (`logo.png`, 512 px, made from `logo.svg`); `icon.png` is the same without its rounded corners, for
+  the Home Screen Shortcut's icon.
 
 ## Behind other apps: Picture in Picture
 
@@ -101,7 +106,7 @@ downloads it from BariStore). Their tap starts a Picture in Picture: a canvas dr
 video. It keeps a-Shell running and shows how the task goes: where to go in Settings, the pairing code, "Paired";
 LiveContainer receiving the app with a progress bar. It closes a few seconds after the task ends; Cancel ends the wait. No sound is played for them. WebKit pauses the video when a-Shell
 leaves the front: a muted video may play again without a tap, and the page plays it again at once. When iOS closes
-the Picture in Picture (back in a-Shell), the task's sheet offers **Show Picture in Picture** to start it again.
+the Picture in Picture (back in a-Shell), the task's square offers **Show Picture in Picture** to start it again.
 Serving an app's JIT on a device with TXM goes on behind that app too, after its task: silent audio keeps a-Shell
 running then, with no Picture in Picture ([JIT](#jit)).
 
@@ -160,7 +165,7 @@ A session stays open while BariStore runs and is checked before it is used again
 ## Apple ID and certificates
 
 - **Sign-in** with Apple's GrandSlam service: an SRP proof made from your password, so the password itself is never
-  sent, then the two-factor code. The code goes to your Apple devices or a trusted number; the sheet offers every
+  sent, then the two-factor code. The code goes to your Apple devices or a trusted number; the page offers every
   other way (each number texted or called, the devices, the same way again). An Apple ID with no second factor
   (`au=repair`) is signed in at once. Apple also asks for anisette data, the identity of the "computer" signing in,
   which an anisette server makes from a random identifier; it never sees your Apple ID.

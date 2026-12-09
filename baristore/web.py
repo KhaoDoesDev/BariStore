@@ -143,8 +143,9 @@ class Handler(BaseHTTPRequestHandler):
         app = self.server.web.app
         if route == "/":
             return self._send(200, pkgutil.get_data(__package__, "page.html"), "text/html; charset=utf-8")
-        if route == "/logo.png":
-            return self._send(200, pkgutil.get_data(__package__, "logo.png"), "image/png", "private, max-age=604800")
+        if route in ("/logo.png", "/icon.png"):
+            # icon.png: the logo without its corners, for a Shortcut on the Home Screen (iOS rounds it).
+            return self._send(200, pkgutil.get_data(__package__, route[1:]), "image/png", "private, max-age=604800")
         if re.fullmatch(r"/lang/[a-z]{2}(-Hant)?\.json", route):
             # The page's texts in a language (page.html, useLanguage); the page asks again after an update.
             try:
@@ -310,6 +311,7 @@ class Web:
         self.app, self.port, self.key, self.quit = app, port, key, on_quit
         self.server = None
         self.stopped = threading.Event()
+        self.guard = threading.Lock()       # the listener is made again (watch) or closed (stop), never both
         self.asked_at = self.left_at = 0.0      # the page's last request (not a beacon), its last leaving
         Share.port = port
 
@@ -321,10 +323,14 @@ class Web:
                          name="web").start()
 
     def stop(self):
+        """Closes the listener for good: a check of `watch` making it again
+        meanwhile closes it here, or sees it stopped and makes none (a
+        listener left on the port would keep the next build off it)."""
         self.stopped.set()
-        if self.server is not None:
-            self.server.shutdown()
-            self.server.server_close()
+        with self.guard:
+            if self.server is not None:
+                self.server.shutdown()
+                self.server.server_close()
 
     def url(self):
         return "http://127.0.0.1:%d/%s/" % (self.port, self.key)
@@ -364,19 +370,26 @@ class Web:
             misses += 1
             log("web: the page's address did not answer (%d)" % misses)
             if misses >= 2:
-                log("web: making the page's listener again")
-                try:
-                    self.server.shutdown()
-                    self.server.server_close()
-                except OSError:
-                    pass
-                for _ in range(20):
-                    try:
-                        self.start()
-                        break
-                    except OSError:
-                        time.sleep(0.5)
+                self.make_again()
                 misses = 0
+
+    def make_again(self):
+        with self.guard:
+            if self.stopped.is_set():
+                return
+            log("web: making the page's listener again")
+            try:
+                self.server.shutdown()
+                self.server.server_close()
+            except OSError:
+                pass
+            for _ in range(20):
+                try:
+                    self.start()
+                    return
+                except OSError:
+                    if self.stopped.wait(0.5):
+                        return
 
 
 def _s(r, k):

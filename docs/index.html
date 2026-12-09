@@ -155,6 +155,8 @@ section { padding: 88px 0 0; }
 .actions .opt { opacity: .7; }
 .actions code { white-space: nowrap; }
 .shortcut .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.scicon { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; color: var(--muted); font-size: 14px; }
+.scicon img { flex: none; width: 60px; height: 60px; border-radius: 14px; -webkit-touch-callout: default; }
 
 /* Safety and questions */
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
@@ -352,6 +354,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
         <li data-t>Execute Command: <code>baristore</code>, Open the app: Yes</li>
         </ol>
         <p data-t>Name it BariStore, then ⓘ › Add to Home Screen.</p>
+        <div class="scicon"><img src="icon.png" alt="BariStore" width="60" height="60"><span data-t>Its icon: touch and hold it, Save to Photos, then choose it in Add to Home Screen.</span></div>
         <div class="links"><a class="btn small" href="shortcuts://" data-t>Open Shortcuts</a>
           <a class="btn small quiet" href="https://github.com/barismd/BariStore/blob/main/docs/shortcut.md#baristore-on-the-home-screen" data-t>Full guide</a></div>
       </div>

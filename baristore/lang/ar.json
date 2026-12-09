@@ -850,5 +850,9 @@
  "App IDs": "معرّفات App ID",
  "Show Notification": "إظهار الإشعار",
  "With the result of Execute Command: BariStore's answer.": "بنتيجة Execute Command: رد BariStore.",
- "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "يحتاج إلى Wi-Fi مع LocalDevVPN؛ بدون Wi-Fi يخبرك الإشعار بذلك."
+ "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "يحتاج إلى Wi-Fi مع LocalDevVPN؛ بدون Wi-Fi يخبرك الإشعار بذلك.",
+ "Its icon: touch and hold it, Save to Photos, then choose it in Add to Home Screen.": "أيقونتها: المسها مع الاستمرار، ثم حفظ في الصور، ثم اخترها في إضافة إلى الشاشة الرئيسية.",
+ "Open in Safari": "فتح في Safari",
+ "This story is no longer in your sources.": "لم يعد هذا الخبر في مصادرك.",
+ "Safari did not open.": "لم يُفتح Safari."
 }

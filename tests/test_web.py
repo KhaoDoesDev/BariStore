@@ -324,6 +324,15 @@ class Web(unittest.TestCase):
         web.Share.port = self.port
         self.assertEqual(made, [1])
 
+    def test_no_listener_made_again_once_stopped(self):
+        # An update stops the listener: a check making it again then would keep the next build off the port.
+        w = web.Web(self.app, free_port(), KEY, lambda: None)
+        w.start()
+        w.stop()
+        w.make_again()
+        web.Share.port = self.port
+        self.assertFalse(w.answers())
+
     def watch_through(self, waits, answers, asked=0.0, left=0.0):
         """Web.watch over a fake listener: its waits last as `waits` says (a long one is a-Shell stopped), then
         it ends. How often it made the listener again, the pages it opened, the page's address."""
@@ -336,6 +345,9 @@ class Web(unittest.TestCase):
         w.start = lambda: made.append(1)
 
         class Waits:
+            def is_set(self):
+                return False
+
             def wait(self, _):
                 d = next(lasting, None)
                 if d is not None:

@@ -131,8 +131,8 @@ class App:
         prune_files()
 
     def _fresh_inner(self):
-        i = {"setup": {"vpn": None, "paired": False, "devmode": None, "signed_in": False, "email": "", "team": "",
-                       "team_name": "", "free": None, "udid": "", "device_name": ""},
+        i = {"setup": {"vpn": None, "paired": False, "devmode": None, "signed_in": False, "email": "", "name": "",
+                       "team": "", "team_name": "", "free": None, "udid": "", "device_name": ""},
              "task": None, "question": None, "next_id": 0, "pairing_code": "", "pairing_waiting": False,
              "catalog": store.cached_catalog(), "sources": store.sources(), "refreshing": False,
              "device_apps": saved_device_apps(), "app_ids": None, "self_update": None, "updated": None,
@@ -142,7 +142,7 @@ class App:
             i["setup"].update(paired=True, udid=record.peer.udid, device_name=record.peer.name)
         account = gsa.Account.load()
         if account:
-            i["setup"].update(signed_in=True, email=account.email)
+            i["setup"].update(signed_in=True, email=account.email, name=account.name())
         i["setup"]["enterprise"] = [e.json() for e in enterprise.load_all()]
         lines = state.read_text("team").splitlines()
         if lines:
@@ -359,11 +359,19 @@ class App:
         where = session_mod.endpoint(searching, wait)
         return _bounded(lambda: session_mod.Session(record, where), 45, session_mod.NO_ANSWER)
 
-    def _drop_session(self):
-        with self.session_lock:
+    def _drop_session(self, wait=True):
+        """Closes the tunnel to the device. Not `wait`ing (the store quits or
+        starts again into a new build): a search of the device's ports or a
+        task holding it does not keep the store from going; it is closed
+        without the lock then."""
+        got = self.session_lock.acquire(timeout=-1 if wait else 2)
+        try:
             if self.session is not None:
                 self.session.close()
             self.session = None
+        finally:
+            if got:
+                self.session_lock.release()
 
     def pair(self):
         # Pairing itself would work without LocalDevVPN, but nothing after it would.
@@ -448,8 +456,8 @@ class App:
             team = teams[labels.index(pick)]
         save_team(team)
         with self.lock:
-            self.i["setup"].update(signed_in=True, email=account.email, team=team.id, team_name=team.name,
-                                   free=team.free)
+            self.i["setup"].update(signed_in=True, email=account.email, name=account.name(), team=team.id,
+                                   team_name=team.name, free=team.free)
         with self.apple_lock:
             self.apple_pair = (gs, account)
         return "Signed in."
@@ -1512,7 +1520,7 @@ class App:
         with self.apple_lock:
             self.apple_pair = None
         with self.lock:
-            self.i["setup"].update(signed_in=False, email="")
+            self.i["setup"].update(signed_in=False, email="", name="")
 
     def reset(self):
         """Forgets everything except installed apps on the device itself."""

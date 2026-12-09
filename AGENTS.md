@@ -234,12 +234,23 @@ alabilmeli"):
   from it slides in from the side and back, as iOS's navigation does, and
   each tab keeps its own pages; a redraw (a toggle in Options) plays nothing
   again (owner, 1.3.1: the screen jumped up and down). The web view's own
-  swipe from the edge goes back too (1.4.0-alpha.2; owner: it flickered,
-  showed two tabs over each other, and left a white page at a tab's root):
-  the open tab's pages are the history's entries (0 its home, k its k-th
-  page), one guard entry before 0 is pushed again when swiped to, a swipe
-  shows the page as it is (the swipe was the motion), and a page left can
-  be swiped forward to. A page's bar (‹ and the page it goes back to, its
+  swipe from the edge goes back too, one page at a time down to the tab's
+  home and no further, a swipe the other way opens nothing left, and a tab
+  tapped (the sidebar's too) opens at its home (owner, 1.4.0-alpha.2 and
+  alpha.3: it flickered, showed two tabs over each other, left a white page
+  at a tab's root, opened a page closed before, and an iPad's tab kept its
+  page): the open tab's pages are the history's entries (0 its home, k its
+  k-th page, the screenshot viewer one more), with one guard entry before 0
+  that a-Shell's own edge pan needs (it begins only where the web view
+  cannot go back, and hides the page). Swiped to, the guard pushes 0 again
+  from the home as it is drawn, so its picture is the home; entries ahead
+  of a page swiped back from are visited and left at once
+  (`settle`), so WebKit's picture of them is the page itself. A swipe
+  shows the page as it is (the swipe was the motion), its scroll as it
+  was. An iPad's page swipes on its own, its sidebar staying (`paneSwipe`;
+  owner, alpha.3: the sidebar moved with it): `touch-action: pan-y` keeps
+  WebKit's swipe off the page, and the page under it is drawn beside; the
+  swipe from the screen's edge is WebKit's and cannot be held. A page's bar (‹ and the page it goes back to, its
   title once scrolled) is drawn over the page, not in it (`#bar`): in the
   page, WebKit stopped painting it once the page had slid in, though it
   could still be tapped (owner, alpha.1). Lists that grow (My Apps, a
@@ -257,9 +268,11 @@ alabilmeli"):
   no animation was seen). A picture shown once is drawn shown; one that
   failed is not asked for again for two minutes.
 - The tab bar floats (owner, 1.4.0: "Tek isteğim 1'in altındaki bar'ın
-  yüzen olması"), on a tab's home only: a page opened from it hides it, and
-  it rises back at the return (owner, alpha.2); its labels fit the lens
-  (10 px). 900 px wide and more (an iPad) a sidebar takes its place.
+  yüzen olması"), on a tab's home only: a page opened from it sinks it
+  away, and it rises back at the return (owner, alpha.2 and alpha.3); its
+  labels fit the lens (10 px). 900 px wide and more (an iPad) a sidebar
+  takes its place, with no search of its own (Featured has it; owner,
+  alpha.3).
   Its lens can be held and slid to another tab (owner, alpha.2). The lens
   only translates (a scale on it scaled its slide: it overran the bar's right
   end, alpha.3), measured once per slide; each frame it closes on the finger
@@ -309,7 +322,10 @@ alabilmeli"):
   own apps: grouped lists on grey, large titles, the floating tab bar
   (Featured, My Apps, Options), pages that slide in, alerts in the
   middle, a task as a square with the app's icon in a ring (a task with no
-  app, as signing in, its ring alone; the percent only in the ring; its
+  app, as signing in, a glyph in its ring, as "Reconnecting…" and an IPA
+  added have, in the text's colour, no tile: owner, alpha.3; the ring turns
+  on at each redraw, one node, one animation: it jumped back at sign-in;
+  the percent only in the ring; its
   title says how it ended: "Aidoku installed", "Couldn't install Aidoku",
   `app.ENDS`; owner, alpha.2), Hide leaving a pill above the tab bar,
   setup one full screen a step. Featured's large title keeps one row with
@@ -319,13 +335,24 @@ alabilmeli"):
   the task's square is a 360 px picture (`icons.BIG`; 120 px looked
   blurred there, owner, alpha.2). BariStore's navy
   (#15337F), very round corners, dark mode as the system's, OLED black
-  option. An app's page: Install on top, Install to LiveContainer under it,
-  the version, options and App ID in Advanced (closed; the newest stable
-  version, a track's when none is). No blur anywhere (a backdrop filter is
-  drawn again at every frame); cards and tiles have a hairline, no blurred
-  shadow (WebKit painted it again at every frame of a view's entrance:
-  1.3.6, published again). The logo is `logo.png` (rendered from
-  `logo.svg`, which stays as its source).
+  option. An app's page: its icon (128 pt) beside its name, a wide navy
+  Install with a download glyph under them, and under it, small, Install
+  to LiveContainer with LiveContainer's own icon (owner, alpha.3, after a
+  picture: the two buttons side by side were out of proportion); the
+  version, options and App ID in Advanced (closed; the newest stable
+  version, a track's when none is). Its screenshots open in a viewer that
+  fits each to the screen and scrolls only sideways (it opened too big and
+  moved up and down, alpha.3); back closes it. Options' Apple ID shows the
+  account's name large, its email under it (owner, alpha.3). Setup's steps
+  and its other pages are as wide (owner, alpha.3: on an iPad some were
+  wider), its language a centred button. No blur anywhere (a backdrop
+  filter is drawn again at every frame); cards and tiles have a hairline,
+  no blurred shadow (WebKit painted it again at every frame of a view's
+  entrance: 1.3.6, published again). The logo is `logo.png`, 512 px
+  (owner, alpha.3: the old one looked poor on GitHub), rendered from
+  `logo.svg`, which stays as its source; `icon.png` is it full-bleed, for
+  the Home Screen Shortcut's icon (Options › Shortcuts and the website
+  offer it to be saved: owner, alpha.3).
 - **Use main profile** (owner, 2026-12-04, issues 26, 27, 28: "Keep App
   Extensions (Use Main Profile)", on by default, in Options and in an app's
   Advanced, with reused App IDs too): SideStore's PRs 1012 and 1013 and
@@ -420,7 +447,11 @@ alabilmeli"):
   (`news.json`; a source that does not answer keeps its own). News is a
   page of Featured, its newspaper button at the top beside Search (owner,
   1.4.0-alpha.2: off the tab bar); the button's dot says there is news not
-  seen yet. A story opens its link in Safari, else its app's page. News › its sources: a switch for each source's news
+  seen yet. A story opens a page of its own (owner, alpha.3: some opened
+  their app's page, some a link that had nothing to do with them, some a
+  dead one): its picture, its whole caption, its source and date, its app
+  if a source has it, and Open in Safari for its link (http or https with
+  a host). News › its sources: a switch for each source's news
   (`news_off` in settings.json), the source and its apps kept (owner: "ipa
   kaynağından bağımsız olarak kaynak silinmeden"); sources are added and
   removed in Featured.
@@ -591,8 +622,9 @@ in the page's language), `state.py`, `log.py`, `http.py`, `der.py`,
 TLS-PSK, TCP, RemoteXPC, session, services, JIT); `pairing/` (the pairable
 host, its ways, the Pair flow); `switch.py` (a switch file from Open Minis or
 rootshell); `png.py` (PNGs without Pillow, for a-Shell mini); `lang/` (the
-page's languages); `certs/`, `logo.svg`. `tests/` (Linux), `tests/peers/` (the
-Rust peers). `docs/`: the website (`index.html`, `logo.png`, `screens/`,
+page's languages); `certs/`, `logo.svg`, `logo.png`, `icon.png`. `tests/` (Linux),
+`tests/peers/` (the Rust peers). `docs/`: the website (`index.html`, `logo.png`,
+`icon.png`, `screens/`,
 `lang/` its languages, `install.sh` the install line's script) and the guides.
 `.github/workflows/release.yml`: tests, then the release.
 
@@ -623,6 +655,58 @@ Rust peers). `docs/`: the website (`index.html`, `logo.png`, `screens/`,
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.4.0-alpha.3 on the test branch (2026-12-09; the owner's notes on
+alpha.2 on their device), each from its cause, untested on device:
+
+- Swipes (above): back one page at a time to the tab's home, nothing at
+  the root (no white page), a page closed not opened again by a swipe the
+  other way, a tab tapped opening at its home (an iPad's sidebar kept
+  Options › Enterprise certificates open). The screenshot viewer is an
+  entry too: back closes it. Checked in Chromium and in WebKit (WebKitGTK
+  under xvfb): two pages deep, back, forward (stays), back, forward at the
+  home (stays), back at the root twice, a tab left and come back to, a
+  reload on a page.
+- An iPad in landscape: a swipe moved the sidebar with the page; the
+  page's own swipe moves the right pane alone now, the page under it drawn
+  beside (above). The sidebar's search is gone. Checked in Chromium at
+  1180×820 with touches.
+- The tab bar had no motion as a page opened (it rose back at the
+  return): it sinks away now (fades, drops 24 px, 96 %), as WebKit showed.
+- The spinner jumped back at sign-in: the ring rests a quarter turn back
+  (its progress starts at the top) and its turn went from there to 360°,
+  450° a turn, then back. It turns from -90° to 270° now. Checked in
+  Chromium across six steps of a task, in setup and in the store: one
+  node, one animation, its time going on.
+- Spinners with no app (signing in, Reconnecting…, an IPA added): a glyph
+  in the ring, in the text's colour, no tile.
+- Setup: its language a centred button (the globe, the language, a
+  chevron), the system's list under it, no focus ring; on an iPad its
+  other pages (Switching from another version?, Anisette, an enterprise
+  certificate) were 1000 px wide and their bar moved by the sidebar's
+  width: as wide as a step now (516 px of content each, measured).
+- News: every story opens its own page (above); a link that is not http
+  or https with a host is not offered.
+- Options › Apple ID: the name large, the email under it (Apple's
+  firstName and lastName, kept with the session).
+- An app's page: the install buttons after the owner's picture (above).
+- The viewer opened too big and moved up and down: each screenshot fits
+  the screen, the strip scrolls sideways only.
+- The store did not start again after the update from alpha.1 to
+  alpha.2 ("BariStore stopped"), and two squares lay over each other.
+  Not reproduced: the same update on Linux (a home with alpha.1, the
+  page's Update) started alpha.2 at the same address. What could keep it
+  from starting is made safe, and what still does is logged: the old
+  build's listener could be made again by its watch while it stopped
+  (`Web.stop` and `make_again` take one lock now, and nothing is made
+  once it stopped), so the new build found its port taken and answered on
+  another one the page did not know (a new build on another port now
+  shows its page there); the restart waited for the device's session
+  without end (2 s now); a new build that cannot start says why in the
+  log (`launcher.py`). While "Reconnecting…", "Updated to …" or "BariStore
+  stopped" shows, the task's square and its pill are hidden.
+- The logo was a 256 px picture that looked poor on GitHub: 512 px now,
+  and `icon.png` for the Home Screen Shortcut, offered there (above).
 
 1.4.0-alpha.2 on the test branch (2026-12-09; the owner's notes on
 alpha.1 on their device, and a user's question about JIT off Wi-Fi), each

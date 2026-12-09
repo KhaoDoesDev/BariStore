@@ -810,5 +810,9 @@
  "App IDs": "App ID'ler",
  "Show Notification": "Bildirim Göster",
  "With the result of Execute Command: BariStore's answer.": "Execute Command'ın sonucuyla: BariStore'un yanıtı.",
- "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "LocalDevVPN ile Wi-Fi gerekir; Wi-Fi yoksa bildirim bunu söyler."
+ "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "LocalDevVPN ile Wi-Fi gerekir; Wi-Fi yoksa bildirim bunu söyler.",
+ "Its icon: touch and hold it, Save to Photos, then choose it in Add to Home Screen.": "Simgesi: Dokunup basılı tutun, Fotoğraflar'a Kaydet'e dokunun, sonra Ana Ekrana Ekle'de onu seçin.",
+ "Open in Safari": "Safari'de Aç",
+ "This story is no longer in your sources.": "Bu haber artık kaynaklarında yok.",
+ "Safari did not open.": "Safari açılmadı."
 }

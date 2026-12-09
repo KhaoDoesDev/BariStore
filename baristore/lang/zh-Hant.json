@@ -750,5 +750,9 @@
  "App IDs": "App ID",
  "Show Notification": "顯示通知",
  "With the result of Execute Command: BariStore's answer.": "內容為 Execute Command 的結果：BariStore 的回答。",
- "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "需要 Wi-Fi 和 LocalDevVPN；未連接 Wi-Fi 時，通知會說明。"
+ "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "需要 Wi-Fi 和 LocalDevVPN；未連接 Wi-Fi 時，通知會說明。",
+ "Its icon: touch and hold it, Save to Photos, then choose it in Add to Home Screen.": "它的圖像：按住它，儲存到「照片」，然後在添加到主畫面中選擇它。",
+ "Open in Safari": "在 Safari 中打開",
+ "This story is no longer in your sources.": "此新聞已不在你的來源中。",
+ "Safari did not open.": "Safari 未打開。"
 }

@@ -19,6 +19,9 @@ the command in the background and gives its output to the Shortcut.
 
 Name it **BariStore**, then ⓘ › **Add to Home Screen**. While BariStore runs, it shows the running store.
 
+<img src="icon.png" width="60" alt="BariStore's icon"> Its icon: touch and hold it, **Save to Photos**, then choose it
+in **Add to Home Screen**.
+
 ## Refresh all
 
 Free Apple ID apps last 7 days. This renews them all in one tap and keeps their data.

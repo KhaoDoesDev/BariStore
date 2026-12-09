@@ -61,6 +61,10 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 /* Names and texts the sources write take their own direction (dir="auto"), aligned as the page around them. */
 [dir="rtl"] [dir="auto"] { text-align: right; }
 #page { max-width: 1000px; margin: 0 auto; }
+/* Setup's pages are as wide as its steps (owner, 1.4.0-alpha.2: on an iPad some were wider): a step's 560 px
+   less its 22 px sides is a page's 548 less its 16 px ones. */
+body.bare #page, body.bare #bar { max-width: 548px; }
+body.bare #bar { margin: 0 auto; }
 
 /* ---------------------------------------------------------------- titles and bars */
 /* A tab's home: its title on one line beside its buttons, made smaller where it would not fit (`fitTitle`; owner,
@@ -177,10 +181,6 @@ select.pick { appearance: none; -webkit-appearance: none; font-size: 15px; color
 .choice.on .radio { box-shadow: inset 0 0 0 7px var(--acc); animation: dot .45s var(--bounce); }
 @keyframes dot { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } }
 .check { color: var(--acc); width: 20px; height: 20px; stroke-width: 2.6; }
-.bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 12px; }
-.bar > i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .45s var(--ease); }
-.bar.indet > i { width: 35%; animation: slide 1.2s infinite ease-in-out; }
-@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .cmd { display: flex; align-items: center; gap: 8px; background: var(--chip); border-radius: 12px; padding: 8px 8px 8px 12px; margin: 6px 0; }
 .cmd code { flex: 1; min-width: 0; font: 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
 .secret { font: 600 22px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; text-align: center; padding: 12px;
@@ -196,7 +196,8 @@ input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
 .i44 { width: 44px; height: 44px; border-radius: 10px; font-size: 18px; }
 .i64 { width: 64px; height: 64px; border-radius: 15px; }
 .i96 { width: 96px; height: 96px; border-radius: 22px; font-size: 36px; }
-.i112 { width: 112px; height: 112px; border-radius: 25px; font-size: 42px; }
+.i128 { width: 128px; height: 128px; border-radius: 29px; font-size: 48px; }
+.i20 { width: 20px; height: 20px; border-radius: 5px; font-size: 9px; }
 /* Pictures fade in once loaded; a spinner turns until then. */
 img.fade { opacity: 0; transition: opacity .3s ease-out; }
 img.fade.ok { opacity: 1; }
@@ -250,13 +251,14 @@ img.fade.ok { opacity: 1; }
 
 /* ---------------------------------------------------------------- an app's page */
 .dhead { display: flex; gap: 16px; padding: 4px 20px 0; }
-.dhead .col { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 2px 0; }
+.dhead .col { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; padding: 2px 0; }
 .dhead h1 { font-size: 23px; font-weight: 760; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
-.dhead .sub { color: var(--muted); font-size: 15px; margin-top: 3px; }
-.dhead .acts { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 10px; flex-wrap: wrap; }
-.dhead .get { height: 34px; min-width: 88px; font-size: 16px; }
-.lcbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 40px); margin: 14px 20px 0; min-height: 44px;
-  padding: 8px 14px; border-radius: 999px; font-weight: 650; font-size: 15.5px; background: var(--chip); color: var(--text); }
+.dhead .sub { color: var(--muted); font-size: 15px; }
+.dhead .acts { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 8px; max-width: 320px; }
+.dhead .btn.dl { min-height: 40px; padding: 0 12px; gap: 6px; border-radius: 13px; font-size: 16px; }
+.dhead .btn.dl svg.i { width: 20px; height: 20px; stroke-width: 2.1; }
+.lclink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; color: var(--acc); font-size: 13.5px; font-weight: 600; }
+.lclink svg.i { width: 18px; height: 18px; }
 .facts { display: flex; margin: 16px 20px 0; padding: 11px 0; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); }
 .facts > div { flex: 1; min-width: 0; text-align: center; position: relative; padding: 0 4px; }
 .facts > div + div::before { content: ""; position: absolute; inset-inline-start: 0; top: 6px; bottom: 6px; width: .5px; background: var(--line); }
@@ -301,10 +303,15 @@ img.fade.ok { opacity: 1; }
 .nrow .th.icon { border-radius: 16px; }
 .nrow h4 { font-size: 16px; font-weight: 680; margin: 2px 0 3px; letter-spacing: -.01em; }
 .nrow p { font-size: 13.5px; }
+/* A story's own page. */
+.story { padding: 0 20px; }
+.story .pic { position: relative; margin: 2px 0 14px; border-radius: 22px; overflow: hidden; background: var(--chip); min-height: 120px; }
+.story .pic img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: cover; }
+.story h1 { font-size: 26px; font-weight: 760; letter-spacing: -.02em; line-height: 1.2; margin: 6px 0 0; }
+.story p { font-size: 16.5px; line-height: 1.5; margin: 12px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .srcl { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; color: var(--muted); min-width: 0; }
 .srcl i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .srcl .ell + span { flex: none; white-space: nowrap; }
-.nlock { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: .5px solid var(--line); }
 
 /* ---------------------------------------------------------------- my apps */
 .banner { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 6px 16px 0; padding: 12px 14px; border-radius: 18px;
@@ -343,6 +350,9 @@ img.fade.ok { opacity: 1; }
 .actions li.plain::before { content: none; }
 .actions li.plain select.pick { max-width: 100%; }
 .actions .cmd { background: var(--card); }
+/* BariStore's icon for the Shortcut, to be kept with a long press (owner, 1.4.0-alpha.2). */
+.scicon { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.scicon img { flex: none; width: 60px; height: 60px; border-radius: 14px; -webkit-touch-callout: default; }
 
 /* ---------------------------------------------------------------- setup */
 .setup { min-height: 100vh; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto;
@@ -359,6 +369,14 @@ img.fade.ok { opacity: 1; }
 .setup .card, .setup .notice, .setup .seg { margin-left: 0; margin-right: 0; }
 .setup .lab { padding-left: 16px; padding-right: 16px; }
 .setup .end { margin-top: auto; padding-top: 22px; display: flex; flex-direction: column; gap: 10px; }
+/* The language, as a button (owner, 1.4.0-alpha.2: the menu sat on the start side with a focus ring): the menu itself
+   is over it, unseen, and opens the device's own picker. */
+.langpick { position: relative; align-self: center; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px;
+  border-radius: 999px; background: var(--chip); color: var(--text); font-size: 15px; font-weight: 600; max-width: 100%; }
+.langpick svg.i { width: 18px; height: 18px; color: var(--muted); }
+.langpick span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.langpick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; }
+select:focus, select:focus-visible { outline: none; }
 .setup .field { margin-top: 10px; }
 .setup .card .field { margin-top: 0; }
 .status { display: flex; align-items: center; gap: 12px; }
@@ -398,8 +416,10 @@ ol.how li { margin: 5px 0; }
   width: min(360px, calc(100% - 28px)); height: 62px; padding: 5px; border-radius: 999px; display: flex; background: var(--bar);
   box-shadow: var(--float); touch-action: none; user-select: none; -webkit-user-select: none; }
 #tabs[hidden] { display: none; }
-body.deep #tabs { visibility: hidden; }
+body.deep #tabs:not(.sink) { visibility: hidden; }
 #tabs.rise { animation: rise .35s var(--spring) both; }
+#tabs.sink { animation: sink .28s var(--ease) both; pointer-events: none; }
+@keyframes sink { to { opacity: 0; transform: translateY(24px) scale(.96); } }
 #tabs button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 10px; font-weight: 600; color: var(--muted); border-radius: 999px; position: relative; z-index: 1; transition: color .25s; }
 #tabs button span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
@@ -417,13 +437,13 @@ body.deep #tabs { visibility: hidden; }
   body, body.deep { padding-bottom: 40px; padding-inline-start: 290px; }
   body.bare { padding-inline-start: 0; }
   #bar { inset-inline-start: 290px; }
+  body.bare #bar { inset-inline-start: 0; }
   #side { display: flex; position: fixed; top: 0; bottom: 0; inset-inline-start: 0; z-index: 20; width: 290px; flex-direction: column; gap: 4px;
     padding: calc(20px + env(safe-area-inset-top)) 14px 18px; background: var(--side); box-shadow: inset -.5px 0 0 var(--line); }
   [dir="rtl"] #side { box-shadow: inset .5px 0 0 var(--line); }
   #side[hidden] { display: none; }
   #side .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; font-weight: 760; font-size: 20px; }
   #side .brand img { width: 36px; height: 36px; border-radius: 10px; }
-  #side .searchbox { margin: 0 0 10px; }
   #side .it { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 12px; border-radius: 14px; font-weight: 600; font-size: 16px;
     transition: background-color .2s, color .2s; }
   #side .it svg.i { color: var(--acc); }
@@ -436,6 +456,16 @@ body.deep #tabs { visibility: hidden; }
   .hero { width: 400px; height: 230px; }
   .shots .pic img, .shots .pic { max-width: 60vw; }
   #activity, body.deep #activity { bottom: 20px; }
+  /* A page is swiped back by itself here (paneStart); WebKit's swipe starts at the screen's edge only. */
+  #page { touch-action: pan-y; }
+  #under { position: fixed; z-index: 0; top: 0; bottom: 0; inset-inline-start: 290px; inset-inline-end: 0; overflow: hidden;
+    pointer-events: none; background: var(--bg); }
+  body.bare #under { inset-inline-start: 0; }
+  #under > .upage { max-width: 1000px; margin: 0 auto; }
+  #under > .ubar { position: absolute; top: 0; left: 0; right: 0; }
+  body.paneswipe #page { position: relative; z-index: 1; min-height: 100vh; background: var(--bg);
+    box-shadow: 0 0 0 var(--m) var(--bg), -.5px 0 0 var(--m) var(--line); }
+  [dir="rtl"] body.paneswipe #page { box-shadow: 0 0 0 var(--m) var(--bg), .5px 0 0 var(--m) var(--line); }
 }
 
 /* ---------------------------------------------------------------- what floats over the page */
@@ -478,11 +508,18 @@ body.deep #tabs { visibility: hidden; }
   border-radius: 30px; background: var(--hud); text-align: center; animation: pop .35s var(--spring) both; overflow-y: auto; }
 .hud.wide { width: min(330px, 100%); }
 .hud .ring { width: 96px; height: 96px; margin-bottom: 10px; }
-.hud .ring > svg.run { animation: spin 1.1s linear infinite; transform-origin: 50% 50%; }
+/* Turned from where it rests (a quarter back): a turn to 360° from there jumped back each time (owner, alpha.2). */
+.ring > svg.run { animation: turn 1.1s linear infinite; transform-origin: 50% 50%; }
+@keyframes turn { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
 .hud .ring .vl { transition: stroke-dashoffset .45s var(--ease); }
-.hud .glyphbox { width: 66px; height: 66px; border-radius: 16px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(180deg, var(--btn-hi), var(--btn)); }
-.hud .glyphbox svg.i { width: 32px; height: 32px; }
+/* What no app is about (adding an IPA, BariStore starting again): its glyph alone, in the page's colours (owner,
+   1.4.0-alpha.2: no squircle there). */
+.hud .glyph { display: grid; place-items: center; color: var(--acc); }
+.hud .glyph svg.i { width: 34px; height: 34px; stroke-width: 1.8; }
+.hud > .glyph { margin: 6px 0 12px; color: var(--muted); }
+.hud > .glyph svg.i { width: 44px; height: 44px; }
+/* BariStore not answering is over everything: a task's square under it showed through (owner, 1.4.0-alpha.2). */
+body.down #ovl, body.down #actbox { visibility: hidden; }
 .hud .state { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; color: #fff; margin: 4px 0 12px; animation: pop .4s var(--bounce); }
 .hud .state svg.i { width: 34px; height: 34px; stroke-width: 2.6; }
 .hud b { font-size: 17px; font-weight: 700; }
@@ -498,7 +535,6 @@ body.deep #tabs { visibility: hidden; }
   box-shadow: var(--float); font-size: 14px; font-weight: 600; animation: rise .35s var(--spring) both; }
 body.deep #activity { bottom: calc(16px + env(safe-area-inset-bottom)); }
 #activity .ring { width: 26px; height: 26px; }
-#activity .ring > svg.run { animation: spin 1.1s linear infinite; }
 @keyframes rise { from { opacity: 0; transform: translateY(20px); } }
 /* Pairing: Settings drawn, the code, what happens. */
 .pairing { width: min(420px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 30px; background: var(--hud); padding: 20px 18px 16px;
@@ -525,11 +561,14 @@ body.deep #activity { bottom: calc(16px + env(safe-area-inset-bottom)); }
 .menu .bad { color: var(--bad); }
 /* Screenshots, full screen. */
 .viewer { position: fixed; inset: 0; z-index: 50; background: #000; animation: fade .2s ease-out both; }
-.viewer .strip { position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+/* Each one fits the screen and only slides sideways (owner, 1.4.0-alpha.2: a grid let it come at its own size, bigger
+   than the screen, and move up and down). */
+.viewer .strip { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  scrollbar-width: none; overscroll-behavior: contain; }
 .viewer .strip::-webkit-scrollbar { display: none; }
-.viewer .strip > div { flex: none; width: 100vw; height: 100%; display: grid; place-items: center; scroll-snap-align: center; position: relative;
-  padding: calc(56px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
-.viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 18px; }
+.viewer .strip > div { flex: none; width: 100vw; height: 100%; display: flex; align-items: center; justify-content: center; scroll-snap-align: center;
+  scroll-snap-stop: always; position: relative; padding: calc(56px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
+.viewer img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 18px; }
 .viewer .x { position: absolute; z-index: 1; top: calc(10px + env(safe-area-inset-top)); inset-inline-end: 14px; width: 36px; height: 36px; border-radius: 50%;
   background: rgba(255,255,255,.18); color: #fff; display: grid; place-items: center; }
 .viewer .x svg.i { width: 18px; height: 18px; stroke-width: 2.4; }
@@ -560,14 +599,14 @@ body.deep #activity { bottom: calc(16px + env(safe-area-inset-bottom)); }
 @keyframes tabin { from { opacity: 0; transform: translateY(10px); } }
 /* A press: down quickly, back with a bounce (kept a moment, so a quick tap shows too). */
 .btn, .get, .circ, .li.tap, .lock, .hero, .choice, .seg button, .chiprow button, .menu button, .alert .acts button, .back, .sctabs button,
-.lcbtn, .banner, .refall, .shots .pic, .ncard, .nrow, .textbtn, select.pick, .acct, #side .it, .hud .hide, #activity, .viewer .x, .desc .morebtn {
+.lclink, .banner, .refall, .shots .pic, .ncard, .nrow, .textbtn, select.pick, .langpick, .acct, #side .it, .hud .hide, #activity, .viewer .x, .desc .morebtn {
   transition: transform .45s var(--bounce), background-color .2s, opacity .2s, box-shadow .25s, color .2s; }
-.btn.press, .get.press, .circ.press, .lcbtn.press, select.pick.press, .seg button.press, .chiprow button.press, .sctabs button.press,
+.btn.press, .get.press, .circ.press, select.pick.press, .langpick.press, .seg button.press, .chiprow button.press, .sctabs button.press,
 .viewer .x.press { transform: scale(.92); transition-duration: .12s; transition-timing-function: ease-out; }
 .hero.press, .shots .pic.press, .ncard.press, .banner.press, .refall.press { transform: scale(.96); transition-duration: .14s; transition-timing-function: ease-out; }
 .li.tap.press, .lock.press, .nrow.press, .acct.press, .choice.press, #side .it.press, #activity.press { transform: scale(.98); opacity: .65; transition-duration: .12s; }
 .menu button.press, .alert .acts button.press { background: var(--chip); transition-duration: .08s; }
-.back.press, .textbtn.press, .hud .hide.press, .desc .morebtn.press { opacity: .5; transition-duration: .1s; }
+.back.press, .textbtn.press, .lclink.press, .hud .hide.press, .desc .morebtn.press { opacity: .5; transition-duration: .1s; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important;
   transition-duration: .01ms !important; } }
 </style>
@@ -586,7 +625,7 @@ body.deep #activity { bottom: calc(16px + env(safe-area-inset-bottom)); }
  *  a quick tap too (:active lasts as long as the finger, too short to see on a tap); a press that turns into a
  *  scroll lets go at once. */
 const PRESSABLE = ".btn, .get, .circ, .li.tap, .lock, .hero, .choice, .seg button, .chiprow button, .menu button, .alert .acts button, "
-  + ".back, .sctabs button, .lcbtn, .banner, .refall, .shots .pic, .ncard, .nrow, .textbtn, select.pick, .acct, #side .it, .hud .hide, "
+  + ".back, .sctabs button, .lclink, .banner, .refall, .shots .pic, .ncard, .nrow, .textbtn, select.pick, .langpick, .acct, #side .it, .hud .hide, "
   + "#activity, .viewer .x, .desc .morebtn, .switch, #tabs button";
 let pressed = null;
 function letGo(now) {
@@ -669,6 +708,7 @@ function toast(msg, bad) {
 // ---------------------------------------------------------------- icons (line icons, drawn here)
 const P = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>',
+  dl: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v8.5M8.4 12.6 12 16.2l3.6-3.6"/>',
   ipa: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.6-4.1 6.1-.6z"/>',
@@ -736,10 +776,10 @@ function applyTheme(theme) {
 /** A picture's address at BariStore, fitted into 120 px, or 360 px when `big` (icons drawn 64 px and more: 120
  *  enlarged was blurry). */
 function iconUrl(u, big) { return u ? "icon?" + (big ? "s=360&" : "") + "u=" + encodeURIComponent(u) : ""; }
-/** An app's icon (`size`: i30, i44, i64, i96, i112; 56 px without). Its first letter until its picture comes. */
+/** An app's icon (`size`: i20, i30, i44, i64, i96, i128; 56 px without). Its first letter until its picture comes. */
 function iconHtml(app, size = "") {
   const letter = esc((app.name || "?").trim().charAt(0).toUpperCase());
-  const img = iconUrl(app.icon || app.icon_url, ["i64", "i96", "i112"].includes(size));
+  const img = iconUrl(app.icon || app.icon_url, ["i64", "i96", "i128"].includes(size));
   const has = img && !picFailed(img);
   return `<div class="icon ${size}${has && !shownPics.has(img) ? " loading" : ""}">${letter}${has ? pic(img) : ""}</div>`;
 }
@@ -1056,11 +1096,10 @@ function push(p) {
   const s = stack();
   letFocusGo();
   s[s.length - 1].scroll = scrollY;
+  // Before the page changes: WebKit keeps a picture of the page left, which its swipe back shows.
+  historyTo(s.length);
   s.push(p);
   OPEN[p.kind]?.(p);
-  forward = null;
-  // Before the page changes: WebKit keeps a picture of the page left, which its swipe back shows.
-  if (moving === null) history.pushState({ n: ++navN }, "");
   motion = "push";
   saveNav();
   render();
@@ -1072,54 +1111,100 @@ function popToHome() {
   if (stack().length < 2) { scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); return; }
   leave(stack().length - 1, "pop");
 }
-/** Closes the `k` pages on top; they can be gone forward to again. `how`: "pop" slides the page in, "" shows it at
- *  once (a-Shell's swipe back slid its own picture of it). */
+/** Closes the `k` pages on top: they are not opened again by a swipe forward (owner, 1.4.0-alpha.2). `how`: "pop"
+ *  slides the page in, "" shows it at once (a swipe back slid a picture of it). */
 function leave(k, how) {
+  if (viewer) { closeViewer(); k--; }
   const s = stack();
   k = Math.min(k, s.length - 1);
-  if (k < 1) { syncHistory(); return; }
+  if (k < 1) return;
   letFocusGo();
-  s[s.length - 1].scroll = scrollY;
-  forward = { tab: stack(), pages: s.splice(s.length - k, k) };
+  s.splice(s.length - k, k);
   motion = how;
   saveNav();
   render();
   scrollTo(0, cur().scroll || 0);
+  settleSoon();
 }
-// The page's history follows the open tab's pages: entry 0 is its home, entry k its k-th page; a-Shell's swipe back
-// (WKWebView's) and its ‹ go through it. An entry before 0 keeps a swipe at a home from going back to a-Shell's own
-// page, which is white (owner, 1.4.0-alpha.1); swiped to, it is left again at once. Another tab's pages are not in
-// it: their pictures showed under this tab's pages as it was swiped (owner: Options over Featured).
-let navN = null, moving = null, forward = null;
-/** Makes the history as deep as the open tab: back (once at a time) or new entries. */
-function syncHistory() {
-  if (moving !== null || navN === null) return;
-  const want = stack().length - 1;
-  if (want < navN) { moving = want; history.go(want - navN); }
-  else while (navN < want) history.pushState({ n: ++navN }, "");
+// The history follows the open tab's pages, as a-Shell's swipe back (WKWebView's) goes through it: entry 0 is the
+// tab's home, entry k its k-th page, and a guard entry before 0 keeps a swipe at a home from going back to an older
+// page or to a-Shell's terminal (with nothing to go back to, a-Shell takes the swipe). Under a page swiped, WebKit
+// shows the picture it took of the entry behind when that entry was left: a picture of a page long gone, or none (a
+// white page), made pages overlap and the root white (owner, 1.4.0-alpha.2). So once a page is drawn (`settle`):
+// - at a home, the guard is gone to and left again: its picture is that home, a swipe there shows the same page,
+//   and the entries of pages closed are dropped;
+// - over a home, an entry ahead (a page closed) is gone to and left again: its picture is this page, so a swipe
+//   forward shows this page, and it is undone at once.
+// WebKit puts an entry's scroll back as it is gone to: the page stays where it was (`lastScroll`).
+let navN = null, aheadN = 0, staleAhead = false, moving = null, moveTimer = 0, settleTimer = 0, lastScroll = 0, shownRoot = "";
+const depth = () => stack().length - 1 + (viewer ? 1 : 0);
+/** Entry `n` for a page about to open, pushed from the entry under it (whose picture is then the page left). */
+function historyTo(n) {
+  clearTimeout(settleTimer);
+  if (navN === null || moving || navN >= n) return;
+  history.pushState({ n }, "");
+  navN = aheadN = n;
+  staleAhead = false;
+}
+function settleSoon(ms = 450) {
+  clearTimeout(settleTimer);
+  if (navN !== null) settleTimer = setTimeout(settle, calm.matches ? 60 : ms);
+}
+function settle() {
+  if (moving || paneSwipe?.on) { settleSoon(); return; }
+  const d = depth();
+  if (d === 0) { if (navN < 0) atHome(); else go(-1 - navN, atHome); }
+  else if (navN > d) go(d - navN, () => { staleAhead = aheadN > d + 1; if (staleAhead) settleSoon(0); });
+  else if (navN < d) { while (navN < d) history.pushState({ n: ++navN }, ""); aheadN = navN; }
+  else if (staleAhead && aheadN > d) go(1, () => go(-1, () => { staleAhead = false; }));
+}
+/** From the guard: entry 0, the guard's picture the home as it is drawn now. */
+function atHome() {
+  history.pushState({ n: 0 }, "");
+  navN = aheadN = 0;
+  staleAhead = false;
+}
+/** One of our own moves through the history; `then` once it is made. */
+function go(delta, then) {
+  moving = { then };
+  clearTimeout(moveTimer);
+  // An entry that is not there (a forward one after a reload) is not gone to, and nothing tells.
+  moveTimer = setTimeout(() => {
+    if (!moving) return;
+    moving = null;
+    const st = history.state || {};
+    navN = st.g ? -1 : typeof st.n === "number" ? st.n : navN;
+    aheadN = navN;
+    staleAhead = false;
+    settleSoon(0);
+  }, 800);
+  history.go(delta);
 }
 function startHistory() {
   const st = history.state;
-  if (st && !st.g) navN = st.n || 0;
-  else { history.replaceState({ g: 1 }, ""); history.pushState({ n: 0 }, ""); navN = 0; }
-  syncHistory();
+  if (typeof st?.n === "number") { navN = st.n; aheadN = navN + 1; staleAhead = true; }
+  else { history.replaceState({ g: 1 }, ""); navN = -1; }
+  settle();
 }
+addEventListener("scroll", () => {
+  lastScroll = scrollY;
+  // A home's picture under the guard follows its scroll.
+  if (navN === 0 && !moving && depth() === 0) settleSoon(500);
+}, { passive: true });
 addEventListener("popstate", (e) => {
-  const st = e.state || {};
   if (navN === null) return;
-  if (st.g) { history.pushState({ n: 0 }, ""); navN = 0; moving = null; syncHistory(); return; }
-  const n = st.n || 0, was = navN;
-  navN = n;
-  if (moving !== null) { moving = null; syncHistory(); return; }
-  if (n < was) leave(was - n, "");
-  else if (n > was && forward?.tab === stack() && forward.pages.length) {
-    const s = stack(), pages = forward.pages.splice(0, n - was);
-    s[s.length - 1].scroll = scrollY;
-    s.push(...pages);
-    saveNav();
-    render();
-    scrollTo(0, cur().scroll || 0);
-  } else syncHistory();
+  const st = e.state || {};
+  scrollTo(0, lastScroll);
+  navN = typeof st.n === "number" && !st.g ? st.n : -1;
+  if (moving) { const m = moving; moving = null; clearTimeout(moveTimer); m.then(); return; }
+  // A swipe (or a-Shell's own back and forward buttons).
+  clearTimeout(settleTimer);
+  const d = depth();
+  if (navN < 0) { if (d > 0) leave(d, ""); else atHome(); }
+  else if (navN < d) { staleAhead = true; leave(d - navN, ""); }
+  else if (navN > d) go(d - navN, () => {});
+  else settleSoon();
+  repaint();
 });
 /** A field that has the focus lets go: a page is changing (a field with the focus keeps its page drawn). */
 function letFocusGo() { if ($("#page").contains(document.activeElement)) document.activeElement.blur(); }
@@ -1127,23 +1212,23 @@ function letFocusGo() { if ($("#page").contains(document.activeElement)) documen
 const OPEN = {};
 /** The pages open are kept for the session: a-Shell loads the page again as it comes back in front, and the user
  *  is where they were. Only what names a page is kept (an IPA added, a report written, a typed password are not). */
-const KEPT = { app: ["key", "v", "from"], category: ["cat"], search: ["q"], sources: [], source: ["url"], updates: [], appids: [], news: [], newssources: [],
+const KEPT = { app: ["key", "v", "from"], category: ["cat"], search: ["q"], sources: [], source: ["url"], updates: [], appids: [], news: [], story: ["id", "src"], newssources: [],
   installed: ["id"], account: [], pairing: [], install: [], appearance: [], language: [], shortcuts: [], help: [], storage: [],
   about: [], certs: [], anisette: [], log: [], home: [] };
 function saveNav() {
   const keep = (s) => s.filter((p) => p.kind in KEPT).map((p) => Object.fromEntries(["kind", ...KEPT[p.kind]].map((k) => [k, p[k]])));
-  try { sessionStorage.setItem("nav", JSON.stringify({ tab, stacks: Object.fromEntries(TABS.map((k) => [k, keep(stacks[k])])) })); } catch (e) {}
+  try { sessionStorage.setItem("nav", JSON.stringify({ tab, stacks: { [tab]: keep(stacks[tab]) } })); } catch (e) {}
 }
+/** After a-Shell's reload (its entry is ours); a page opened anew starts at Featured's home. */
 function restoreNav() {
   try {
-    const n = JSON.parse(sessionStorage.getItem("nav") || "null");
-    if (!n || !TABS.includes(n.tab)) return;
-    for (const k of TABS) {
-      const s = (n.stacks?.[k] || []).filter((p) => p && p.kind in KEPT);
-      if (s[0]?.kind === "home") stacks[k] = s;
-    }
+    const n = JSON.parse(sessionStorage.getItem("nav") || "null"), at = history.state?.n;
+    if (!n || !TABS.includes(n.tab) || typeof at !== "number") return;
+    const s = (n.stacks?.[n.tab] || []).filter((p) => p && p.kind in KEPT).slice(0, at + 1);
+    if (s[0]?.kind !== "home") return;
     tab = n.tab;
-    for (const k of TABS) stacks[k].forEach((p) => OPEN[p.kind]?.(p));
+    stacks[tab] = s;
+    s.forEach((p) => OPEN[p.kind]?.(p));
   } catch (e) {}
 }
 /** A page's bar: ‹ and the page it goes back to, `mid` once scrolled, `end` on the other side. It is drawn over the
@@ -1164,6 +1249,7 @@ function pageTitle(p) {
   if (p.kind === "category") return categoryName(p.cat);
   if (p.kind === "source") return C.sources.find((x) => x.url === p.url)?.name || t("Sources");
   if (p.kind === "installed") return (S.installed || []).find((x) => x.bundle_id === p.id)?.name || t("Back");
+  if (p.kind === "story") return storyOf(p)?.title || t("News");
   return TITLES[p.kind]?.() || t("Back");
 }
 const TITLES = {
@@ -1477,7 +1563,7 @@ function settingsDrawing() {
 /** An IPA on its way into BariStore: picked (Files copies it out first), then sent. */
 function addingHtml(a) {
   if (a.kind === "picking") {
-    return `<div class="hud"><div class="ring" style="width:96px;height:96px"><div class="glyphbox">${ic("ipa")}</div></div>
+    return `<div class="hud"><div class="ring" style="width:96px;height:96px"><span class="glyph">${ic("ipa")}</span></div>
       <b>${t("Add IPA")}</b><div class="msg">${t("Choose an .ipa file.")}</div>
       <div class="muted small" style="margin-top:6px">${t("A big app takes a moment to open: iOS copies it out of Files for BariStore first.")}</div>
       <div class="acts"><button class="btn sec" onclick="adding=null;renderOverlay()">${t("Cancel")}</button></div></div>`;
@@ -1487,23 +1573,30 @@ function addingHtml(a) {
   const secs = (Date.now() - a.started) / 1000;
   const left = a.sent && secs > 2 ? Math.ceil((a.size - a.sent) / (a.sent / secs)) : 0;
   const eta = left > 3 ? " · " + (left < 90 ? t("about {0} s left", left) : t("about {0} min left", Math.round(left / 60))) : "";
-  return `<div class="hud wide">${taskRing({ progress: a.reading ? null : pct }, 96, `<div class="glyphbox">${ic("ipa")}</div>`)}
+  return `<div class="hud wide">${taskRing({ progress: a.reading ? null : pct }, 96, `<span class="glyph">${ic("ipa")}</span>`)}
     <b>${t("Adding IPA")}</b><div class="msg ell" style="max-width:100%">${esc(a.name)}</div>
     <div class="pct">${a.reading ? t("Received. Reading the app…") : a.sent ? t("{0} of {1} MB", mb(a.sent), mb(a.size)) + eta : t("Sending {0} MB to BariStore…", mb(a.size))}</div>
     <div class="acts"><button class="btn sec" onclick="cancelUpload()">${t("Cancel")}</button></div></div>`;
 }
 /** Screenshots full screen: swiped through, closed with ✕. */
 function viewerHtml(v) {
-  return `<div class="viewer"><button class="x" onclick="viewer=null;renderOverlay()" aria-label="${t("Close")}">${ic("x")}</button>
+  return `<div class="viewer"><button class="x" onclick="closeViewer()" aria-label="${t("Close")}">${ic("x")}</button>
     <div class="strip" id="strip">${v.shots.map((u) => `<div class="loading">${pic(u, false)}</div>`).join("")}</div></div>`;
 }
+/** The screenshots are an entry of the history of their own: a swipe back closes them, not their app's page. */
 function openViewer(i) {
   const p = cur(), a = C.apps.find((x) => x.key === p.key);
   if (!a) return;
+  historyTo(depth() + 1);
   viewer = { shots: (a.screenshots || []).map((u) => shotUrl(u, 1100)), at: i };
   renderOverlay();
   const strip = $("#strip");
   if (strip) strip.scrollLeft = strip.clientWidth * i * (document.documentElement.dir === "rtl" ? -1 : 1);
+}
+function closeViewer() {
+  viewer = null;
+  renderOverlay();
+  settleSoon();
 }
 /** What shows over the page, and how it goes: in with a pop, out with a fade (`.out`), at once from one to another. */
 function overlayParts() {
@@ -1608,10 +1701,11 @@ function confirmStartAgain() {
 }
 /** The language menu (setup's first step and Options › Language): the device's language, or one chosen. */
 function languagePicker() {
-  const set = S.settings.language || "";
-  return `<select class="pick" aria-label="${t("Language")}" onchange="setLanguage(this.value)">
+  const set = S.settings.language || "", name = LANGUAGES.find(([c]) => c === set)?.[1] || t("Device language");
+  return `<label class="langpick">${ic("globe")}<span>${esc(name)}</span>${ic("down")}
+    <select aria-label="${t("Language")}" onchange="setLanguage(this.value)">
     <option value="" ${set ? "" : "selected"}>${t("Device language")}</option>
-    ${LANGUAGES.map(([c, n]) => `<option value="${c}" ${set === c ? "selected" : ""} lang="${c}">${n}</option>`).join("")}</select>`;
+    ${LANGUAGES.map(([c, n]) => `<option value="${c}" ${set === c ? "selected" : ""} lang="${c}">${n}</option>`).join("")}</select></label>`;
 }
 async function setLanguage(code) {
   S.settings.language = code;
@@ -1666,7 +1760,7 @@ VIEWS.setup = () => {
       <h1>${t("BariStore needs iOS 27")}</h1>
       <p class="lead">${t("This device has iOS {0}. BariStore pairs with iOS 27 and later: update the device in {1}, then type <b>baristore</b> in {2} again.",
         esc(old), t("Settings › General › Software Update"), APP)}</p>
-      <div class="end"><div class="center">${languagePicker()}</div></div></div>`;
+      <div class="end">${languagePicker()}</div></div>`;
   }
   let body = "";
   if (step === 1) {
@@ -1683,7 +1777,7 @@ VIEWS.setup = () => {
       ${known && !offWifi && !noVpn ? `<div class="notice bad">${esc(tr(vpnMessage))}</div>` : ""}
       <div class="wait" style="margin-top:18px"><span class="dot"></span>${t("BariStore checks every few seconds.")}</div>
       <div class="end"><button class="btn sec" onclick="check(true)" ${checking ? "disabled" : ""}>${checking ? t("Checking…") : t("Check again")}</button>
-        <div class="center">${languagePicker()}</div>
+        ${languagePicker()}
         <button class="textbtn" onclick="openSwitchIn()">${t("Switching from another version?")}</button>${again}</div>`;
   } else if (step === 2) {
     body = `<h1>${t("Pair this device")}</h1>
@@ -2376,15 +2470,18 @@ function tooOld(minOs) {
   for (let i = 0; i < 3; i++) { if ((have[i] || 0) !== (want[i] || 0)) return (have[i] || 0) < (want[i] || 0); }
   return false;
 }
-/** The head of an install page: the icon, the name, Install; LiveContainer under it. */
+/** The head of an install page: a big icon; beside it the name, Install and, small under it, Install to
+ *  LiveContainer with LiveContainer's icon (owner, 1.4.0-alpha.2: the two buttons were out of proportion). */
 function installHead(app, p, { title, sub, version, lc }) {
   const label = installLabel(app, version, p.opts);
   const installed = p.kind === "app" ? copiesOf(app)[0] : null;
-  return `<div class="dhead" id="dhead">${iconHtml(app, "i112")}<div class="col"><h1 dir="auto">${esc(title)}</h1>
+  const lcApp = C.apps.find((a) => String(a.bundle_id || "").toLowerCase() === "com.kdt.livecontainer");
+  return `<div class="dhead" id="dhead">${iconHtml(app, "i128")}<div class="col"><h1 dir="auto">${esc(title)}</h1>
       <div class="sub ell" dir="auto">${esc(sub)}</div>
-      <div class="acts"><button class="get fill" onclick="${p.kind === "app" ? "install()" : "installLocal()"}">${label}</button>
-        ${installed ? `<span class="chip good">${t("Installed {0}", esc(installed.version))}</span>` : ""}</div></div></div>
-    ${hasLiveContainer(app) ? `<button class="lcbtn" onclick="${lc}">${ic("box")}${t("Install to LiveContainer")}</button>` : ""}`;
+      ${installed ? `<div><span class="chip good">${t("Installed {0}", esc(installed.version))}</span></div>` : ""}
+      <div class="acts"><button class="btn dl" onclick="${p.kind === "app" ? "install()" : "installLocal()"}">${ic("dl")}<span class="ell">${label}</span></button>
+        ${hasLiveContainer(app) ? `<button class="lclink" onclick="${lc}">${lcApp ? iconHtml(lcApp, "i20") : ic("box")}<span class="ell">${t("Install to LiveContainer")}</span></button>` : ""}
+      </div></div></div>`;
 }
 /** The bar's middle once the head is scrolled away: the icon and Install. */
 function installBar(app, p, version) {
@@ -2568,12 +2665,36 @@ const newsPic = (n) => { const a = newsApp(n); return n.image && !(a && (a.icon 
 function newsSource(n) {
   return `<div class="srcl"><i style="background:${newsTint(n)}"></i><span class="ell" dir="auto">${esc(n.source)}</span>${n.date ? `<span>· ${esc(newsDate(n.date))}</span>` : ""}</div>`;
 }
-/** A news item opens its link in Safari, else its app's page. */
+/** A news item opens its own page here (owner, 1.4.0-alpha.2: it opened its link, which was often another page or
+ *  none that worked, or its app's page): its picture, all of its text, its app, and its link to open in Safari. */
 function openNews(i) {
   const n = newsList()[i];
-  if (!n) return;
-  if (n.url) act("open_link", { url: n.url }).then((r) => { if (!r.ok || !r.message) toast(r.message || "Safari did not open.", true); });
-  else if (newsApp(n)) openApp(newsApp(n).key);
+  if (n) push({ kind: "story", id: n.id, src: n.source_url });
+}
+const storyOf = (p) => (C.news || []).find((n) => n.id === p.id && n.source_url === p.src);
+/** A link worth offering: http(s) to a named host. */
+function storyLink(n) {
+  try {
+    const u = new URL(n.url);
+    return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u : null;
+  } catch (e) { return null; }
+}
+VIEWS.story = (p) => {
+  const n = storyOf(p);
+  if (!n) return navBar() + `<div class="empty" style="padding-top:20vh">${C.refreshing ? t("Loading sources…") : t("This story is no longer in your sources.")}</div>`;
+  const app = newsApp(n), link = storyLink(n), picture = newsPic(n);
+  return navBar(`<span class="ell" dir="auto">${esc(n.title)}</span>`)
+    + `<article class="story">${picture ? `<div class="pic loading">${pic(shotUrl(picture, 1100), true)}</div>` : ""}
+      ${newsSource(n)}<h1 dir="auto">${esc(n.title)}</h1>${n.caption ? `<p dir="auto">${esc(plain(n.caption))}</p>` : ""}</article>`
+    + (app ? `<div class="card" style="margin-top:18px"><button class="lock" data-key="${esc(app.key)}" onclick="openApp(this.dataset.key)">${iconHtml(app, "i44")}
+        <div class="grow"><div class="nm ell" dir="auto">${esc(app.name)}</div><div class="ds ell" dir="auto">${esc(app.developer || shortText(app))}</div></div>
+        <span class="get">${isInstalled(app) ? t("VIEW") : t("GET")}</span></button></div>` : "")
+    + (link ? `<div class="btns"><button class="btn sec" onclick="openStoryLink()">${ic("share")}<span class="ell">${t("Open in Safari")}</span></button>
+        <div class="foot center" style="padding:0" dir="ltr">${esc(link.hostname.replace(/^www\./, ""))}</div></div>` : "");
+};
+function openStoryLink() {
+  const link = storyLink(storyOf(cur()) || {});
+  if (link) act("open_link", { url: link.href }).then((r) => { if (!r.ok || !r.message) toast(r.message || "Safari did not open.", true); });
 }
 function newsList() { return shownNews().filter((n) => !newsFilter || n.source_url === newsFilter); }
 OPEN.news = () => markNewsSeen();
@@ -2591,7 +2712,7 @@ VIEWS.news = (p) => {
   const card = first < 0 ? "" : (() => {
     const n = list[first];
     return `<div class="ncard" role="button" onclick="openNews(${first})"><div class="pic loading">${pic(shotUrl(newsPic(n), 1100), true)}</div>
-      <div class="body">${newsSource(n)}<h3 dir="auto">${esc(n.title)}</h3>${n.caption ? `<p dir="auto">${esc(plain(n.caption))}</p>` : ""}${appLine(n)}</div></div>`;
+      <div class="body">${newsSource(n)}<h3 dir="auto">${esc(n.title)}</h3>${n.caption ? `<p dir="auto">${esc(plain(n.caption))}</p>` : ""}</div></div>`;
   })();
   const rows = list.map((n, i) => ({ n, i })).filter(({ i }) => i !== first);
   return head + chips + card + (rows.length ? `<div class="card">${batched(rows, p, ({ n, i }) => {
@@ -2599,7 +2720,7 @@ VIEWS.news = (p) => {
     // Its picture over its colour and its app's icon (or a page), which show when the picture fails.
     const th = `<div class="th" style="background:${newsTint(n)}">${app ? iconHtml(app, "i44") : ic("news")}${newsPic(n) ? pic(iconUrl(newsPic(n))) : ""}</div>`;
     return `<div class="nrow" role="button" onclick="openNews(${i})">${th}<div class="grow">${newsSource(n)}<h4 dir="auto">${esc(n.title)}</h4>
-      ${n.caption ? `<p dir="auto">${esc(plain(n.caption))}</p>` : ""}${n.url ? appLine(n) : ""}</div></div>`;
+      ${n.caption ? `<p dir="auto">${esc(plain(n.caption))}</p>` : ""}</div></div>`;
   })}</div>` : "");
 };
 /** News › its sources: each source that posts news, with a switch for its news; the sources themselves are the
@@ -2628,14 +2749,6 @@ function newsOn(url, on) {
   if (newsFilter === url) newsFilter = "";
   act("settings", { settings: { news_off: off } });
 }
-/** Under a news item with a link: its app, which opens its page. */
-function appLine(n) {
-  const a = newsApp(n);
-  if (!a || !n.url) return "";
-  return `<div class="nlock" role="button" data-key="${esc(a.key)}" onclick="event.stopPropagation();openApp(this.dataset.key)">${iconHtml(a, "i30")}
-    <div class="grow ell b small" dir="auto">${esc(a.name)}</div><span class="get">${isInstalled(a) ? t("VIEW") : t("GET")}</span></div>`;
-}
-
 // ---------------------------------------------------------------- my apps
 const installedOf = (id) => (S.installed || []).find((x) => x.bundle_id === id);
 const updatesCount = () => (S.updates || []).length + (S.self_update ? 1 : 0);
@@ -2883,9 +2996,10 @@ function confirmReset() {
 /** The account at the top of Options: its initials, the Apple ID and its team. */
 function accountCard() {
   const st = S.setup;
-  const initials = (st.team_name || st.email || "").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  const initials = (st.name || st.team_name || st.email || "").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
   const avatar = st.signed_in && initials ? `<span class="avatar">${esc(initials)}</span>` : `<span class="avatar" style="background:var(--track);color:var(--muted)">${ic("person")}</span>`;
-  const [name, sub] = st.signed_in ? [st.email, st.team_name || st.team || "Apple ID"] : [t("Apple ID"), t("Not signed in.")];
+  // The account holder's name large, the email under it (owner, 1.4.0-alpha.2); the email and the team without a name.
+  const [name, sub] = !st.signed_in ? [t("Apple ID"), t("Not signed in.")] : st.name ? [st.name, st.email] : [st.email, st.team_name || st.team || "Apple ID"];
   return `<div class="card"><button class="acct" onclick="push({kind:'account'})">${avatar}<div class="grow"><div class="b ell" style="font-size:19px" dir="auto">${esc(name)}</div>
     <div class="muted small ell" dir="auto">${esc(sub)}</div></div>${chev()}</button></div>`;
 }
@@ -2914,7 +3028,7 @@ VIEWS.account = () => {
   const st = S.setup, set = S.settings;
   const anisette = navRow("push({kind:'anisette'})", sq("server", COLOURS.grey), t("Anisette server"),
     esc(set.anisette ? set.anisette.replace(/^https?:\/\//, "") : t("Automatic")));
-  const body = st.signed_in ? `<div class="card"><div class="li"><div class="grow"><div class="ell">${esc(st.email)}</div><div class="muted small" dir="auto">${esc(st.team_name || st.team)}</div></div></div></div>
+  const body = st.signed_in ? `<div class="card"><div class="li"><div class="grow"><div class="ell b" dir="auto">${esc(st.name || st.email)}</div><div class="muted small ell" dir="auto">${esc(st.name ? st.email : st.team_name || st.team)}</div></div></div></div>
     <div class="card ics" style="margin-top:22px">${navRow("push({kind:'certs'})", sq("cert", COLOURS.purple), t("Certificates"))}${anisette}</div>
     <div class="card" style="margin-top:22px"><button class="li tap danger" onclick="confirmSignOut()"><span class="grow t center">${t("Sign out")}</span></button></div>`
     : `<div class="card"><div class="li"><div class="grow muted">${t("Not signed in.")}</div>
@@ -2987,8 +3101,8 @@ VIEWS.shortcuts = (p) => {
   const cmd = (text) => `<div class="cmd"><code>${esc(text)}</code><button class="get" data-t="${esc(text)}" onclick="copyText(this.dataset.t)">${t("Copy")}</button></div>`;
   // a-Shell's action and its setting are in English (a-Shell is); Show More is iOS's.
   const run = (command, open) => step(`<b>Execute Command</b> (${APP})`, `${cmd(command)}${t("Show More")} › Open the app: <b>${open}</b>`);
-  const card = (k, title, about, steps, after = "") => `<div class="shortcut" data-sc="${k}"><h3>${title}</h3>
-    <p class="muted small">${about}</p><ol class="actions">${steps}</ol>${after ? `<p class="muted small">${after}</p>` : ""}</div>`;
+  const card = (k, title, about, steps, after = "", more = "") => `<div class="shortcut" data-sc="${k}"><h3>${title}</h3>
+    <p class="muted small">${about}</p><ol class="actions">${steps}</ol>${after ? `<p class="muted small">${after}</p>` : ""}${more}</div>`;
   const apps = (S.installed || []).slice().sort((a, b) => a.name.localeCompare(b.name));
   const pick = apps.find((a) => a.bundle_id === p.app) || apps[0];
   const jit = apps.length ? `<li class="plain"><select class="pick" onchange="cur().app=this.value;render()" aria-label="${t("App")}">${apps.map((a) =>
@@ -3001,7 +3115,8 @@ VIEWS.shortcuts = (p) => {
     <div class="sccards" onscroll="scScrolled(this)">
     ${card("home", t("BariStore on the Home Screen"), t("Opens the store; while it runs, the running one."),
       `${step("Connect LocalDevVPN", t("Optional: LocalDevVPN then needs no tap."))}${step(t("Wait: 1 second"), t("With step 1."))}${run("baristore", "Yes")}`,
-      t("Name it BariStore, then ⓘ › Add to Home Screen."))}
+      t("Name it BariStore, then ⓘ › Add to Home Screen."),
+      `<div class="scicon"><img src="icon.png" alt="BariStore" width="60" height="60"><span class="muted small">${t("Its icon: touch and hold it, Save to Photos, then choose it in Add to Home Screen.")}</span></div>`)}
     ${card("refresh", t("Refresh all"), t("Renews every app for 7 more days, in the background."),
       `${step("Connect LocalDevVPN")}${step(t("Wait: 3 seconds"))}${run("baristore refresh", "No")}${step(t("Show Notification"), t("With the result of Execute Command: BariStore's answer."))}`,
       t("A question only you can answer waits for BariStore's page."))}
@@ -3205,10 +3320,15 @@ function render() {
     bar.hidden = !barHtml;
     // The tab bar is the tabs' homes' only (owner, 1.4.0-alpha.1); it comes back with the page slid in, at once after
     // a swipe (the picture swiped showed it).
-    const deep = !setup && stack().length > 1, tabs = $("#tabs");
-    if (!deep && document.body.classList.contains("deep") && motion === "pop" && !calm.matches) {
-      tabs.classList.remove("rise"); void tabs.offsetWidth; tabs.classList.add("rise");
+    const deep = !setup && stack().length > 1, tabs = $("#tabs"), was = document.body.classList.contains("deep");
+    if (!deep && was && motion === "pop" && !calm.matches) {
+      tabs.classList.remove("rise", "sink"); void tabs.offsetWidth; tabs.classList.add("rise");
       setTimeout(() => tabs.classList.remove("rise"), 450);
+    }
+    // It goes down as a page slides in (owner, 1.4.0-alpha.2: it only came back with a motion).
+    if (deep && !was && motion === "push" && !calm.matches) {
+      tabs.classList.remove("rise"); tabs.classList.add("sink");
+      setTimeout(() => tabs.classList.remove("sink"), 300);
     }
     document.body.classList.toggle("deep", deep);
     if (motion && !calm.matches) {
@@ -3225,7 +3345,10 @@ function render() {
   makeChrome();
   renderOverlay();
   loadAppIds();
-  syncHistory();
+  // The history as deep as the pages, and the guard's picture the home now shown (another tab's, setup's).
+  const root = needsSetup() ? "setup" : tab;
+  if (navN !== null && !moving && (navN !== depth() || root !== shownRoot)) settleSoon();
+  shownRoot = root;
 }
 /** The floating tab bar (an iPad's sidebar), made once; a redraw moves its lens and its badges only. */
 function makeChrome() {
@@ -3236,7 +3359,6 @@ function makeChrome() {
     tabs.innerHTML = '<span class="lens"></span>' + TABS.map((k) =>
       `<button data-t="${k}" onclick="switchTab(this.dataset.t)" aria-label="${tabName(k)}">${ic(TAB_ICONS[k])}<span>${tabName(k)}</span></button>`).join("");
     side.innerHTML = `<div class="brand"><img src="logo.png" alt="">BariStore</div>
-      <button class="searchbox" onclick="openSearch()">${ic("search")}<span>${t("Search apps")}</span></button>
       ${TABS.map((k) => `<button class="it" data-t="${k}" onclick="switchTab(this.dataset.t)">${ic(TAB_ICONS[k])}<span>${tabName(k)}</span></button>`).join("")}
       <div class="ver">BariStore ${esc(S.version)}</div>`;
     chromeMade = true;
@@ -3322,12 +3444,82 @@ function endLensDrag(e) {
 }
 $("#tabs").addEventListener("pointerup", endLensDrag);
 $("#tabs").addEventListener("pointercancel", endLensDrag);
-/** A tab tapped: its pages as they were left; tapped again, back to its top. */
+// An iPad's page is swiped back by itself and its sidebar stays (owner, 1.4.0-alpha.2: WebKit's swipe slid the whole
+// window): the page it goes back to is drawn under it for the swipe. WebKit's own swipe is left to the screen's edge
+// there (touch-action, CSS).
+let paneSwipe = null;
+$("#page").addEventListener("touchstart", (e) => {
+  paneSwipe = null;
+  if (!wide.matches || e.touches.length !== 1 || stack().length < 2 || moving || document.body.classList.contains("locked")) return;
+  if (e.target.closest("input, textarea, select, .carousel, .shelf, .shots, .chiprow, .sctabs, .sccards")) return;
+  const t = e.touches[0];
+  paneSwipe = { x0: t.clientX, y0: t.clientY, dx: 0, v: 0, at: performance.now(), on: false, frame: 0 };
+}, { passive: true });
+$("#page").addEventListener("touchmove", (e) => {
+  const d = paneSwipe;
+  if (!d || e.touches.length !== 1) return;
+  const t = e.touches[0], dx = (t.clientX - d.x0) * (document.dir === "rtl" ? -1 : 1), dy = t.clientY - d.y0;
+  if (!d.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > dx) { paneSwipe = null; return; }
+    if (dx > Math.abs(dy)) e.preventDefault();
+    if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
+    paneStart(d);
+  }
+  e.preventDefault();
+  const now = performance.now(), x = Math.max(0, dx);
+  d.v = (x - d.dx) / Math.max(1, now - d.at);
+  d.dx = x;
+  d.at = now;
+  if (!d.frame) d.frame = requestAnimationFrame(() => { d.frame = 0; paneMove(d, d.dx); });
+});
+$("#page").addEventListener("touchend", paneEnd);
+$("#page").addEventListener("touchcancel", paneEnd);
+function paneStart(d) {
+  d.on = true;
+  letFocusGo();
+  const s = stack(), top = s.pop(), bar = barHtml, p = cur(), view = p.kind === "home" ? VIEWS["home_" + tab] : VIEWS[p.kind];
+  let html = "";
+  barHtml = "";
+  try { html = view ? view(p) : ""; } finally { s.push(top); }
+  const under = document.createElement("div");
+  under.id = "under";
+  under.innerHTML = `<div class="upage" style="transform:translateY(${-(p.scroll || 0)}px)">${html}</div>${barHtml ? `<div class="ubar">${barHtml}</div>` : ""}`;
+  barHtml = bar;
+  document.body.append(under);
+  const page = $("#page");
+  d.under = under;
+  d.width = under.offsetWidth;
+  page.style.setProperty("--m", Math.max(0, (d.width - page.offsetWidth) / 2) + "px");
+  document.body.classList.add("paneswipe");
+}
+function paneMove(d, x) {
+  const sign = document.dir === "rtl" ? -1 : 1;
+  $("#page").style.transform = $("#bar").style.transform = `translateX(${sign * x}px)`;
+  d.under.style.transform = `translateX(${sign * (x - d.width) * 0.3}px)`;
+}
+function paneEnd() {
+  const d = paneSwipe;
+  paneSwipe = null;
+  if (!d?.on) return;
+  if (d.frame) cancelAnimationFrame(d.frame);
+  const back = d.dx > d.width * 0.35 || (d.v > 0.35 && d.dx > 30), els = [$("#page"), $("#bar"), d.under], ms = calm.matches ? 0 : 240;
+  els.forEach((el) => { el.style.transition = `transform ${ms}ms cubic-bezier(.2,.8,.2,1)`; });
+  paneMove(d, back ? d.width : 0);
+  setTimeout(() => {
+    els.forEach((el) => { el.style.transition = el.style.transform = ""; });
+    d.under.remove();
+    document.body.classList.remove("paneswipe");
+    if (back) leave(1, "");
+  }, ms + 20);
+}
+/** A tab tapped: its home (owner, 1.4.0-alpha.2: an iPad's sidebar left Options' page open, and the history held
+ *  another tab's pages); tapped again, back to its top. */
 function switchTab(next, slid) {
   if (!slid && Date.now() - dragEndedAt < 300) return;   // the click a slide leaves behind
   if (next === tab) { popToHome(); return; }
   letFocusGo();
-  cur().scroll = scrollY;
+  if (stack().length === 1) cur().scroll = scrollY;
+  for (const k of TABS) stacks[k].length = 1;
   tab = next;
   // A long list starts again from its first batch, at its top: drawing every row scrolled through before at each
   // return made the page slow to come in (1.3.6-alpha.1).
@@ -3340,11 +3532,6 @@ function switchTab(next, slid) {
   if (next === "options") loadCacheSize();
   // Once per page: is a newer BariStore published?
   if (next === "apps" && !selfChecked) { selfChecked = true; act("check_self_update"); }
-}
-function openSearch() {
-  if (tab !== "featured") switchTab("featured", true);
-  if (cur().kind !== "search") push({ kind: "search" });
-  else $("#q")?.focus();
 }
 let lastState = "", failures = 0, boot = null, polling = false;
 async function poll() {
@@ -3376,6 +3563,7 @@ async function poll() {
 /** Over everything while BariStore does not answer; it goes once BariStore answers again (polling goes on). */
 function stopped(on) {
   let el = $("#stopped");
+  document.body.classList.toggle("down", on);
   if (!on) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement("div"); el.id = "stopped"; el.className = "ov"; el.style.zIndex = 70; document.body.appendChild(el); }
   const long = failures > 15, updated = S?.updated;
@@ -3383,10 +3571,11 @@ function stopped(on) {
   const key = long ? "long" : updated ? "updated" : "short";
   if (el.dataset.key === key) return;
   el.dataset.key = key;
-  el.innerHTML = `<div class="hud wide"><img src="logo.png" alt="" width="64" height="64" style="border-radius:15px;margin-bottom:10px">
+  el.innerHTML = `<div class="hud wide">${long ? `<span class="glyph">${ic("warn")}</span>`
+      : taskRing({ progress: null }, 76, `<span class="glyph">${ic(updated ? "update" : "refresh")}</span>`)}
     <b>${long ? t("BariStore stopped") : updated ? t("Updated to {0}", esc(updated)) : t("Reconnecting…")}</b>
     <div class="msg">${long ? startAgain() : updated ? t("Starting the new build.") : t("One moment.")}</div>
-    ${long ? `<div class="acts"><button class="btn" onclick="tryAgain()">${t("Try again")}</button></div>` : '<div class="bar indet" style="width:100%"><i></i></div>'}</div>`;
+    ${long ? `<div class="acts"><button class="btn" onclick="tryAgain()">${t("Try again")}</button></div>` : ""}</div>`;
 }
 /** The page keeps asking while BariStore does not answer (a new run answers at the same address): Try again only
  *  asks at once. A reload would show a blank page while nothing answers. */

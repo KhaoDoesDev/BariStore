@@ -28,10 +28,11 @@ def page():
 
 
 def page_keys(html):
-    """The literal texts of t("…"), of what ask() and toast() put through tr()
+    """The literal texts of t("…"), of what ask() and toast() put through tr() (a toast's own text when
+    BariStore's answer has none too)
     (a sheet's title, message and button), and the counts of plural(n, "…")."""
     keys = set()
-    for m in re.finditer(r'(?:(?<![\w.$])t\(|toast\(|\b(?:title|message|ok): )"((?:\\.|[^"\\])*)"', html):
+    for m in re.finditer(r'(?:(?<![\w.$])t\(|toast\((?:r\.message \|\| )?|\b(?:title|message|ok): )"((?:\\.|[^"\\])*)"', html):
         keys.add(json.loads('"%s"' % m.group(1)))
     keys.discard("")
     counts = {"{0} " + m.group(1) for m in re.finditer(r'plural\([^,()]+,\s*"([^"]+)"', html)}

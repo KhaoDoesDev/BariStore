@@ -415,8 +415,13 @@ def serve(saved, restarted, kept):
     running.save()
     threading.Thread(target=server.watch, daemon=True, name="watch").start()
     log("baristore %s %s on port %d" % (VERSION, "started again" if restarted else "starting", port))
-    if not restarted:
+    moved = restarted and saved is not None and saved.port != port
+    if moved:
+        # The page waits at the last build's address: it is sent to this one.
+        log("baristore: port %d was taken; the page moves to %d" % (saved.port, port))
+    if moved or not restarted:
         show_page(running.url())
+    if not restarted:
         say(style(GREEN, "▶") + " " + style(BOLD, "BariStore runs in this window."))
         say(style(DIM, "Type quit to close it, log for"))
         say(style(DIM, "its log."))
@@ -455,7 +460,7 @@ def serve(saved, restarted, kept):
     except KeyboardInterrupt:
         event = "quit"
     server.stop()
-    store._drop_session()
+    store._drop_session(wait=False)
     held.stop()
     if event == "updated":
         say(style(GREEN, "✓") + " BariStore updated; starting it.")

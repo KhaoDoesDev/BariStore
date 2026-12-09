@@ -750,5 +750,9 @@
  "App IDs": "App ID",
  "Show Notification": "通知を表示",
  "With the result of Execute Command: BariStore's answer.": "Execute Commandの結果：BariStoreの応答。",
- "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "LocalDevVPNとWi-Fiが必要です。Wi-Fiがないときは通知でお知らせします。"
+ "Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so.": "LocalDevVPNとWi-Fiが必要です。Wi-Fiがないときは通知でお知らせします。",
+ "Its icon: touch and hold it, Save to Photos, then choose it in Add to Home Screen.": "アイコン：長押しして“写真”に保存をタップし、ホーム画面に追加で選びます。",
+ "Open in Safari": "Safariで開く",
+ "This story is no longer in your sources.": "このニュースはもうソースにありません。",
+ "Safari did not open.": "Safariが開きませんでした。"
 }
