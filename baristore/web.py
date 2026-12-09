@@ -437,9 +437,9 @@ def action(app, r, web):
     try:
         if name == "check":
             from .pairing import flow
-            paired = flow.load_record() is not None
-            app.check_route(wifi=not paired)
-            if paired:
+            if flow.load_record() is None:
+                app.check_route()
+            else:
                 app.device(wait=False)
                 # What is on the device (whether LiveContainer is, for one).
                 try:

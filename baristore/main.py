@@ -26,7 +26,7 @@ import textwrap
 import threading
 import time
 
-from . import VERSION, ashell, held, state
+from . import VERSION, ashell, held, state, texts
 from .log import line as log
 
 UPDATED = 75        # main()'s answer when the store is to start again into a new build
@@ -263,13 +263,13 @@ def open_jit(name, script, there):
     from . import app as app_mod
     from .device import jit
     e = app_mod.installed_app(name)
+    failing = app_mod.ended("JIT for %s" % (e.name if e else name), False)
     if e is None:
-        say("Can't open %s with JIT: BariStore did not install it." % name)
+        say(texts.sentences(failing, "BariStore did not install it."))
         return 1
     if script is not None and script not in jit.SCRIPTS:
         say(USAGE)
         return 1
-    failing = "Can't open %s with JIT" % e.name
     if there:
         return follow_there(there, {"action": "jit", "bundle_id": e.bundle_id, "name": e.name, "script": script or ""},
                             failing)
@@ -302,17 +302,17 @@ def one_line(text):
 
 
 def ended(task, failing, asked=None):
-    """The answer of a task the command followed, in one plain line (a
-    Shortcut gets the command's output: owner, 1.2.4-alpha.1); whether it
-    went well."""
+    """The answer of a task the command followed, in one plain line in the
+    page's language (a Shortcut gets the command's output, and can show it
+    as a notification: owner, 1.2.4-alpha.1 and 1.4.0-alpha.1); whether it
+    went well. A failure says its title as it ended, then why."""
     error = task.get("error") or ""
     if asked:
-        say("%s: %s needs an answer on BariStore's page. Open BariStore and try there." % (failing, asked))
+        say(texts.sentences(failing, "%s needs an answer on BariStore's page. Open BariStore and try there." % texts.tr(asked)))
     elif error:
-        error = one_line(error)
-        say("%s: %s" % (failing, error[:1].lower() + error[1:]))
+        say(one_line(texts.sentences(task.get("title") or failing, error)))
     else:
-        say(one_line(task.get("step") or "Done."))
+        say(one_line(texts.tr(task.get("step") or "Done.")))
     return not error and not asked
 
 
@@ -337,10 +337,10 @@ def follow_there(r, request, failing):
     """A task of the running store: started there, its answer here; its page
     shows a question it asks."""
     if (r.ask("api/ping") or {}).get("busy"):
-        say("%s: BariStore is busy with another task." % failing)
+        say(texts.sentences(failing, "BariStore is busy with another task."))
         return 1
     if (r.ask("api/action", request, timeout=8) or {}).get("ok") is not True:
-        say("%s: BariStore did not answer." % failing)
+        say(texts.sentences(failing, "BariStore did not answer."))
         return 1
     lost, asked = 0, False
     while True:
@@ -349,7 +349,7 @@ def follow_there(r, request, failing):
         if snapshot is None:
             lost += 1
             if lost == 10:
-                say("%s: BariStore stopped answering." % failing)
+                say(texts.sentences(failing, "BariStore stopped answering."))
                 return 1
             continue
         lost = 0
@@ -370,12 +370,13 @@ def refresh():
     held.start()
     store = app.App()
     store.spawn("Refreshing all apps", None, lambda a: a.refresh_all())
-    return follow_here(store, "Can't refresh")
+    return follow_here(store, app.ended("Refreshing all apps", False))
 
 
 def refresh_there(r):
     """`baristore refresh` while a store runs: that store refreshes."""
-    return follow_there(r, {"action": "refresh_all"}, "Can't refresh")
+    from . import app
+    return follow_there(r, {"action": "refresh_all"}, app.ended("Refreshing all apps", False))
 
 
 def read_lines(lines):

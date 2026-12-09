@@ -26,12 +26,12 @@ Free Apple ID apps last 7 days. This renews them all in one tap and keeps their 
 1. **Connect LocalDevVPN** (LocalDevVPN)
 2. **Wait**: 3 seconds
 3. **Execute Command** (a-Shell): `baristore refresh`, Open the app: **No**
-4. **Show Result**: optional, shows BariStore's answer.
+4. **Show Notification**: the result of Execute Command.
 
-It answers in one line: "All apps are refreshed for 7 more days.", or why not.
+It answers in one line, in BariStore's language: "All apps are refreshed for 7 more days.", or why not ("Couldn't
+refresh the apps. Not on Wi-Fi. Join Wi-Fi and try again.").
 
-- Refresh needs LocalDevVPN connected. On Wi-Fi or mobile data: off Wi-Fi BariStore tries the port where it
-  found the device last (it has no search there), and says so when the device does not answer.
+- Refresh needs Wi-Fi with LocalDevVPN connected, as installing does. Off Wi-Fi it says so at once.
 - It takes seconds: only the profiles are renewed. An app signed with another certificate is signed and installed
   again, keeping its data; Open the app: Yes suits that better, as the background has less memory and time.
 - When Apple asks something only you can answer (a certificate to revoke, an App ID to reuse), the refresh stops
@@ -44,7 +44,7 @@ Make the Refresh all Shortcut first. Then **Shortcuts › Automation › New Aut
 1. **When**: Time of Day, Daily (or When Charger Is Connected). Choose **Run Immediately**.
 2. **Run Shortcut**: Refresh all.
 
-Once a day keeps 7-day apps going.
+Once a day keeps 7-day apps going. Off Wi-Fi it does not refresh: Refresh all's notification says so.
 
 ## Open an app with JIT
 
@@ -56,7 +56,7 @@ Once a day keeps 7-day apps going.
 
 Name it after the app, then ⓘ › **Add to Home Screen**.
 
-- JIT needs Wi-Fi with LocalDevVPN connected, as installing does.
+- JIT needs LocalDevVPN connected, on Wi-Fi or in Airplane Mode (as StikDebug); not on mobile data alone.
 - The app starts with JIT at once. On a device with TXM (iOS 26 on newer devices, every device from iOS 27) the app
   asks a-Shell for its JIT memory as it runs: leave a-Shell in the background (silent audio keeps it running) until
   you are done with the app.

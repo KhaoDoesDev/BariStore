@@ -485,21 +485,29 @@ class Finding(unittest.TestCase):
         with self.assertRaises(session.NoRoute):
             session._sweep([port], lambda pct: None, wait=0.3)
 
-    def test_off_wifi_only_the_ports_it_had(self):
-        # Refresh on mobile data (issues 34 and 39): LocalDevVPN is enough to
-        # try; mDNSResponder and the other ports are not searched there.
+    def test_off_wifi_only_jit_in_airplane_mode(self):
+        # On mobile data the device never answered (1.4.0-alpha.1 tried a
+        # refresh there): Wi-Fi is asked first. JIT goes through LocalDevVPN
+        # alone in Airplane Mode, where mDNSResponder and the other ports are
+        # not searched.
         os.environ.pop("BARISTORE_DEVICE", None)
-        knocked = []
-        real = session.netinfo.wifi_joined, session.udp_echo, session.knock, session.advertised_ports
+        knocked, cellular = [], [True]
+        real = (session.netinfo.wifi_joined, session.netinfo.cellular_up, session.udp_echo, session.knock,
+                session.advertised_ports)
         self.addCleanup(lambda: (setattr(session.netinfo, "wifi_joined", real[0]),
-                                 setattr(session, "udp_echo", real[1]), setattr(session, "knock", real[2]),
-                                 setattr(session, "advertised_ports", real[3]), session._forget_port()))
+                                 setattr(session.netinfo, "cellular_up", real[1]), setattr(session, "udp_echo", real[2]),
+                                 setattr(session, "knock", real[3]), setattr(session, "advertised_ports", real[4]),
+                                 session._forget_port()))
         session.netinfo.wifi_joined = lambda: False
+        session.netinfo.cellular_up = lambda: cellular[0]
         session.udp_echo = lambda host, data, wait: True
         session.knock = lambda host, port, answer: knocked.append(port) or session.CLOSED
         session.advertised_ports = lambda: self.fail("mDNSResponder asked off Wi-Fi")
-        self.assertIsNone(session.route())
-        self.assertEqual(session.route(wifi=True), session.NO_WIFI)
+        self.assertEqual(session.route(), session.NO_WIFI)
+        self.assertEqual(session.route(airplane=True), session.NO_WIFI_JIT)
+        cellular[0] = False
+        self.assertEqual(session.route(), session.NO_WIFI)
+        self.assertIsNone(session.route(airplane=True))
         session._save_port(50321)
         with self.assertRaises(session.NoRoute) as e:
             session._Search()._find()

@@ -29,6 +29,7 @@ LOOPBACK = "10.7.0.1"
 PAIRING_PORT = 49152
 
 NO_WIFI = "Not on Wi-Fi. Join Wi-Fi and try again."
+NO_WIFI_JIT = "Not on Wi-Fi. Join Wi-Fi or turn on Airplane Mode, then try again."
 OFF_WIFI = "Off Wi-Fi the device did not accept the connection. Join Wi-Fi and try again."
 NO_VPN = "LocalDevVPN is not connected. Open it and tap Connect."
 NO_ROUTE = "No connection to the device. Join Wi-Fi and connect LocalDevVPN."
@@ -116,17 +117,20 @@ def udp_echo(host, data, wait):
         s.close()
 
 
-def route(wifi=False):
-    """None when LocalDevVPN is there (and Wi-Fi, with `wifi`), else which
-    one is missing (NO_WIFI, NO_VPN). Pairing needs Wi-Fi (its announcement
-    goes out there); a paired device is tried through LocalDevVPN off Wi-Fi
-    too, where its echo comes back as well (1.4.0, issues 34 and 39: refresh
-    on mobile data), and `endpoint` says when the device refuses there."""
+def route(airplane=False):
+    """None when Wi-Fi and LocalDevVPN are there, else which one is missing
+    (NO_WIFI, NO_VPN). LocalDevVPN's echo comes back on mobile data too, so
+    Wi-Fi is asked first (`ifconfig`: netinfo.wifi_joined), and at once: the
+    device's lockdown takes no new connection when mobile data is its only
+    network (1.4.0-alpha.1 tried it there; the owner had it taken out, a
+    Shortcut's answer must come at once). With `airplane` (JIT), Airplane Mode
+    will do as well, as StikDebug says ("Wi-Fi or Airplane Mode"): no Wi-Fi
+    address and no mobile data either."""
     if override_endpoint():
         return None
-    if wifi and netinfo.wifi_joined() is False:
-        log("device: not on Wi-Fi (no en interface has an IPv4 address)")
-        return NO_WIFI
+    if netinfo.wifi_joined() is False and not (airplane and netinfo.cellular_up() is False):
+        log("device: not on Wi-Fi (no en interface has an IPv4 address)%s" % (", and mobile data is on" if airplane else ""))
+        return NO_WIFI_JIT if airplane else NO_WIFI
     # Two tries: back in the foreground, the first can go nowhere while
     # LocalDevVPN comes back (the owner's log, 1.1.0).
     for _ in range(2):
@@ -290,9 +294,9 @@ class _Search:
             log("device: port %d refused" % port)
             tried.append(port)
         if netinfo.wifi_joined() is False:
-            # Off Wi-Fi mDNSResponder cannot be asked (its question goes to the
-            # Wi-Fi address) and the ports are not searched: the port the
-            # device had is the one it has, unless it was restarted.
+            # In Airplane Mode (JIT) mDNSResponder cannot be asked (its question
+            # goes to the Wi-Fi address) and the ports are not searched: the port
+            # the device had is the one it has, unless it was restarted.
             log("device: not on Wi-Fi; the device refused on %s" % ", ".join(map(str, tried)))
             raise NoRoute(OFF_WIFI)
         for port in advertised_ports():
@@ -325,8 +329,8 @@ def endpoint(progress=lambda pct: None, wait=True):
     """Where the RemotePairing service answers. Usually 49152, but iOS takes
     the first free dynamic port at boot: then mDNSResponder is asked, then
     every other dynamic port is tried (_sweep), and the port found is
-    remembered; restarting the device gives it 49152 again. Off Wi-Fi only the
-    saved port and 49152 are tried (`_Search._find`). `progress(pct)`
+    remembered; restarting the device gives it 49152 again. In Airplane Mode
+    only the saved port and 49152 are tried (`_Search._find`). `progress(pct)`
     while the ports are searched; with `wait` False, Searching is raised
     rather than waiting for that search."""
     e = override_endpoint()

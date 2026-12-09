@@ -156,6 +156,18 @@ def discover():
     return info
 
 
+def cellular_up():
+    """Whether mobile data has an address now (a pdp_ip interface with an IPv4
+    or a global IPv6 one): True, False (Airplane Mode, or no mobile data on
+    this device), or None when `ifconfig` gave nothing to read."""
+    text, _ = run_ifconfig()
+    if not text.strip():
+        return None
+    return any(re.fullmatch(r"pdp_ip\d+", i["name"]) and (any(not _link_local(e["addr"]) for e in i["inet"]) or
+                                                          any(not a.lower().startswith("fe80") for a in i["inet6"]))
+               for i in parse_ifconfig(text))
+
+
 def wifi_joined():
     """Whether Wi-Fi has an IPv4 address now (`_lan`): True, False, or None
     when `ifconfig` gave nothing to read."""

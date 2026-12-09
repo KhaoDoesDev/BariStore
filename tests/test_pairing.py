@@ -406,6 +406,14 @@ class WifiInterface(unittest.TestCase):
         netinfo.run_ifconfig = lambda: (text, "subprocess")
         self.assertFalse(netinfo.wifi_joined())
         self.assertIsNone(netinfo.discover()["wifi"])
+        self.assertTrue(netinfo.cellular_up())
+
+    def test_airplane_mode(self):
+        # Mobile data has no address: JIT goes through LocalDevVPN alone (session.route).
+        text = EN2.replace("\tinet 192.168.1.7 netmask 0xffffff00 broadcast 192.168.1.255\n", "").replace(
+            "\tinet 10.120.4.9 --> 10.120.4.9 netmask 0xff000000\n", "")
+        netinfo.run_ifconfig = lambda: (text, "subprocess")
+        self.assertEqual((netinfo.wifi_joined(), netinfo.cellular_up()), (False, False))
 
     def test_the_routed_address_first_then_en0(self):
         text = EN2.replace("en0: flags=8822<BROADCAST,SMART,SIMPLEX,MULTICAST> mtu 1500\n",

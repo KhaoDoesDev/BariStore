@@ -233,7 +233,20 @@ alabilmeli"):
 - A tab's view comes in once, rising a little as it fades in; a page opened
   from it slides in from the side and back, as iOS's navigation does, and
   each tab keeps its own pages; a redraw (a toggle in Options) plays nothing
-  again (owner, 1.3.1: the screen jumped up and down).
+  again (owner, 1.3.1: the screen jumped up and down). The web view's own
+  swipe from the edge goes back too (1.4.0-alpha.2; owner: it flickered,
+  showed two tabs over each other, and left a white page at a tab's root):
+  the open tab's pages are the history's entries (0 its home, k its k-th
+  page), one guard entry before 0 is pushed again when swiped to, a swipe
+  shows the page as it is (the swipe was the motion), and a page left can
+  be swiped forward to. A page's bar (‹ and the page it goes back to, its
+  title once scrolled) is drawn over the page, not in it (`#bar`): in the
+  page, WebKit stopped painting it once the page had slid in, though it
+  could still be tapped (owner, alpha.1). Lists that grow (My Apps, a
+  source's apps, Featured's, search, news, Updates, App IDs, Reuse, an
+  app's versions) show 30 rows, then 30 more as they are scrolled
+  (`batched`; owner, alpha.2: "kaydırdıkça yüklenilsin"); pictures load as
+  they come near.
 - The page and what shows over it are drawn by changing only what differs
   (`morph`; owner, 1.3.4-alpha.3: a tap on an option, even on the install
   sheet, brought every icon back with its spinner and fade, as innerHTML
@@ -244,7 +257,9 @@ alabilmeli"):
   no animation was seen). A picture shown once is drawn shown; one that
   failed is not asked for again for two minutes.
 - The tab bar floats (owner, 1.4.0: "Tek isteğim 1'in altındaki bar'ın
-  yüzen olması"); 900 px wide and more (an iPad) a sidebar takes its place.
+  yüzen olması"), on a tab's home only: a page opened from it hides it, and
+  it rises back at the return (owner, alpha.2); its labels fit the lens
+  (10 px). 900 px wide and more (an iPad) a sidebar takes its place.
   Its lens can be held and slid to another tab (owner, alpha.2). The lens
   only translates (a scale on it scaled its slide: it overran the bar's right
   end, alpha.3), measured once per slide; each frame it closes on the finger
@@ -292,9 +307,17 @@ alabilmeli"):
   to a new user, icons, less clutter, an iPad layout, pages instead of
   sheets; of five designs they chose "iOS Klasik") is drawn as iOS draws its
   own apps: grouped lists on grey, large titles, the floating tab bar
-  (Featured, News, My Apps, Options), pages that slide in, alerts in the
-  middle, a task as a square with the app's icon in a ring (Hide leaves a
-  pill above the tab bar), setup one full screen a step. BariStore's navy
+  (Featured, My Apps, Options), pages that slide in, alerts in the
+  middle, a task as a square with the app's icon in a ring (a task with no
+  app, as signing in, its ring alone; the percent only in the ring; its
+  title says how it ended: "Aidoku installed", "Couldn't install Aidoku",
+  `app.ENDS`; owner, alpha.2), Hide leaving a pill above the tab bar,
+  setup one full screen a step. Featured's large title keeps one row with
+  Search, News, Add IPA and Sources beside it, and is made smaller where a
+  language's does not fit (`fitTitle`; owner, alpha.2: "her dilde sığsın,
+  sığmadığında da yazıyı küçültelim"). An app's icon on its page and in
+  the task's square is a 360 px picture (`icons.BIG`; 120 px looked
+  blurred there, owner, alpha.2). BariStore's navy
   (#15337F), very round corners, dark mode as the system's, OLED black
   option. An app's page: Install on top, Install to LiveContainer under it,
   the version, options and App ID in Advanced (closed; the newest stable
@@ -346,7 +369,9 @@ alabilmeli"):
   page's texts in `baristore/lang/<code>.json`, keyed by the English text:
   `t()`, `plural()` (each language's plural forms) and `tr()` for what the
   store says (the whole text, else a key with {0}…, else sentence by
-  sentence; what has no key, as a technical cause, stays English). The
+  sentence; what has no key, as a technical cause, stays English); a
+  command's answer (`refresh`, `openjit`, a Shortcut's notification) with
+  the same catalogs (`texts.py`; owner, 1.4.0-alpha.2). The
   device's language (CoreFoundation's list, `ashell.languages()`, then the
   web view's) unless one is chosen on setup's first page or in Options
   (`language`). The website's in `docs/lang/<code>.json` (`data-t`,
@@ -392,9 +417,10 @@ alabilmeli"):
   posts none of its own): what the user's sources post (an AltSource's
   `news`: title, caption, date, tintColor, imageURL, url, appID), newest
   first, ten a source (`store.parse_news`), kept beside the catalog
-  (`news.json`; a source that does not answer keeps its own). A story opens
-  its link in Safari, else its app's page; the tab's dot says there is news
-  not seen yet. News › its sources: a switch for each source's news
+  (`news.json`; a source that does not answer keeps its own). News is a
+  page of Featured, its newspaper button at the top beside Search (owner,
+  1.4.0-alpha.2: off the tab bar); the button's dot says there is news not
+  seen yet. A story opens its link in Safari, else its app's page. News › its sources: a switch for each source's news
   (`news_off` in settings.json), the source and its apps kept (owner: "ipa
   kaynağından bağımsız olarak kaynak silinmeden"); sources are added and
   removed in Featured.
@@ -412,8 +438,8 @@ Shortcuts (`baristore`, `baristore refresh`, here a-Shell's Execute Command);
 `baristore refresh` in the terminal or in the running store; why iOS stopped
 the store, said once on the page, in the log and in a task that failed
 meanwhile; Local Network asked before the first pairing; Wi-Fi checked at
-every pairing (1.2.0 kept the start's answer; a paired device is tried off
-Wi-Fi too since 1.4.0, § a-Shell); no knocking on every port on mobile data
+every pairing and every task with the device (1.2.0 kept the start's
+answer; JIT goes in Airplane Mode too since 1.4.0-alpha.2, § a-Shell); no knocking on every port on mobile data
 or with LocalDevVPN off (1.2.0/1.2.1); certificate export/import
 (.p12) and the certificate list; LiveContainer's certificate, its sources and
 Install to LiveContainer (from a source, and of an added IPA); custom App IDs
@@ -530,14 +556,18 @@ successful try; pairing without it is untested.
   closed ports a second: the search (`session._sweep`) opens connections
   without waiting for each, at most 250 a second, and tries the silent ones
   again slower.
-- Off Wi-Fi (mobile data, Airplane Mode) LocalDevVPN's echo comes back too,
-  so a paired device is tried there (1.4.0, issues 34 and 39: Refresh all
-  from an automation failed with "Not on Wi-Fi"; the owner saw it on an iPad
-  off Wi-Fi): only the port saved and 49152 (mDNSResponder's question goes
-  to the Wi-Fi address, and the ports are not searched); a refusal there
-  says to join Wi-Fi (`session.OFF_WIFI`). Pairing still needs Wi-Fi
-  (`route(wifi=True)`). Untested on device: whether the device's
-  RemotePairing and its tunnel answer through LocalDevVPN off Wi-Fi.
+- Off Wi-Fi a task with the device says "Not on Wi-Fi" at once
+  (`session.NO_WIFI`), a Shortcut's answer too (owner, 1.4.0-alpha.2:
+  1.4.0-alpha.1 tried a paired device on mobile data for issues 34 and 39,
+  and the owner had it taken out; StikDebug and the JIT guides say "Wi-Fi
+  or Airplane Mode": the device's lockdown takes no new connection when
+  mobile data is its only network). JIT alone goes in Airplane Mode too: no
+  Wi-Fi address and no mobile data (`netinfo.cellular_up`), only the port
+  saved and 49152 (mDNSResponder's question goes to the Wi-Fi address, and
+  the ports are not searched), a refusal there saying to join Wi-Fi
+  (`session.OFF_WIFI`). Pairing needs Wi-Fi. Untested on device: JIT in
+  Airplane Mode; whether an app served on a TXM device keeps its JIT when
+  mobile data comes on after (without TXM the debugger has let go by then).
 - WebKit (a-Shell's web view) paints the page in tiles; back in front, or
   short of memory, it left some unpainted: black above, the page under a
   task drawn below (the owner's screenshot and recording on 1.3.6). The page
@@ -553,17 +583,18 @@ successful try; pairing without it is untested.
 into a new build), `main.py` (the commands, the window), `app.py` (the store's
 state and tasks), `web.py` (the page's server, shares), `page.html` (the page,
 its Picture in Picture), `ashell.py` (a-Shell's commands), `held.py` (iOS
-stopping a-Shell), `awake.py` (silent audio while JIT is served), `update.py`, `store.py`, `install.py`, `icons.py`,
-`doctor.py`, `state.py`, `log.py`, `http.py`, `der.py`, `crypto.py`, `srp.py`;
-`apple/` (anisette, GrandSlam, developer portal); `sign/` (code signature,
-bundles, zip, PKCS#12); `device/` (RemotePairing, TLS-PSK, TCP, RemoteXPC,
-session, services, JIT); `pairing/` (the pairable host, its ways, the Pair
-flow); `switch.py` (a switch file from Open Minis or rootshell); `png.py`
-(PNGs without Pillow, for a-Shell mini); `lang/` (the page's languages);
-`certs/`, `logo.svg`. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`: the
-website (`index.html`, `logo.png`, `screens/`, `lang/` its languages,
-`install.sh` the install line's script) and the guides. `.github/workflows/release.yml`: tests, then
-the release.
+stopping a-Shell), `awake.py` (silent audio while JIT is served), `update.py`,
+`store.py`, `install.py`, `icons.py`, `doctor.py`, `texts.py` (command answers
+in the page's language), `state.py`, `log.py`, `http.py`, `der.py`,
+`crypto.py`, `srp.py`; `apple/` (anisette, GrandSlam, developer portal);
+`sign/` (code signature, bundles, zip, PKCS#12); `device/` (RemotePairing,
+TLS-PSK, TCP, RemoteXPC, session, services, JIT); `pairing/` (the pairable
+host, its ways, the Pair flow); `switch.py` (a switch file from Open Minis or
+rootshell); `png.py` (PNGs without Pillow, for a-Shell mini); `lang/` (the
+page's languages); `certs/`, `logo.svg`. `tests/` (Linux), `tests/peers/` (the
+Rust peers). `docs/`: the website (`index.html`, `logo.png`, `screens/`,
+`lang/` its languages, `install.sh` the install line's script) and the guides.
+`.github/workflows/release.yml`: tests, then the release.
 
 ## Rules
 
@@ -592,6 +623,54 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.4.0-alpha.2 on the test branch (2026-12-09; the owner's notes on
+alpha.1 on their device, and a user's question about JIT off Wi-Fi), each
+from its cause, untested on device:
+
+- The page's bar (‹ and the title once scrolled) went blank on pages that
+  had slid in, though its back could still be tapped: WebKit stopped
+  painting the bar's sticky layer inside the moving page. It is drawn over
+  the page now (`#bar`, above). Checked in WebKit (WebKitGTK under xvfb):
+  the bar painted after every push and pop, the tab bar hidden on a page
+  and back at its tab's home.
+- The edge swipe flickered, showed two tabs over each other, and at a tab's
+  root left a white page: the page pushed no history of its own, so the
+  web view's swipe went back to whatever it had (another tab's page, the
+  page before BariStore's). Now the history is the open tab's pages, with
+  a guard entry before them (above). Checked in Chromium and in WebKit
+  (back, forward, back at the root twice, tab changes, a reload).
+- A long press on a text lifted iOS's Copy and Look Up menu: only fields,
+  codes and the log can be selected now. Texts garbled after a return from
+  the background (not always) were not reproduced here; whether the history
+  above ends it is the device's.
+- The floating tab bar showed on pages over a tab's home; now only at the
+  home, and its labels are 10 px (some languages' did not fit the lens).
+- The task's square: no icon for a task without an app (signing in): the
+  ring alone; the percent was shown twice (in the ring and under it): in
+  the ring only; its title now says how it ended, in every language, as
+  the Shortcut's answer does (`app.ENDS`, `texts.py`); a task that ended
+  without a word shows no "Done." over its Done button.
+- Refresh off Wi-Fi taken out (above, § a-Shell); off Wi-Fi Refresh all
+  answers "Couldn't refresh all apps. Not on Wi-Fi. Join Wi-Fi and try
+  again." at once, in the page's language, and the Shortcut shows it as a
+  notification (its fourth step, Show Notification; docs/shortcut.md, the
+  website, Options › Shortcuts). JIT goes in Airplane Mode too (a user
+  asked; StikDebug says "Wi-Fi or Airplane Mode").
+- News moved from the tab bar to a newspaper button at Featured's top;
+  Featured's title keeps its row and is made smaller where it does not fit;
+  Featured's second Sources row is gone (it is at the top).
+- Long lists load 30 rows at a time (above); checked in Chromium with 71
+  apps and 75 App IDs.
+- Install to LiveContainer showed on LiveContainer2's and 3's pages: an app
+  whose identifier starts with com.kdt.livecontainer is LiveContainer, its
+  copies too. It shows only where LiveContainer is installed (as alpha.1).
+- An app's icon looked blurred on its page and in the task's square (a
+  120 px picture shown at 112 and 96 pt): 360 px there now.
+- "Nightly" stays English everywhere (es, fr, pt, tr had it translated);
+  "App IDs" was English in My Apps and an app's page in Turkish (not passed
+  through the catalog).
+- The website's screens are alpha.2's (three tabs; News a page).
 
 1.4.0-alpha.1 on the test branch (2026-12-09; the owner's request after
 1.3.6: Install to LiveContainer off Wi-Fi, the black page, issues 29, 30,

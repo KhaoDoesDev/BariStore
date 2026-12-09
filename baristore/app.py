@@ -56,6 +56,39 @@ def _text(v):
     return v if isinstance(v, str) else ""
 
 
+# A task's title as it runs, once done and once failed (owner, 1.4.0-alpha.1: "Installing LiveContainer" stayed over
+# "LocalDevVPN is not connected"): short, and what happened. The page puts them through its catalogs.
+ENDS = (
+    ("Pairing", "Paired", "Couldn't pair"),
+    ("Pairing file", "Pairing file sent", "Couldn't send the pairing file"),
+    ("Signing in", "Signed in", "Couldn't sign in"),
+    ("Installing %s", "%s installed", "Couldn't install %s"),
+    ("%s to LiveContainer", "%s sent to LiveContainer", "Couldn't send %s to LiveContainer"),
+    ("Signing %s again", "%s signed again", "Couldn't sign %s again"),
+    ("Refreshing all apps", "Apps refreshed", "Couldn't refresh the apps"),
+    ("Refreshing %s", "%s refreshed", "Couldn't refresh %s"),
+    ("Deleting %s", "%s deleted", "Couldn't delete %s"),
+    ("JIT for %s", "JIT enabled for %s", "Couldn't enable JIT for %s"),
+    ("Updating apps", "Apps updated", "Couldn't update the apps"),
+    ("Updating BariStore", "BariStore updated", "Couldn't update BariStore"),
+    ("Updating %s", "%s updated", "Couldn't update %s"),
+    ("Revoking a certificate", "Certificate revoked", "Couldn't revoke the certificate"),
+    ("Exporting the certificate", "Certificate exported", "Couldn't export the certificate"),
+    ("Importing a certificate", "Certificate imported", "Couldn't import the certificate"),
+    ("Certificate for LiveContainer", "Certificate sent to LiveContainer", "Couldn't send the certificate to LiveContainer"),
+)
+
+
+def ended(title, ok):
+    """The title of a task called `title` that ended (`ok`: done, else failed)."""
+    for running, done, failed in ENDS:
+        head, _, tail = running.partition("%s")
+        if running == title or "%s" in running and len(title) > len(running) - 2 \
+                and title.startswith(head) and title.endswith(tail):
+            return (done if ok else failed).replace("%s", title[len(head):len(title) - len(tail)])
+    return title
+
+
 def boot_id():
     """Changes when the store starts again: the page reloads itself then."""
     return BOOT
@@ -228,7 +261,7 @@ class App:
                 hold = hold if hold and hold.at > started else None
                 with self.lock:
                     t = self._task()
-                    t["done"], t["progress"] = True, None
+                    t["done"], t["progress"], t["title"] = True, None, ended(title, error is None)
                     if error is None:
                         log("task: done %s: %s" % (title, result))
                         t["step"] = result
@@ -261,19 +294,22 @@ class App:
 
     # --- device ------------------------------------------------------------------------------
 
-    def check_route(self, wifi=False):
-        """LocalDevVPN (and Wi-Fi, with `wifi`: pairing), noted for setup's
-        first step."""
-        why = session_mod.route(wifi)
+    def check_route(self, airplane=False):
+        """Wi-Fi (or Airplane Mode, with `airplane`: JIT) and LocalDevVPN,
+        noted for setup's first step."""
+        why = session_mod.route(airplane)
         with self.lock:
             self.i["setup"]["vpn"] = why is None
         if why:
             raise TaskError(why)
 
-    def device(self, wait=True):
-        """A live session (reused while it works), or a clear reason why not.
-        `wait` False (the page's check): while the device's pairing service
-        is being looked for, says how far rather than waiting."""
+    def device(self, wait=True, airplane=False):
+        """A live session (reused while it works), or a clear reason why not:
+        Wi-Fi and LocalDevVPN first, in a moment (`airplane`: Airplane Mode
+        will do, for JIT). `wait` False (the page's check): while the device's
+        pairing service is being looked for, says how far rather than
+        waiting."""
+        self.check_route(airplane)
         while not self.session_lock.acquire(timeout=0.5):
             pct = session_mod.searching()
             if not wait and pct is not None:
@@ -290,7 +326,6 @@ class App:
                     log("device: the cached tunnel does not answer; opening a new one")
                     s.close()
                     self.session = None
-            self.check_route()
             record = flow.load_record()
             if record is None:
                 raise TaskError("This device is not paired yet.")
@@ -333,7 +368,7 @@ class App:
     def pair(self):
         # Pairing itself would work without LocalDevVPN, but nothing after it would.
         self.step("Checking Wi-Fi and LocalDevVPN")
-        self.check_route(wifi=True)
+        self.check_route()
 
         def on_event(kind, value):
             if kind == "waiting":
@@ -1331,7 +1366,7 @@ class App:
             raise TaskError("BariStore did not install %s." % bundle_id)
         bundle_id = e.bundle_id
         chosen = script or state.settings()["jit_scripts"].get(bundle_id)
-        s = self.device()
+        s = self.device(airplane=True)
         with self.lock:
             if self.i["setup"]["devmode"] is False:
                 raise TaskError(DEVMODE_OFF)
@@ -1734,7 +1769,7 @@ def stopped_task():
     if not isinstance(title, str):
         return None
     log("task: %s did not finish: BariStore stopped during it" % title)
-    return {"title": title, "step": "", "progress": None, "done": True, "next": None,
+    return {"title": ended(title, False), "step": "", "progress": None, "done": True, "next": None,
             "error": "BariStore stopped before this was done. %s" % held.WHY,
             "retry": saved.get("retry")}
 
