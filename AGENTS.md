@@ -197,7 +197,8 @@ alabilmeli"):
   already has, works too is one sentence there, on the website and in
   README; no other app is named (owner, 1.4.0: "uzun bir açıklama yapmak
   yerine ... onların da çalışacağını söylememiz yeterli").
-  Untested on device: Clash, Karing, any VPN but LocalDevVPN.
+  Clash with BariStore's module works on device (owner, 2026-12-10).
+  Untested on device: Karing, any other VPN.
 - The pairing code is made when the device sends pair-setup M1 and shown in
   Picture in Picture (a-Shell cannot post notifications) and on the page.
 - The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in
@@ -820,7 +821,8 @@ untested on device:
   language; Clash with BariStore's module on the website, in setup and in
   Options. Checked: the TCP echo against a local listener, a Clash tunnel's
   198.18.0.1 found as a VPN (tests/test_device.py, test_pairing.py).
-  Clash's module and Karing are the device's.
+  Clash's module seen working by the owner (2026-12-10); Karing is the
+  device's.
 - The certificates could not be seen off Wi-Fi: the list Apple gave last
   is kept (`certificates.json`, forgotten at sign-out) and shown at once,
   "As Apple listed them on …", while Apple is asked again. A kept
