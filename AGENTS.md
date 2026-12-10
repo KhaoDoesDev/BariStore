@@ -125,7 +125,10 @@ alabilmeli"):
   "Copy it instead" and "Paste it" when no share sheet opens.
 - README and website are a-Shell's (owner, 2026-12-01): "About users on
   Minis & rootshell" (docs/switching.md) replaces "About users on Open
-  Minis", under the hero's Install button and in README's note; the
+  Minis"; since 1.4.0-alpha.5 (owner: "Note(about users in minis &
+  rootshell)'deki kısmı kaldırıp donate butonu koyalım") Donate stands where
+  that note was, under the hero's Install button and at README's top, and
+  the switch is one line under Install and a question on the website; the
   screenshots are the a-Shell page's (Playwright on a running store with the
   real catalog, 390×844 at 2x; the picks and App IDs filled in, as GitHub's
   API and Apple cannot be reached from where they were made; a neutral
@@ -145,15 +148,15 @@ alabilmeli"):
   part of docs/shortcut.md.
 - Texts short and plain (owner, 2026-12-01: "sadece ve mantıklı
   açıklamalar"): "a-Shell or a-Shell mini" with their links and
-  LocalDevVPN's in the same sentence, nothing about sizes or reading one
+  the loopback VPN's in the same sentence, nothing about sizes or reading one
   for the other; nothing said twice (README's switching note is only the
-  one at the top); README's Use points to docs/shortcut.md; What it does
+  one under Install); README's Use points to docs/shortcut.md; What it does
   says an enterprise certificate signs instead of an Apple ID (owner,
   2026-12-02), as setup offers it; the website too.
 - The website and README do not repeat what setup shows (owner, 2026-12-02:
   "Bu zaten içerideki aşamalarda yazıyor ne gerek var"): Install is get the
-  apps, paste the line, type `baristore`; Developer Mode, LocalDevVPN, Local
-  Network, pairing and sign-in are setup's. The website is plain, interactive
+  apps, paste the line, type `baristore`; Developer Mode, the loopback VPN,
+  Local Network, pairing and sign-in are setup's. The website is plain, interactive
   and whole (owner: "ai durmayan ama interaktif ... sade karmaşık olmayan"):
   a phone whose screens a tab or a swipe changes, four facts, the features as
   one list, the install steps, the Shortcuts cards, safety and questions;
@@ -166,10 +169,21 @@ alabilmeli"):
   phone.
 - The page's Options › About › Shortcuts is the website's (owner,
   2026-12-02): buttons side by side above cards that scroll sideways.
-- Shortcuts that start at once wait for LocalDevVPN (owner, 2026-12-01):
-  Refresh all and Open an app with JIT are Connect LocalDevVPN, Wait 3
-  seconds, then Execute Command (docs/shortcut.md, the website, the page's
-  Options › Shortcuts); the Home Screen one keeps its optional 1 second.
+- Shortcuts that start at once wait for the loopback VPN (owner,
+  2026-12-01): Refresh all and Open an app with JIT are Connect the
+  loopback VPN (Clash's Start Clash), Wait 3 seconds, then Execute Command
+  (docs/shortcut.md, the website, the page's Options › Shortcuts); the Home
+  Screen one keeps its optional 1 second.
+- **A loopback VPN**, not LocalDevVPN (owner, 1.4.0-alpha.5: LocalDevVPN is
+  no longer in the App Store; Karing's loopback did not connect; "her
+  yerde" loopback VPN): any VPN that hands what is sent to 10.7.0.1 back to
+  the device will do (§ a-Shell). The website offers Clash (Clash - Rule
+  Based Proxy, App Store id6794257189, open source; owner: "en güzel arayüz
+  onda", not Clash Mi) with `docs/loopback.sgmodule` (`[IP Rewrite]
+  10.7.0.1 = reflect`, its route in `tun-included-routes`) added in one tap
+  (`clash://install-module?url=`); setup's VPN step (No loopback VPN? Set
+  one up) and Options › Loopback VPN show the same.
+  Untested on device: Clash, Karing, any VPN but LocalDevVPN.
 - The pairing code is made when the device sends pair-setup M1 and shown in
   Picture in Picture (a-Shell cannot post notifications) and on the page.
 - The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in
@@ -254,7 +268,10 @@ alabilmeli"):
   LCAppInfo.m and its SwiftUI app list, read 2026-12-09): each
   `Applications/*.app`, its Info.plist and LCAppInfo.plist (the identifier
   LiveContainer shows, `LCOrignalBundleIdentifier` when it changed it), its
-  icon as LiveContainer cached it; hidden and locked apps left out (Face ID
+  icon (owner, 1.4.0-alpha.5: it looked poor; LCAppIconLight.png is
+  IconServices' Home Screen picture, 60 pt masked): a source's for the same
+  identifier, else the app's own widest icon file (`bundle.icon_files`),
+  else LiveContainer's; hidden and locked apps left out (Face ID
   guards them there). The apps it shares with LiveContainer2 and 3 are in
   its app group, which house_arrest does not open: not shown, and the page
   says so under the list. Kept as last read (`lc-apps.json`, `lc-icons/`),
@@ -265,9 +282,18 @@ alabilmeli"):
   from NSUserDefaults, whose argument domain comes first), served with the
   app's script: the user's (`lc:` and its identifier in `jit_scripts`), else
   the one LiveContainer keeps for it (`jitLaunchScriptJs`, run as an
-  imported script, on TXM), else universal. Open opens it without JIT
-  (`livecontainer://livecontainer-launch?bundle-name=`). The row sits above
-  App IDs with LiveContainer's icon and the number of updates.
+  imported script, on TXM), else universal. An app never run there has no
+  data container, and LiveContainer's launch then fails with "Container not
+  found" (owner, alpha.5: ARMSX2 installed and opened with JIT at once):
+  `lcapps.give_container` makes one first as LiveContainer's runApp does
+  (`Data/Application/<UUID>/LCContainerInfo.plist`, `LCContainers` and
+  `LCDataUUID` in its LCAppInfo.plist). Open opens it without JIT
+  (`livecontainer://livecontainer-launch?bundle-name=`).
+- My Apps (owner, 1.4.0-alpha.5): its apps' card begins with a thin
+  Refresh all row and ends with a thin In LiveContainer row (LiveContainer's
+  icon, the number of updates), App IDs a card of its own; the foot says
+  only "Touch and hold an app for more." In LiveContainer's foot says only
+  that shared and locked apps are not shown.
 - My Apps' row is the icon in its ring, the name, the version and the time
   left in short ("6 days left", one line; days rounded, so a fresh 7-day app
   says 7) (owner, 2026-12-02: "No extensions" there, and the time left
@@ -393,7 +419,15 @@ alabilmeli"):
   version, a track's when none is). Its screenshots open in a viewer that
   fits each to the screen and scrolls only sideways (it opened too big and
   moved up and down, alpha.3); back closes it. Options' Apple ID shows the
-  account's name large, its email under it (owner, alpha.3). Setup's steps
+  account's name large, its email under it (owner, alpha.3), and under it
+  Support BariStore (owner, 1.4.0-alpha.5): Buy me a coffee
+  (buymeacoffee.com/barismd) and GitHub Sponsors (github.com/sponsors/barismd),
+  as README's and the website's Donate are (README's switching note gone for
+  it; `.github/FUNDING.yml` for GitHub's Sponsor button). The second
+  factor's code is six boxes in two groups of three, as iOS asks for one
+  (one field under them, `one-time-code`, so iOS offers the code it got).
+  While the keyboard is up the floating tab bar and the task's pill hide
+  (`typing`), and the page is nudged back when it goes. Setup's steps
   and its other pages are as wide (owner, alpha.3: on an iPad some were
   wider), its language a centred button. No blur anywhere (a backdrop
   filter is drawn again at every frame); cards and tiles have a hairline,
@@ -455,10 +489,10 @@ alabilmeli"):
   `data-ta`), chosen in its menu or the browser's. Each language uses iOS's
   own words (TR aygıt, eşle, Kestirmeler, araç takımı; RU «Быстрые
   команды»; JA App, デバイス; ZH App, 拷贝, 还原); names (BariStore, a-Shell,
-  LocalDevVPN, LiveContainer, App ID, the JIT scripts, a source's tracks as
+  Clash, "loopback VPN", LiveContainer, App ID, the JIT scripts, a source's tracks as
   it names them, "Nightly" too: owner, 1.3.4-alpha.2, "gecelik"), commands
   and what other apps show in English (Execute Command, Open the app,
-  Connect LocalDevVPN, the old builds' Switch to a-Shell) stay English.
+  Start Clash, Buy me a coffee, GitHub Sponsors, the old builds' Switch to a-Shell) stay English.
   Arabic right to left; a tag or an identifier there takes its own
   direction, and chevrons point the other way. Anisette: Automatic or Manual.
   What goes to the device or into BariStore is "Sending", never "Uploading"
@@ -477,6 +511,11 @@ alabilmeli"):
   and the device's name taken out; the log's oldest lines left out to fit
   GitHub's link, and the whole report copied then). Send logs is a toggle, on
   at first; off, sending offers to turn it on and goes on without it too.
+  Photos (owner, 1.4.0-alpha.5): up to four, shown small; a link cannot
+  carry them, so the page copies them as one PNG (side by side when more
+  than one) and the issue's text says where to paste it; the report is then
+  not copied too (the clipboard holds one thing). Where the page cannot
+  copy a picture, it says to add them with GitHub's own button.
 - **Sources** (owner, 2026-12-04): a source is tapped to see its own apps.
   ARMSX2, Nuvio, Nuvio Enhanced and Stremio joined the defaults (the
   addresses their READMEs and site give; Stremio's own source is for AltStore
@@ -486,7 +525,10 @@ alabilmeli"):
   or of a GitHub owner and repository, GitHub's raw, blob and refs/heads
   forms), one AltSource `identifier` is one source (a second address is kept
   in its `also`), a default joins only when the list has it under no
-  address, and adding one the list has says so. A source's apps come 30 at
+  address, and adding one the list has says so. A source's row swiped left
+  shows a red Delete, as iOS's lists do; swiped all the way, it asks first
+  (owner, 1.4.0-alpha.5: a source could only be removed at the end of its
+  apps). A source's apps come 30 at
   a time as it is scrolled, as Featured's (1.3.5-alpha.1, a user: a big
   source lagged and crashed the store; 795 rows drawn at once took 1.26 s
   and 300 ms a frame).
@@ -632,6 +674,15 @@ successful try; pairing without it is untested.
   device must tap. That reflection makes a TCP connect to 10.7.0.1:P from our
   own port P (or two of ours, each on the other's port) connect to itself: a
   knock only counts the device's answer to the handshake (1.3.3-alpha.1).
+  Other VPNs loop back too, with a rule for 10.7.0.1 (1.4.0-alpha.5, their
+  sources read 2026-12-10): Clash, Surge, Loon, Shadowrocket and Quantumult
+  X with an IP rewrite `reflect` (every packet, as LocalDevVPN), sing-box
+  and mihomo's `loopback-address` (Karing, Clash Mi) TCP alone (sing-tun's
+  TCPForwarder swaps a TCP packet's addresses and lets the rest go on). So
+  `session.looped` asks a datagram and a TCP connection at once (UDP alone
+  said "not connected" behind Karing), and any utun or ipsec interface with
+  an address is a VPN's tunnel (a proxy's 198.18.0.1 or 172.19.0.1; a 10.7
+  one first, `netinfo._is_vpn`).
 - iOS gives RemotePairing the first free dynamic port at boot (usually 49152;
   a restart gives it back) and answers only a few hundred connections to
   closed ports a second: the search (`session._sweep`) opens connections
@@ -655,7 +706,9 @@ successful try; pairing without it is untested.
   draws nothing with a backdrop filter or a blurred shadow, moves one layer
   at a time, and, coming back in front, changes the root's colour for two
   frames, too little to see, so all of it is painted again (`repaint`; a
-  transform on the root made the page black itself). Untested on device.
+  transform on the root made the page black itself), then scrolls one
+  pixel and back, at once and 0.7 s later (`nudge`: on alpha.4 the black,
+  rare, went when the owner scrolled). Untested on device.
 
 ## Layout
 
@@ -675,8 +728,10 @@ rootshell); `png.py` (PNGs without Pillow, for a-Shell mini); `lang/` (the
 page's languages); `certs/`, `logo.svg`, `logo.png`, `icon.png`. `tests/` (Linux),
 `tests/peers/` (the Rust peers). `docs/`: the website (`index.html`, `logo.png`,
 `icon.png`, `screens/`, `readme/` (README's pictures),
-`lang/` its languages, `install.sh` the install line's script) and the guides.
-`.github/workflows/release.yml`: tests, then the release.
+`lang/` its languages, `install.sh` the install line's script,
+`loopback.sgmodule` Clash's loopback module) and the guides.
+`.github/workflows/release.yml`: tests, then the release; `.github/FUNDING.yml`
+GitHub's Sponsor button.
 
 ## Rules
 
@@ -705,6 +760,38 @@ page's languages); `certs/`, `logo.svg`, `logo.png`, `icon.png`. `tests/` (Linux
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.4.0-alpha.5 on the test branch (2026-12-10; the owner's notes on
+alpha.4 on their device, and their requests), each from its cause,
+untested on device:
+
+- LocalDevVPN is no longer in the App Store, and Karing's loopback did not
+  connect: any loopback VPN now (above, § a-Shell), "loopback VPN" in the
+  page, its messages, the guides, the website and README, in every
+  language; Clash with BariStore's module on the website, in setup and in
+  Options. Checked: the TCP echo against a local listener, a Clash tunnel's
+  198.18.0.1 found as a VPN (tests/test_device.py, test_pairing.py).
+  Clash's module and Karing are the device's.
+- The certificates could not be seen off Wi-Fi: the list Apple gave last
+  is kept (`certificates.json`, forgotten at sign-out) and shown at once,
+  "As Apple listed them on …", while Apple is asked again. A kept
+  connection the network dropped is no longer taken again (`http._dropped`,
+  as urllib3 does): a request on it waited out its whole timeout.
+- My Apps' layout and feet (above).
+- In LiveContainer's icons and an app's first launch with JIT (above).
+  Checked with LiveContainer's folders as house_arrest shows them (a fake
+  AFC): the widest icon, a CgBI one's size, the container made once.
+- The black page after the background (above, `nudge`); the keyboard: the
+  tab bar and the pill rode on it (above, `typing`). Checked in Chromium;
+  WebKit's tiles are the device's.
+- The second factor's code boxes; a source swiped to delete; photos in
+  Help; Support BariStore (above). Checked in Chromium: a short swipe opens
+  a row and a tap closes it without opening the source, a full one asks;
+  the boxes as a code is typed and at six; two photos sent as one picture
+  on the clipboard; light and dark. Copying a picture in a-Shell's web view
+  is the device's.
+- README and the website: the switching note's place is Donate now; the
+  screenshots are alpha.5's.
 
 1.4.0-alpha.4 on the test branch (2026-12-10; the owner's notes on
 alpha.3 on their device, and two requests), each from its cause, untested on

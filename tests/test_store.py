@@ -831,6 +831,40 @@ class Small(unittest.TestCase):
         t.join(5)
         listener.close()
 
+    def test_a_kept_connection_the_server_dropped(self):
+        # One the server (or the network) closed while it was idle is not
+        # taken again: a new one is made at once (1.4.0-alpha.5).
+        listener = socket.create_server(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        accepted, done = [], threading.Event()
+
+        def serve():
+            for n in (1, 2):
+                conn, _ = listener.accept()
+                accepted.append(n)
+                with conn, conn.makefile("rb") as f:
+                    while f.readline() not in (b"\r\n", b""):
+                        pass
+                    reply = b"%d" % n
+                    conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\n" + reply)
+                    if n == 2:
+                        done.wait(5)
+
+        t = threading.Thread(target=serve, daemon=True)
+        t.start()
+        c = http.Client(timeout=10)
+        self.assertEqual(c.get("http://127.0.0.1:%d/a" % port).text(), "1")
+        for _ in range(50):
+            if len(accepted) == 1 and http._dropped(c._idle[("http", "127.0.0.1", port)][0][0]):
+                break
+            time.sleep(0.05)
+        self.assertTrue(http._dropped(c._idle[("http", "127.0.0.1", port)][0][0]))
+        self.assertEqual(c.get("http://127.0.0.1:%d/b" % port).text(), "2")
+        self.assertFalse(http._dropped(c._idle[("http", "127.0.0.1", port)][0][0]))
+        done.set()
+        t.join(5)
+        listener.close()
+
 
 if __name__ == "__main__":
     unittest.main()

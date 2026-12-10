@@ -2,7 +2,7 @@
 through house_arrest as LiveContainer lists them (LiveContainerSwiftUIApp.swift,
 LCAppInfo.m; LiveContainer/LiveContainer, read 2026-12-09): each folder
 Documents/Applications/*.app, its Info.plist and LCAppInfo.plist, and its icon
-as LiveContainer cached it (LCAppIconLight.png). Its hidden and locked apps are
+(`_icon`). Its hidden and locked apps are
 left out (LiveContainer asks for Face ID before it shows or opens them), and so
 are the apps it shares with its copies: they are in its app group, which
 house_arrest does not open (owner, 1.4.0-alpha.3: not shown unless it can be
@@ -12,20 +12,26 @@ An app runs with JIT as LiveContainer's own JIT launch does: LiveContainer
 started under the debugger with the app's folder as its `selected` setting,
 which LiveContainerMain (LCBootstrap.m) reads before anything else; here the
 launch argument `-selected FOLDER` (NSUserDefaults reads its arguments
-first)."""
+first). An app LiveContainer never ran gets its data container first, as
+LiveContainer's own run does (`give_container`)."""
 
 import base64
 import hashlib
+import io
 import json
 import os
 import plistlib
+import random
 import re
 import time
+import uuid
 
-from . import state
+from . import png, state
 from .log import line as log
 
 APPS = "/Documents/Applications"
+DATA = "/Documents/Data/Application"
+KEYCHAIN_GROUPS = 128   # LiveContainer's SharedModel.keychainAccessGroupCount
 ICON = "LCAppIconLight.png"
 MOST = 4 << 20
 
@@ -82,16 +88,43 @@ def read(afc, before=()):
         if not a["bundle_id"]:
             continue
         old = known.get(folder)
-        if old and old.get("version") == a["version"] and old.get("icon") and _icon_file(old["icon"]):
+        if old and old.get("version") == a["version"] and old.get("icon", "").startswith(
+                "lc:%s#" % _icon_name(a["bundle_id"])) and _icon_file(old["icon"]):
             a["icon"] = old["icon"]
         else:
-            try:
-                data = afc.read_file(base + "/" + ICON, MOST)
-            except services.ServiceError:
-                data = b""
+            data = _icon(afc, base, info)
             a["icon"] = _keep_icon(a["bundle_id"], data) if data else ""
         out.append(a)
     return out
+
+
+def _icon(afc, base, info):
+    """The app's own icon, the widest of the files its Info.plist names
+    (bundle.icon_files), else the one LiveContainer drew for its list
+    (LCAppIconLight.png, IconServices' home screen icon: masked, with a
+    border, which the page's own shape cut into: owner, 1.4.0-alpha.4, "çok
+    kalitesiz"); b"" when neither is there."""
+    from .device import services
+    from .sign import bundle
+    try:
+        names = [n for n in afc.read_dir(base) if not n.startswith("LCAppIcon")]
+    except services.ServiceError:
+        names = []
+    best, width = b"", 0
+    for name in sorted(bundle.icon_files(info, names), key=lambda n: ("@3x" not in n, "@2x" not in n))[:8]:
+        try:
+            data = afc.read_file(base + "/" + name, MOST)
+        except services.ServiceError:
+            continue
+        w = (png.size_of(data) or (0, 0))[0]
+        if w > width:
+            best, width = data, w
+    if best:
+        return best
+    try:
+        return afc.read_file(base + "/" + ICON, MOST)
+    except services.ServiceError:
+        return b""
 
 
 def find(afc, bundle_id, before=()):
@@ -129,6 +162,45 @@ def _one(afc, folder, want):
     return a, script
 
 
+def give_container(afc, folder, bundle_id):
+    """A data container for an app LiveContainer never ran, made as its
+    runApp makes one before the first run (LCAppModel.swift, LCContainer.swift):
+    Data/Application/<UUID> with LCContainerInfo.plist, named in the app's
+    LCAppInfo.plist (LCContainers, LCDataUUID). Launched without one,
+    LiveContainer stops at "Container not found!" (LCBootstrap.m; owner,
+    1.4.0-alpha.4: ARMSX2, installed and opened with JIT at once, crashed; the
+    next try worked once LiveContainer had been opened). An app with
+    containers but no default one gets its first as the default."""
+    from .device import services
+    path = "%s/%s/LCAppInfo.plist" % (APPS, folder)
+    lc = _plist(afc, path) or {}
+    if isinstance(lc.get("LCDataUUID"), str) and lc["LCDataUUID"]:
+        return
+    names = [c.get("folderName") for c in lc.get("LCContainers") or [] if isinstance(c, dict)]
+    names = [n for n in names if isinstance(n, str) and n]
+    if names:
+        lc["LCDataUUID"] = names[0]
+    else:
+        name = str(uuid.uuid4()).upper()
+        for d in ("/Documents/Data", DATA, DATA + "/" + name):
+            try:
+                afc.mkdir(d)
+            except services.ServiceError:
+                pass
+        info = {"appIdentifier": bundle_id, "name": name, "keychainGroupId": random.randrange(KEYCHAIN_GROUPS),
+                "isolateAppGroup": False, "spoofIdentifierForVendor": False}
+        _write(afc, "%s/%s/LCContainerInfo.plist" % (DATA, name), info)
+        lc["LCContainers"] = [{"folderName": name, "name": name}]
+        lc["LCDataUUID"] = name
+    _write(afc, path, lc)
+    log("livecontainer: %s had no data container: %s" % (bundle_id, lc["LCDataUUID"]))
+
+
+def _write(afc, path, d):
+    data = plistlib.dumps(d, fmt=plistlib.FMT_BINARY)
+    afc.write_file(path, io.BytesIO(data), len(data))
+
+
 # --- kept between runs -------------------------------------------------------------------
 
 def icon_dir():
@@ -136,7 +208,9 @@ def icon_dir():
 
 
 def _icon_name(bundle_id):
-    return re.sub(r"[^A-Za-z0-9._-]", "_", bundle_id)[:120] + ".png"
+    """Its own name since 1.4.0-alpha.5, so the icons alpha.4 kept from
+    LiveContainer's list are read again."""
+    return re.sub(r"[^A-Za-z0-9._-]", "_", bundle_id)[:120] + ".icon.png"
 
 
 def _keep_icon(bundle_id, data):

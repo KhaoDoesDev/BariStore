@@ -296,7 +296,7 @@ class App:
     # --- device ------------------------------------------------------------------------------
 
     def check_route(self, airplane=False):
-        """Wi-Fi (or Airplane Mode, with `airplane`: JIT) and LocalDevVPN,
+        """Wi-Fi (or Airplane Mode, with `airplane`: JIT) and the loopback VPN,
         noted for setup's first step."""
         why = session_mod.route(airplane)
         with self.lock:
@@ -306,7 +306,7 @@ class App:
 
     def device(self, wait=True, airplane=False):
         """A live session (reused while it works), or a clear reason why not:
-        Wi-Fi and LocalDevVPN first, in a moment (`airplane`: Airplane Mode
+        Wi-Fi and the loopback VPN first, in a moment (`airplane`: Airplane Mode
         will do, for JIT). `wait` False (the page's check): while the device's
         pairing service is being looked for, says how far rather than
         waiting."""
@@ -375,8 +375,8 @@ class App:
                 self.session_lock.release()
 
     def pair(self):
-        # Pairing itself would work without LocalDevVPN, but nothing after it would.
-        self.step("Checking Wi-Fi and LocalDevVPN")
+        # Pairing itself would work without the loopback VPN, but nothing after it would.
+        self.step("Checking Wi-Fi and the loopback VPN")
         self.check_route()
 
         def on_event(kind, value):
@@ -1145,23 +1145,26 @@ class App:
         log("open: %s %s" % (url.split("?")[0], "opened" if opened else "not opened"))
         return opened
 
-    def report(self, kind, title, text, logs):
+    def report(self, kind, title, text, logs, photos=0):
         """Options › Help › Report a problem or Request or suggestion: a new
         GitHub issue with it, opened in the browser (`doctor.issue`). The
         whole report is copied when the address holds less, or when the
-        browser did not open. (whether it opened, what to say)"""
+        browser did not open; with `photos` (as many as the page copied) only
+        when it holds none of it, the newest log lines being in it otherwise.
+        (whether it opened, what to say, whether the report was copied over
+        the photos)"""
         from . import doctor
         if not (title.strip() or text.strip()):
             raise TaskError("Write what happened first." if kind == "bug" else "Write your request first.")
-        url, whole, cut = doctor.issue(self, kind, title, text, logs)
+        url, whole, left = doctor.issue(self, kind, title, text, logs, photos)
         opened = self.open_app(url)
-        copied = (cut or not opened) and ashell.copy(whole)
+        copied = (left == doctor.ALL or left and not photos or not opened) and ashell.copy(whole)
         if not opened:
             return False, "GitHub did not open. %s" % (
                 "The report is copied: paste it in a new issue at github.com/barismd/BariStore/issues." if copied
-                else "Open a new issue at github.com/barismd/BariStore/issues.")
+                else "Open a new issue at github.com/barismd/BariStore/issues."), copied
         return True, "GitHub shows your report: check it and submit it there.%s" % (
-            " It was too long for GitHub's link: it is copied, paste it there." if copied else "")
+            " It was too long for GitHub's link: it is copied, paste it there." if copied else ""), copied
 
     def give_certificate(self, cert):
         """LiveContainer's certificate import with the certificate BariStore
@@ -1196,7 +1199,7 @@ class App:
         source = next((s for s in store.sources() if s["url"] == v["source_url"]), None)
         listed = None
         if source:
-            # Read on the device, which needs LocalDevVPN (and Wi-Fi): without them LiveContainer still downloads
+            # Read on the device, which needs the loopback VPN (and Wi-Fi): without them LiveContainer still downloads
             # the app itself (owner, 1.3.6: Install to LiveContainer did nothing off Wi-Fi, as the device's
             # "Not on Wi-Fi" ended the task).
             self.step("Checking LiveContainer's sources")
@@ -1320,8 +1323,25 @@ class App:
                                  "free": team.free}
 
     def certificates(self):
+        """The Apple ID's development certificates, as Apple lists them now;
+        kept for `kept_certificates`."""
         apple = self.apple()
-        return [c.json() for c in portal_mod.Portal(apple[0], apple[1]).certificate_list(self.team().id)]
+        found = [c.json() for c in portal_mod.Portal(apple[0], apple[1]).certificate_list(self.team().id)]
+        try:
+            state.write_private(state.path("certificates.json"), json.dumps({"at": int(time.time()), "list": found}))
+        except OSError:
+            pass
+        return found
+
+    def kept_certificates(self):
+        """The list Apple gave last, and when ({"at", "list"}), shown at once
+        while Apple is asked again and when it cannot be (owner, 1.4.0-alpha.4:
+        the certificates could not be seen off Wi-Fi)."""
+        try:
+            kept = json.loads(state.read_text("certificates.json") or "{}")
+            return kept if isinstance(kept, dict) and isinstance(kept.get("list"), list) else {}
+        except ValueError:
+            return {}
 
     def revoke_certificate(self, serial):
         apple = self.apple()
@@ -1430,6 +1450,8 @@ class App:
         afc = services.app_container(s, lc, False)
         try:
             found = lcapps.find(afc, bundle_id, before)
+            if found is not None:
+                lcapps.give_container(afc, found[0]["folder"], found[0]["bundle_id"])
         finally:
             afc.close()
         if found is None:
@@ -1508,7 +1530,7 @@ class App:
         with self.lock:
             self.i["device_apps"] = listed
         # Kept for the next start: off Wi-Fi the device cannot be asked, and the page offers Install to
-        # LiveContainer only where LiveContainer is (it needs neither Wi-Fi nor LocalDevVPN).
+        # LiveContainer only where LiveContainer is (it needs neither Wi-Fi nor the loopback VPN).
         try:
             state.write_private(state.path("device-apps.json"), json.dumps(listed))
         except OSError:
@@ -1580,10 +1602,11 @@ class App:
             self.i["setup"]["enterprise"] = [e.json() for e in enterprise.load_all()]
 
     def sign_out(self):
-        try:
-            os.remove(state.path("account.plist"))
-        except OSError:
-            pass
+        for name in ("account.plist", "certificates.json"):
+            try:
+                os.remove(state.path(name))
+            except OSError:
+                pass
         with self.apple_lock:
             self.apple_pair = None
         with self.lock:
@@ -1597,7 +1620,8 @@ class App:
         self._drop_session()
         for name in ("account.plist", "team", "pairing.plist", "installed.json", "catalog.json", "sources.json",
                      "settings.json", "signing-key.der", "anisette-server", "host-uuid", "device-port",
-                     "defaults-seen", "live.json", "device-apps.json", "news.json", "lc-apps.json"):
+                     "defaults-seen", "live.json", "device-apps.json", "news.json", "lc-apps.json",
+                     "certificates.json"):
             try:
                 os.remove(state.path(name))
             except OSError:

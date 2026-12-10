@@ -71,7 +71,7 @@ CHECKLIST = [
     "",
     "1. Developer Mode: On",
     "   Settings › Privacy & Security",
-    "2. LocalDevVPN: Connect, on Wi-Fi",
+    "2. A loopback VPN: Connect, on Wi-Fi",
     "3. Local Network: Allow",
     "   (when a-Shell asks)",
     "4. Keep a-Shell open while",

@@ -10,10 +10,9 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 <a href="docs/shortcut.md">Shortcuts</a> ·
 <a href="docs/how-it-works.md">How it works</a></p>
 
-> [!NOTE]
-> BariStore runs in [a-Shell](https://apps.apple.com/app/id1473805438) or
-> [a-Shell mini](https://apps.apple.com/app/id1543537943). Coming from Open Minis or rootshell?
-> [About users on Minis & rootshell](docs/switching.md).
+<p align="center"><a href="https://buymeacoffee.com/barismd"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" height="34" alt="Buy me a coffee"></a>
+<a href="https://github.com/sponsors/barismd"><img src="https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" height="34" alt="Sponsor on GitHub"></a><br>
+<sub>BariStore is free. If it helps you, you can support it here.</sub></p>
 
 <p align="center">
 <img src="docs/readme/featured.jpg" width="24%" alt="Apps from your sources">
@@ -32,14 +31,19 @@ On an iPhone or iPad with iOS 27 or newer:
 
 1. Get [a-Shell](https://apps.apple.com/app/id1473805438) or
    [a-Shell mini](https://apps.apple.com/app/id1543537943), and
-   [LocalDevVPN](https://apps.apple.com/app/id6755608044), from the App Store.
-2. Paste this line into a-Shell:
+   [Clash](https://apps.apple.com/app/id6794257189), from the App Store.
+2. Make Clash a loopback VPN: on the [website](https://barismd.github.io/BariStore/#loopback), tap
+   **Add to Clash**, then **Add**, and connect Clash. Or in Clash, **Profiles › Modules › Add Module › Link**:
+   `https://barismd.github.io/BariStore/loopback.sgmodule`. LocalDevVPN works as before.
+3. Paste this line into a-Shell:
 
    ```sh
    curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
    ```
 
-3. Type `baristore`. The store opens and guides you through the rest.
+4. Type `baristore`. The store opens and guides you through the rest.
+
+Coming from Open Minis or rootshell? [Switching to a-Shell](docs/switching.md).
 
 ## Use
 

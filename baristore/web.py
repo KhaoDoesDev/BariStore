@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import ashell, icons, install, state, store, switch
+from . import BRANCH, REPOSITORY, ashell, icons, install, state, store, switch
 from .device import session as session_mod
 from .log import line as log
 from .sign import bundle
@@ -27,6 +27,10 @@ from .sign import bundle
 HEAD_WAIT = 15      # a request's head must come this soon (browsers open connections ahead of need)
 BODY_WAIT = 60      # an upload that sends nothing for this long has stopped
 PIECE = 4 << 20
+# BariStore's module for Clash (docs/loopback.sgmodule), from the branch this build updates from.
+# The photos a report may carry (the page's limit too).
+PHOTOS = 4
+LOOPBACK_MODULE = "https://raw.githubusercontent.com/%s/%s/docs/loopback.sgmodule" % (REPOSITORY, BRANCH)
 
 
 class Server(ThreadingHTTPServer):
@@ -604,6 +608,8 @@ def action(app, r, web):
             return ok(app.save_export(_s(r, "name"), _s(r, "base64")))
         if name == "certificates":
             return {"ok": True, "list": app.certificates()}
+        if name == "kept_certificates":
+            return {"ok": True, **app.kept_certificates()}
         if name == "revoke_certificate":
             serial = _s(r, "serial")
             return started("Revoking a certificate", lambda a: a.revoke_certificate(serial))
@@ -622,9 +628,10 @@ def action(app, r, web):
             state.save_settings(r.get("settings") if isinstance(r.get("settings"), dict) else {})
             return ok("saved")
         if name == "report":
-            opened, message = app.report("bug" if _s(r, "kind") == "bug" else "idea", _s(r, "title"), _s(r, "text"),
-                                         r.get("logs") is True)
-            return {"ok": True, "opened": opened, "message": message}
+            photos = r.get("photos") if type(r.get("photos")) is int and 0 <= r["photos"] <= PHOTOS else 0
+            opened, message, copied = app.report("bug" if _s(r, "kind") == "bug" else "idea", _s(r, "title"),
+                                                 _s(r, "text"), r.get("logs") is True, photos)
+            return {"ok": True, "opened": opened, "message": message, "copied": copied}
         if name == "log":
             return ok(doctor.report(app, False))
         if name == "checks":
@@ -637,6 +644,9 @@ def action(app, r, web):
             return ok("Copied." if ashell.copy(_s(r, "text")) else "")
         if name == "open_shortcuts":
             return ok("opened" if app.open_app("shortcuts://") else "")
+        if name == "clash_module":
+            # Clash's own link for a module (Clash's ModuleInstallLink): it opens its Add Module with ours.
+            return ok("opened" if app.open_app("clash://install-module?url=" + urllib.parse.quote(LOOPBACK_MODULE, safe="")) else "")
         if name == "open_link":
             # A source's news or an app's page, in Safari: a link in a-Shell's
             # web view would replace the store's page.

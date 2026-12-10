@@ -8,7 +8,7 @@ own Python 3.13. Pairing in detail: [pairing.md](pairing.md); the Shortcuts: [sh
 - [Install and start](#install-and-start)
 - [The store page](#the-store-page)
 - [Behind other apps: Picture in Picture](#behind-other-apps-picture-in-picture)
-- [Reaching the device: LocalDevVPN](#reaching-the-device-localdevvpn)
+- [Reaching the device: a loopback VPN](#reaching-the-device-a-loopback-vpn)
 - [Pairing](#pairing)
 - [A session with the device](#a-session-with-the-device)
 - [Apple ID and certificates](#apple-id-and-certificates)
@@ -26,7 +26,7 @@ own Python 3.13. Pairing in detail: [pairing.md](pairing.md); the Shortcuts: [sh
 | Piece | What it is | What BariStore uses it for |
 |---|---|---|
 | a-Shell or a-Shell mini | A terminal app on the App Store (holzschu/a-shell), and its smaller build | Runs BariStore's Python, shows its page in a-Shell's own browser, opens other apps' links |
-| [LocalDevVPN](https://apps.apple.com/app/id6755608044) | A VPN that never leaves the device | Lets BariStore reach the device's own developer services |
+| A loopback VPN: [Clash](https://apps.apple.com/app/id6794257189) with BariStore's module, or LocalDevVPN | A VPN that hands `10.7.0.1` back to the device | Lets BariStore reach the device's own developer services |
 | Apple's servers | Sign-in and developer services, as Xcode uses them | Certificates, App IDs and profiles for your apps |
 | An anisette server | Device-identity data Apple's sign-in asks for | Signing in with your Apple ID |
 
@@ -67,7 +67,7 @@ their Options › Switch to a-Shell made instead of setting up: [switching.md](s
 | `baristore log` | the log and a short report, for help |
 | `baristore --version` | |
 
-The first start shows what to set once (Developer Mode, LocalDevVPN, Local Network) and waits for Return. Before
+The first start shows what to set once (Developer Mode, a loopback VPN, Local Network) and waits for Return. Before
 the first pairing it sends one mDNS question to this device's own Wi-Fi address, so iOS asks for Local Network
 access while a-Shell is in front; refused, the terminal says where to allow it.
 
@@ -118,17 +118,24 @@ Every other task needs a-Shell in front. BariStore notices a stop afterwards (a 
 5 s or more): the log says so, and a task that failed meanwhile says why. A stop with no task cut short needs no
 notice.
 
-## Reaching the device: LocalDevVPN
+## Reaching the device: a loopback VPN
 
 An app cannot talk to its own device's developer services directly: they listen on the device's network side.
-LocalDevVPN is a VPN that sends nothing anywhere: every packet for `10.7.0.1` comes straight back to the device with
-source and destination swapped. So a connection to `10.7.0.1` reaches the device's own services as if from another
-computer on the network.
+A loopback VPN hands every packet for `10.7.0.1` straight back to the device with source and destination swapped.
+So a connection to `10.7.0.1` reaches the device's own services as if from another computer on the network.
+
+LocalDevVPN did only this; it left the App Store on 2026-12-10 (who has it keeps it). Proxy apps do it with a rule
+for `10.7.0.1`: [Clash](https://apps.apple.com/app/id6794257189) (free, open source) with BariStore's module,
+[`docs/loopback.sgmodule`](loopback.sgmodule), a Surge module whose IP rewrite reflects `10.7.0.1` (Clash reads
+Surge and Loon modules; BariStore's page and website add it with Clash's `clash://install-module` link). Surge,
+Loon, Shadowrocket and Quantumult X have the same rule (reflect). sing-box and mihomo (Karing, Clash Mi) have
+`loopback-address`, which hands back TCP alone.
 
 Before each connection BariStore checks both: Wi-Fi from `ifconfig` (an `en` interface with an IPv4 address: usually
-en0, on some devices en2; a-Shell can run it at any time, so joining Wi-Fi later needs no restart), then a datagram from a port of its own to that same port at
-`10.7.0.1`, which comes back only through LocalDevVPN. On mobile data the VPN answers but the device's services do
-not: installing and refreshing need Wi-Fi.
+en0, on some devices en2; a-Shell can run it at any time, so joining Wi-Fi later needs no restart), then, at once,
+a datagram from a port of its own to that same port at `10.7.0.1` and a TCP connection to `10.7.0.1` on the port
+of a listener of its own: either comes back only through a loopback VPN. On mobile data the VPN answers but the
+device's services do not: installing and refreshing need Wi-Fi.
 
 ## Pairing
 
@@ -147,9 +154,9 @@ Each time BariStore needs the device (install, refresh, the app list, JIT), it o
 1. **Pair-verify** with the RemotePairing service at `10.7.0.1`: usually port 49152; otherwise the port found last
    time, then the port the device's mDNSResponder gives for `_remotepairing._tcp` (as StikDebug finds it), then
    (on Wi-Fi only, where a closed port refuses at once) every other dynamic port, as fast as iOS answers (a minute
-   or two; the task shows how far). Only an answer to the handshake counts: LocalDevVPN hands a connection to
-   10.7.0.1:P back to the device's own port P, so a socket can reach itself. A knock nothing answers means
-   LocalDevVPN is not carrying it and ends the search at once. Restarting the device gives the service 49152
+   or two; the task shows how far). Only an answer to the handshake counts: the loopback VPN hands a connection
+   to 10.7.0.1:P back to the device's own port P, so a socket can reach itself. A knock nothing answers means
+   the VPN is not carrying it and ends the search at once. Restarting the device gives the service 49152
    again.
 2. **The tunnel:** the device opens a listener; BariStore connects and speaks TLS 1.2 with the pair-verify secret
    as its pre-shared key (its own TLS-PSK, `device/tls_psk.py`: Python's `ssl` has no PSK client), then the

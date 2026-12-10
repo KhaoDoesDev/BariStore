@@ -79,8 +79,16 @@ section { padding: 80px 0 0; }
 .hero h1 { font-size: clamp(42px, 6.4vw, 66px); font-weight: 800; letter-spacing: -.035em; }
 .hero .sub { font-size: clamp(18px, 2.1vw, 21px); color: var(--muted); margin: 18px 0 28px; max-width: 520px; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; }
-.moved { display: inline-block; margin-top: 18px; font-size: 15px; color: var(--muted); }
-.moved:hover { color: var(--acc); }
+/* Support: Buy Me a Coffee in its yellow, GitHub Sponsors in its pink. */
+.donate { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.donate a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px;
+  font-weight: 650; font-size: 15px; transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+.donate a:hover { text-decoration: none; filter: brightness(.97); }
+.donate a:active { transform: scale(.95); }
+.donate svg { width: 18px; height: 18px; }
+.donate .coffee { background: #FFDD00; color: #1B1B1F; }
+.donate .sponsor { background: #FCE7F3; color: #BF3989; }
+@media (prefers-color-scheme: dark) { .donate .sponsor { background: #3A1A2E; color: #FF8BC6; } }
 
 /* The phone: a tab shows a screen; swipe or wait for the next */
 .phone-col { display: flex; flex-direction: column; align-items: center; gap: 16px; }
@@ -145,6 +153,7 @@ section { padding: 80px 0 0; }
   border-radius: 16px; padding: 10px; padding-inline-start: 16px; }
 .cmd code { flex: 1; min-width: 0; font: 14px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .cmd code::before { content: "$ "; color: #6F7DA6; }
+.cmd.link code::before { content: none; }
 .copy { flex: none; min-width: 76px; height: 36px; border: 0; border-radius: 999px; background: #2B54C4; color: #fff;
   font: 600 15px system-ui, -apple-system, sans-serif; cursor: pointer; transition: background .2s; }
 .copy.done { background: var(--good); }
@@ -167,7 +176,7 @@ section { padding: 80px 0 0; }
 .shortcut > p { color: var(--muted); font-size: 15px; }
 .actions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: a; }
 .actions li { counter-increment: a; font-size: 15px; background: var(--chip); border-radius: 14px; padding: 9px 12px; }
-/* A box, not a digit: in Arabic a digit joins the English step after it ("1Connect LocalDevVPN"). */
+/* A box, not a digit: in Arabic a digit joins the English step after it ("1Execute Command"). */
 .actions li::before { content: counter(a); display: inline-block; font-weight: 700; color: var(--acc); margin-inline-end: 10px; }
 .actions .opt { opacity: .7; }
 .actions code { white-space: nowrap; }
@@ -214,7 +223,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 28px; text-align: center; }
   .hero .logo { display: none; }
   .hero .sub { margin-left: auto; margin-right: auto; }
-  .cta { justify-content: center; }
+  .cta, .donate { justify-content: center; }
   .facts { grid-template-columns: 1fr 1fr; margin-top: 52px; }
   .facts div:nth-child(3)::before { display: none; }
   .facts div:nth-child(n+3)::after { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: .5px; background: var(--line); }
@@ -274,7 +283,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
         <a class="btn" href="#install" data-t>Install BariStore</a>
         <a class="btn quiet" href="https://github.com/barismd/BariStore" data-t>Source code</a>
       </div>
-      <a class="moved" href="https://github.com/barismd/BariStore/blob/main/docs/switching.md" data-t>About users on Minis &amp; rootshell ›</a>
+      <div class="donate">
+        <a class="coffee" href="https://buymeacoffee.com/barismd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M12 3.5v2.5"/></svg>Buy me a coffee</a>
+        <a class="sponsor" href="https://github.com/sponsors/barismd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>GitHub Sponsors</a>
+      </div>
     </div>
     <div class="phone-col">
       <div class="phone" id="phone">
@@ -389,12 +401,18 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
           <span class="or" data-t>or</span>
           <a href="https://apps.apple.com/app/id1543537943"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4 4-4 4M12 17h7"/></svg>a-Shell mini</a>
           <span class="or" data-t>and</span>
-          <a href="https://apps.apple.com/app/id6755608044"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/></svg>LocalDevVPN</a>
+          <a href="https://apps.apple.com/app/id6794257189"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/></svg>Clash</a>
         </div></li>
+      <li id="loopback"><h3 data-t>Make Clash a loopback VPN</h3>
+        <p data-t>BariStore reaches the device through it. Tap Add to Clash, then Add, and connect Clash. If Clash asks for a profile, add a blank one.</p>
+        <div class="apps"><a href="clash://install-module?url=https%3A%2F%2Fbarismd.github.io%2FBariStore%2Floopback.sgmodule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span data-t>Add to Clash</span></a></div>
+        <p data-t>Or in Clash, Profiles › Modules › Add Module › Link:</p>
+        <div class="cmd link"><code id="module" dir="ltr">https://barismd.github.io/<wbr>BariStore/<wbr>loopback.sgmodule</code><button class="copy" type="button" data-copy="module">Copy</button></div>
+        <p data-t>The module changes nothing but 10.7.0.1. LocalDevVPN works as before; so do Surge, Loon, Shadowrocket and Quantumult X with a rule that reflects 10.7.0.1.</p></li>
       <li><h3 data-t>Paste this line into a-Shell</h3>
-        <div class="cmd"><code id="cmd" dir="ltr">curl -fsSL https://barismd.github.io/<wbr>BariStore/<wbr>install.sh | sh</code><button class="copy" id="copy" type="button">Copy</button></div></li>
+        <div class="cmd"><code id="cmd" dir="ltr">curl -fsSL https://barismd.github.io/<wbr>BariStore/<wbr>install.sh | sh</code><button class="copy" type="button" data-copy="cmd">Copy</button></div></li>
       <li><h3 data-t>Type <code>baristore</code></h3>
-        <p data-t>The store opens and guides you through the rest: LocalDevVPN, Developer Mode, pairing and your Apple ID.</p></li>
+        <p data-t>The store opens and guides you through the rest: Developer Mode, pairing and your Apple ID.</p></li>
     </ol>
     <p class="after reveal" data-t>Keep a-Shell open while BariStore works: iOS stops it in the background.</p>
   </section>
@@ -415,7 +433,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
         <h3 data-t>BariStore on the Home Screen</h3>
         <p data-t>Opens the store.</p>
         <ol class="actions">
-        <li class="opt" data-t>Connect LocalDevVPN <span class="muted">(optional)</span></li>
+        <li class="opt" data-t>Connect the loopback VPN: Start Clash <span class="muted">(optional)</span></li>
         <li class="opt" data-t>Wait 1 second <span class="muted">(with step 1)</span></li>
         <li data-t>Execute Command: <code>baristore</code>, Open the app: Yes</li>
         </ol>
@@ -428,7 +446,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
         <h3 data-t>Refresh all</h3>
         <p data-t>Renews every app for 7 more days, in the background.</p>
         <ol class="actions">
-        <li data-t>Connect LocalDevVPN</li>
+        <li data-t>Connect the loopback VPN: Start Clash</li>
         <li data-t>Wait 3 seconds</li>
         <li data-t>Execute Command: <code>baristore refresh</code>, Open the app: No</li>
         <li data-t>Show Notification: the result of Execute Command</li>
@@ -450,7 +468,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
         <h3 data-t>Open an app with JIT</h3>
         <p data-t>Starts an app with JIT. Options › About › Shortcuts in BariStore gives the command for each app.</p>
         <ol class="actions">
-        <li data-t>Connect LocalDevVPN</li>
+        <li data-t>Connect the loopback VPN: Start Clash</li>
         <li data-t>Wait 3 seconds</li>
         <li data-t>Execute Command: <code>baristore openjit</code> and the app's identifier, Open the app: Yes</li>
         </ol>
@@ -486,7 +504,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
           <details><summary data-t>Does it work with a paid developer account?</summary>
             <p data-t>Yes, and the free account's limits (7 days, 3 apps, 10 App IDs) no longer apply.</p></details>
           <details><summary data-t>Does it work on mobile data?</summary>
-            <p data-t>Browsing does. Installing and refreshing need Wi-Fi with LocalDevVPN connected; JIT works in Airplane Mode too.</p></details>
+            <p data-t>Browsing does. Installing and refreshing need Wi-Fi with the loopback VPN connected; JIT works in Airplane Mode too.</p></details>
+          <details><summary data-t>LocalDevVPN left the App Store. What now?</summary>
+            <p data-t>If you have it, it keeps working. If not, <a href="#loopback">Clash with BariStore's module</a> does the same, for SideStore and StikDebug too.</p></details>
           <details><summary data-t>a-Shell or a-Shell mini?</summary>
             <p data-t>Either; BariStore works the same in both. a-Shell mini is smaller.</p></details>
           <details><summary data-t>Something went wrong. What now?</summary>
@@ -544,7 +564,7 @@ async function useLanguage(code) {
   root.dir = code === "ar" ? "rtl" : "ltr";
   langSelect.value = code;
   document.getElementById("langname").textContent = LANGUAGES.find(([c]) => c === code)[1];
-  copyButton.textContent = t("Copy");
+  copyButtons.forEach((b) => { b.textContent = t("Copy"); });
   showShot(shot);
 }
 const langSelect = document.getElementById("lang");
@@ -621,13 +641,13 @@ document.addEventListener("click", (e) => {
   scShow(a.dataset.scGo);
 });
 
-const copyButton = document.getElementById("copy");
-copyButton.addEventListener("click", async () => {
-  const b = copyButton;
-  try { await navigator.clipboard.writeText(document.getElementById("cmd").textContent); b.textContent = t("Copied"); b.classList.add("done"); }
-  catch (e) { getSelection().selectAllChildren(document.getElementById("cmd")); b.textContent = t("Selected"); }
+const copyButtons = [...document.querySelectorAll(".copy")];
+copyButtons.forEach((b) => b.addEventListener("click", async () => {
+  const text = document.getElementById(b.dataset.copy);
+  try { await navigator.clipboard.writeText(text.textContent); b.textContent = t("Copied"); b.classList.add("done"); }
+  catch (e) { getSelection().selectAllChildren(text); b.textContent = t("Selected"); }
   setTimeout(() => { b.textContent = t("Copy"); b.classList.remove("done"); }, 1800);
-});
+}));
 
 let wanted = "";
 try { wanted = localStorage.getItem("lang") || ""; } catch (e) {}

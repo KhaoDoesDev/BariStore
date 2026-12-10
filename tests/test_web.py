@@ -155,6 +155,39 @@ class Web(unittest.TestCase):
         self.assertEqual(opened, ["livecontainer://install?url=https%3A%2F%2Fs.example%2Fx.ipa",
                                   "livecontainer://source?url=https%3A%2F%2Fs.example%2Fs.json"])
 
+    def test_certificates_kept_for_offline(self):
+        # The list Apple gave last shows off Wi-Fi too (1.4.0-alpha.5); signing
+        # out forgets it.
+        from baristore.apple import portal
+        listed = [{"serial": "AB12", "name": "iPhone Developer"}]
+
+        class Cert:
+            def __init__(self, d):
+                self.d = d
+
+            def json(self):
+                return self.d
+
+        class FakePortal:
+            def __init__(self, *a):
+                pass
+
+            def certificate_list(self, team):
+                return [Cert(d) for d in listed]
+        saved = portal.Portal, self.app.apple, self.app.team
+        self.addCleanup(lambda: (setattr(portal, "Portal", saved[0]), setattr(self.app, "apple", saved[1]),
+                                 setattr(self.app, "team", saved[2])))
+        portal.Portal = FakePortal
+        self.app.apple = lambda: (None, None)
+        self.app.team = lambda: type("Team", (), {"id": "TEAM"})()
+        self.assertEqual(self.action(action="kept_certificates"), {"ok": True})
+        self.assertEqual(self.action(action="certificates")["list"], listed)
+        kept = self.action(action="kept_certificates")
+        self.assertEqual(kept["list"], listed)
+        self.assertLessEqual(abs(kept["at"] - time.time()), 5)
+        self.app.sign_out()
+        self.assertEqual(self.app.kept_certificates(), {})
+
     def test_ios_version(self):
         # Setup refuses below iOS 27: SystemVersion.plist, else the Darwin version.
         import io
@@ -242,7 +275,8 @@ class Web(unittest.TestCase):
             url, whole, cut = doctor.issue(self.app, "bug", "  It  stops ", "Pairing stops at 3 of 5.", True)
             q = parts(url)
             self.assertEqual((q["title"], q["labels"]), ("[Bug] It stops", "bug"))
-            self.assertTrue(cut)
+            self.assertEqual(cut, doctor.LOG)
+            self.assertNotIn("photo", q["body"])
             for text in (q["body"], whole):
                 self.assertNotIn("jane.doe@example.com", text)
                 self.assertNotIn("Jane's iPhone", text)
@@ -256,13 +290,21 @@ class Web(unittest.TestCase):
             self.assertNotIn("<details>", parts(url)["body"])
             self.assertEqual(parts(url)["title"], "[Bug] It stops.")
             url, _, cut = doctor.issue(self.app, "idea", "Dark icons", "Please " + "很" * 3000, True)
-            self.assertTrue(cut)
+            self.assertEqual(cut, doctor.ALL)
             self.assertEqual(parts(url), {"title": "[Feature Request] Dark icons", "body": doctor.PASTE,
                                           "labels": "enhancement"})
             got = self.action(action="report", kind="bug", title="It stops", text="At 3 of 5.", logs=True)
             self.assertEqual((got["ok"], got["opened"]), (True, True))
             self.assertIn("too long", got["message"])
             self.assertTrue("line 210:" in copied[-1])
+            # Photos the page copied: the issue says to paste them, and a cut log does not go over them.
+            copied.clear()
+            got = self.action(action="report", kind="bug", title="It stops", text="At 3 of 5.", logs=True, photos=2)
+            self.assertEqual((got["opened"], got["copied"], copied), (True, False, []))
+            self.assertNotIn("too long", got["message"])
+            self.assertIn("the 2 photos side by side.", parts(opened[-1])["body"].split("<details>")[0])
+            got = self.action(action="report", kind="idea", title="Dark icons", text="Please " + "很" * 3000, photos=1)
+            self.assertTrue(got["copied"] and "Paste the photo BariStore copied here." in copied[-1])
             self.assertFalse(self.action(action="report", kind="idea", title=" ", text="")["ok"])
         finally:
             doctor.flow.load_record, self.app.open_app, ashell.copy = saved

@@ -118,11 +118,11 @@ class Control:
         try:
             sock = socket.create_connection((host, port), timeout=8)
         except socket.timeout:
-            raise VerifyError("%s:%d did not answer (is LocalDevVPN connected?)" % (host, port))
+            raise VerifyError("%s:%d did not answer (is the loopback VPN connected?)" % (host, port))
         except ConnectionRefusedError:
             raise Refused("%s:%d refused" % (host, port))
         except OSError as e:
-            raise VerifyError("%s:%d: %s (is LocalDevVPN connected?)" % (host, port, e.strerror or e))
+            raise VerifyError("%s:%d: %s (is the loopback VPN connected?)" % (host, port, e.strerror or e))
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         sock.settimeout(30)
         c = cls(sock)

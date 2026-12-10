@@ -253,7 +253,7 @@ def parse_source(doc, source):
 PICKS = [
     ("SideStore", "com.SideStore.SideStore", "SideStore/SideStore", "SideStore.ipa", "SideStore Team",
      "Sideload apps and refresh them on your device",
-     "An app store that installs and refreshes apps on the device itself over LocalDevVPN. BariStore gives it the "
+     "An app store that installs and refreshes apps on the device itself over a loopback VPN. BariStore gives it the "
      "pairing file and the signing certificate.",
      "https://raw.githubusercontent.com/SideStore/SideStore/develop/AltStore/Resources/Icons.xcassets/"
      "AppIcon.appiconset/180.png", True, False, "stores", ""),

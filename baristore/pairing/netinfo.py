@@ -1,12 +1,10 @@
 """What this device's network looks like from inside a-Shell: its interfaces
 and addresses (from `ifconfig`, which a-Shell has, or sockets), the Wi-Fi
-IPv4 address the announcement's A record needs, and LocalDevVPN's tunnel."""
+IPv4 address the announcement's A record needs, and a VPN's tunnel."""
 
 import re
 import socket
 import subprocess
-
-VPN_PEER = "10.7.0.1"
 
 
 def _hwassist_split(text):
@@ -99,10 +97,14 @@ def route_address():
 
 
 def _is_vpn(iface, entry):
-    """LocalDevVPN's tunnel: a utun with an 10.7.x.x address (its own, or its
-    peer's; the peer is 10.7.0.1 in the versions we know)."""
-    return iface.startswith(("utun", "ipsec")) and (
-        entry["addr"].startswith("10.7.") or (entry["peer"] or "").startswith("10.7."))
+    """A VPN's tunnel: a utun or ipsec interface with an IPv4 address.
+    LocalDevVPN's has a 10.7.x.x one (its own, or its peer's, 10.7.0.1); a
+    proxy's has its own (198.18.0.1, 172.19.0.1)."""
+    return iface.startswith(("utun", "ipsec")) and not _link_local(entry["addr"])
+
+
+def _loopback_first(entry):
+    return entry["addr"].startswith("10.7.") or (entry["peer"] or "").startswith("10.7.")
 
 
 def _lan(ifaces, route=None):
@@ -122,7 +124,8 @@ def _lan(ifaces, route=None):
 def discover():
     """A dict: interfaces, inets [(iface, addr)] and inet6s [(iface, addr)] of
     every address this device has, wifi {iface, addr, mask, broadcast,
-    ifindex} (`_lan`), vpn {iface, addr, peer} (LocalDevVPN), v6 (the Wi-Fi
+    ifindex} (`_lan`), vpn {iface, addr, peer} (a VPN's tunnel, LocalDevVPN's
+    first), v6 (the Wi-Fi
     interface's link-local address), how it was found."""
     text, how = run_ifconfig()
     ifaces = parse_ifconfig(text) if text else []
@@ -132,8 +135,8 @@ def discover():
         for e in i["inet"]:
             if not e["addr"].startswith("127."):
                 info["inets"].append((i["name"], e["addr"]))
-            if not _link_local(e["addr"]) and _is_vpn(i["name"], e):
-                info["vpn"] = {"iface": i["name"], "addr": e["addr"], "peer": e["peer"] or VPN_PEER}
+            if _is_vpn(i["name"], e) and not (info["vpn"] and info["vpn"]["loopback"]):
+                info["vpn"] = {"iface": i["name"], "addr": e["addr"], "peer": e["peer"], "loopback": _loopback_first(e)}
         for a in i["inet6"]:
             if a != "::1":
                 info["inet6s"].append((i["name"], a))

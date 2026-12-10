@@ -40,7 +40,7 @@ to do again, and your apps keep running.
 6. Done: the store opens with your apps. A file BariStore found in the app's folder is deleted by itself; delete
    one you saved elsewhere. From then on use this BariStore; the old one can be deleted.
 
-LocalDevVPN and Developer Mode stay as they were. Make the file when you are ready to switch: apps installed in
+The loopback VPN and Developer Mode stay as they were. Make the file when you are ready to switch: apps installed in
 the old BariStore after it are not in it.
 
 ## What the file holds, and how it is kept safe
