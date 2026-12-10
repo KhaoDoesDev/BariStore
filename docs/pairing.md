@@ -256,7 +256,7 @@ in the background behind Settings. The Picture in Picture solves both
 2026-12-01). The same Picture in Picture keeps a-Shell running behind
 LiveContainer (Install to LiveContainer of an added IPA). On the owner's device
 (alpha.1) it paused as a-Shell left the front, a tap on play went on, and the
-pairing finished; back in a-Shell iOS closes it, and the task's sheet offers to
+pairing finished; back in a-Shell iOS closes it, and the task's square offers to
 show it again. Its playing on by itself (item 9) is untested on device.
 
 **The silent sound (the proven tries, not used now).** a-Shell's Info.plist has `UIBackgroundModes: audio` and it
@@ -311,7 +311,7 @@ the device sends M1. How it must be done, and why:
    owner tapped play (1.2.4-alpha.1). A muted video may play without a tap, so
    the page plays it again on `pause`, on leaving the front and every second
    while it is in Picture in Picture (never outside it). Back in a-Shell, iOS
-   may close the Picture in Picture: the task's sheet then offers **Show Picture
+   may close the Picture in Picture: the task's square then offers **Show Picture
    in Picture**, a tap that starts it again.
 10. **Its look.** BariStore's blue, its logo and name at the top left, the system
     font; before the code, where to go in Settings.

@@ -68,6 +68,30 @@ def languages():
     return out
 
 
+@functools.lru_cache(maxsize=1)
+def ios_version():
+    """The device's iOS or iPadOS version ("27.2.1"), read before anything
+    else (setup refuses below iOS 27, where RemotePairing cannot pair: owner,
+    1.4.0); None where it cannot be read. SystemVersion.plist, which an app
+    can read, else the Darwin version (25 is iOS 26, 26 is iOS 27)."""
+    import plistlib
+    try:
+        with open("/System/Library/CoreServices/SystemVersion.plist", "rb") as f:
+            d = plistlib.load(f)
+        if d.get("ProductName") in ("iPhone OS", "iOS", "iPadOS") and isinstance(d.get("ProductVersion"), str):
+            return d["ProductVersion"]
+        return None
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        pass
+    if not is_ashell():
+        return None
+    try:
+        darwin = int(os.uname().release.split(".")[0])
+    except (ValueError, IndexError):
+        return None
+    return str(darwin + 1 if darwin >= 25 else darwin - 6)
+
+
 def _run(args, timeout=10, data=None):
     """The command's exit status, or None outside a-Shell (tests, a
     computer). a-Shell's commands are no files on a PATH: they are run

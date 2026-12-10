@@ -12,8 +12,19 @@ def run(argv):
     while True:
         for name in [m for m in sys.modules if m == "baristore" or m.startswith("baristore.")]:
             del sys.modules[name]
-        from baristore import main
-        code = main.main(argv, restarted, kept)
+        try:
+            from baristore import main
+            code = main.main(argv, restarted, kept)
+        except Exception:
+            if restarted:
+                # The new build did not start: the log says why (the page only that BariStore stopped).
+                import traceback
+                try:
+                    from baristore.log import line
+                    line("update: the new build did not start: %s" % traceback.format_exc())
+                except Exception:
+                    pass
+            raise
         if code != main.UPDATED:
             return code
         restarted = True

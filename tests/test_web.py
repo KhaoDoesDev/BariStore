@@ -1,7 +1,7 @@
 """The page's server on Linux, with the real App: the key and the Host it
 answers to, Add IPA's upload, a file shared with LiveContainer, a task
-refused while another runs, and exports saved when the page has no share
-sheet.
+refused while another runs, exports saved when the page has no share
+sheet, Install to LiveContainer without the device, the iOS version.
 
     python3 -I tests/test_web.py"""
 
@@ -111,8 +111,12 @@ class Web(unittest.TestCase):
 
     def test_one_task_at_a_time(self):
         release = threading.Event()
-        self.assertTrue(self.app.spawn("Holding", None, lambda a: release.wait(10) and "held"))
+        self.assertTrue(self.app.spawn("Holding", {"action": "update", "bundle_id": "com.x"},
+                                       lambda a: release.wait(10) and "held"))
         try:
+            # The app it is about, whose icon the page shows with the task.
+            self.assertEqual({k: self.app.snapshot()["task"][k] for k in ("action", "app")},
+                             {"action": "update", "app": "com.x"})
             got = self.action(action="refresh_all")
             self.assertEqual(got, {"ok": False, "message": web.BUSY})
             got = self.action(action="app_options", bundle_id="x", name="X", increased_memory=True)
@@ -125,6 +129,101 @@ class Web(unittest.TestCase):
             threading.Event().wait(0.05)
         self.action(action="dismiss")
         self.assertEqual(self.action(action="nonsense")["ok"], False)
+
+    def test_livecontainer_without_the_device(self):
+        # Off Wi-Fi or without LocalDevVPN LiveContainer's sources cannot be
+        # read: it downloads the app itself (1.4.0).
+        from baristore import store
+        from baristore.device import session
+        app = {"name": "X"}
+        version = {"url": "https://s.example/x.ipa", "source_url": "https://s.example/s.json"}
+        opened = []
+        saved = store.sources, self.app._version, self.app.lc_sources, self.app.open_livecontainer
+        self.addCleanup(lambda: (setattr(store, "sources", saved[0]), setattr(self.app, "_version", saved[1]),
+                                 setattr(self.app, "lc_sources", saved[2]),
+                                 setattr(self.app, "open_livecontainer", saved[3])))
+        store.sources = lambda: [{"url": "https://s.example/s.json", "name": "S"}]
+        self.app._version = lambda key, index: (app, version)
+
+        def unreachable():
+            raise session.NoRoute(session.NO_VPN)
+        self.app.lc_sources = unreachable
+        self.app.open_livecontainer = opened.append
+        self.assertEqual(self.app.lc_install("x", 0), "LiveContainer downloads and installs X.")
+        self.app.lc_sources = lambda: []
+        self.assertIn("in its Sources now", self.app.lc_install("x", 0))
+        self.assertEqual(opened, ["livecontainer://install?url=https%3A%2F%2Fs.example%2Fx.ipa",
+                                  "livecontainer://source?url=https%3A%2F%2Fs.example%2Fs.json"])
+
+    def test_certificates_kept_for_offline(self):
+        # The list Apple gave last shows off Wi-Fi too (1.4.0-alpha.5); signing
+        # out forgets it.
+        from baristore.apple import portal
+        listed = [{"serial": "AB12", "name": "iPhone Developer"}]
+
+        class Cert:
+            def __init__(self, d):
+                self.d = d
+
+            def json(self):
+                return self.d
+
+        class FakePortal:
+            def __init__(self, *a):
+                pass
+
+            def certificate_list(self, team):
+                return [Cert(d) for d in listed]
+        saved = portal.Portal, self.app.apple, self.app.team
+        self.addCleanup(lambda: (setattr(portal, "Portal", saved[0]), setattr(self.app, "apple", saved[1]),
+                                 setattr(self.app, "team", saved[2])))
+        portal.Portal = FakePortal
+        self.app.apple = lambda: (None, None)
+        self.app.team = lambda: type("Team", (), {"id": "TEAM"})()
+        self.assertEqual(self.action(action="kept_certificates"), {"ok": True})
+        self.assertEqual(self.action(action="certificates")["list"], listed)
+        kept = self.action(action="kept_certificates")
+        self.assertEqual(kept["list"], listed)
+        self.assertLessEqual(abs(kept["at"] - time.time()), 5)
+        self.app.sign_out()
+        self.assertEqual(self.app.kept_certificates(), {})
+
+    def test_ios_version(self):
+        # Setup refuses below iOS 27: SystemVersion.plist, else the Darwin version.
+        import io
+        from baristore import ashell
+        real_open, real_uname = getattr(ashell, "open", None), ashell.os.uname
+        term = os.environ.get("TERM_PROGRAM")
+
+        def restore():
+            if real_open is None:
+                del ashell.open
+            else:
+                ashell.open = real_open
+            ashell.os.uname = real_uname
+            os.environ.pop("TERM_PROGRAM", None)
+            if term is not None:
+                os.environ["TERM_PROGRAM"] = term
+            ashell.ios_version.cache_clear()
+        self.addCleanup(restore)
+
+        def version(plist, darwin="26.2.0", term="a-Shell"):
+            def fake_open(path, mode="r"):
+                if plist is None:
+                    raise FileNotFoundError(path)
+                return io.BytesIO(plistlib.dumps(plist))
+            ashell.open = fake_open
+            ashell.os.uname = lambda: type("U", (), {"release": darwin})()
+            os.environ["TERM_PROGRAM"] = term
+            ashell.ios_version.cache_clear()
+            return ashell.ios_version()
+        self.assertEqual(version({"ProductName": "iPhone OS", "ProductVersion": "27.2.1"}), "27.2.1")
+        self.assertEqual(version({"ProductName": "iPadOS", "ProductVersion": "26.4"}), "26.4")
+        self.assertIsNone(version({"ProductName": "macOS", "ProductVersion": "27.0"}))
+        self.assertEqual(version(None, "26.2.0"), "27")
+        self.assertEqual(version(None, "25.0.0"), "26")
+        self.assertEqual(version(None, "24.1.0"), "18")
+        self.assertIsNone(version(None, term="xterm"))
 
     def test_hidden_and_cancel(self):
         before = self.app.hidden_at
@@ -176,7 +275,8 @@ class Web(unittest.TestCase):
             url, whole, cut = doctor.issue(self.app, "bug", "  It  stops ", "Pairing stops at 3 of 5.", True)
             q = parts(url)
             self.assertEqual((q["title"], q["labels"]), ("[Bug] It stops", "bug"))
-            self.assertTrue(cut)
+            self.assertEqual(cut, doctor.LOG)
+            self.assertNotIn("photo", q["body"])
             for text in (q["body"], whole):
                 self.assertNotIn("jane.doe@example.com", text)
                 self.assertNotIn("Jane's iPhone", text)
@@ -190,13 +290,21 @@ class Web(unittest.TestCase):
             self.assertNotIn("<details>", parts(url)["body"])
             self.assertEqual(parts(url)["title"], "[Bug] It stops.")
             url, _, cut = doctor.issue(self.app, "idea", "Dark icons", "Please " + "很" * 3000, True)
-            self.assertTrue(cut)
+            self.assertEqual(cut, doctor.ALL)
             self.assertEqual(parts(url), {"title": "[Feature Request] Dark icons", "body": doctor.PASTE,
                                           "labels": "enhancement"})
             got = self.action(action="report", kind="bug", title="It stops", text="At 3 of 5.", logs=True)
             self.assertEqual((got["ok"], got["opened"]), (True, True))
             self.assertIn("too long", got["message"])
             self.assertTrue("line 210:" in copied[-1])
+            # Photos the page copied: the issue says to paste them, and a cut log does not go over them.
+            copied.clear()
+            got = self.action(action="report", kind="bug", title="It stops", text="At 3 of 5.", logs=True, photos=2)
+            self.assertEqual((got["opened"], got["copied"], copied), (True, False, []))
+            self.assertNotIn("too long", got["message"])
+            self.assertIn("the 2 photos side by side.", parts(opened[-1])["body"].split("<details>")[0])
+            got = self.action(action="report", kind="idea", title="Dark icons", text="Please " + "很" * 3000, photos=1)
+            self.assertTrue(got["copied"] and "Paste the photo BariStore copied here." in copied[-1])
             self.assertFalse(self.action(action="report", kind="idea", title=" ", text="")["ok"])
         finally:
             doctor.flow.load_record, self.app.open_app, ashell.copy = saved
@@ -258,6 +366,15 @@ class Web(unittest.TestCase):
         web.Share.port = self.port
         self.assertEqual(made, [1])
 
+    def test_no_listener_made_again_once_stopped(self):
+        # An update stops the listener: a check making it again then would keep the next build off the port.
+        w = web.Web(self.app, free_port(), KEY, lambda: None)
+        w.start()
+        w.stop()
+        w.make_again()
+        web.Share.port = self.port
+        self.assertFalse(w.answers())
+
     def watch_through(self, waits, answers, asked=0.0, left=0.0):
         """Web.watch over a fake listener: its waits last as `waits` says (a long one is a-Shell stopped), then
         it ends. How often it made the listener again, the pages it opened, the page's address."""
@@ -270,6 +387,9 @@ class Web(unittest.TestCase):
         w.start = lambda: made.append(1)
 
         class Waits:
+            def is_set(self):
+                return False
+
             def wait(self, _):
                 d = next(lasting, None)
                 if d is not None:

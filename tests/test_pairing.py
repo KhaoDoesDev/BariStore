@@ -406,6 +406,27 @@ class WifiInterface(unittest.TestCase):
         netinfo.run_ifconfig = lambda: (text, "subprocess")
         self.assertFalse(netinfo.wifi_joined())
         self.assertIsNone(netinfo.discover()["wifi"])
+        self.assertTrue(netinfo.cellular_up())
+
+    def test_airplane_mode(self):
+        # Mobile data has no address: JIT goes through LocalDevVPN alone (session.route).
+        text = EN2.replace("\tinet 192.168.1.7 netmask 0xffffff00 broadcast 192.168.1.255\n", "").replace(
+            "\tinet 10.120.4.9 --> 10.120.4.9 netmask 0xff000000\n", "")
+        netinfo.run_ifconfig = lambda: (text, "subprocess")
+        self.assertEqual((netinfo.wifi_joined(), netinfo.cellular_up()), (False, False))
+
+    def test_any_vpn_tunnel(self):
+        # Clash and the other proxies' tunnels (198.18.0.1, a 172.19 one) are seen as LocalDevVPN's was; a 10.7 one
+        # first where there are several.
+        clash = EN2.replace("\tinet 10.7.1.1 --> 10.7.0.1 netmask 0xffffff00\n", "\tinet 198.18.0.1 --> 198.18.0.1 netmask 0xffff0000\n")
+        netinfo.run_ifconfig = lambda: (clash, "subprocess")
+        self.assertEqual(netinfo.discover()["vpn"]["addr"], "198.18.0.1")
+        both = clash + "utun7: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1500\n\tinet 10.7.1.1 --> 10.7.0.1 netmask 0xffffff00\n"
+        netinfo.run_ifconfig = lambda: (both, "subprocess")
+        self.assertEqual(netinfo.discover()["vpn"]["iface"], "utun7")
+        idle = EN2.replace("\tinet 10.7.1.1 --> 10.7.0.1 netmask 0xffffff00\n", "\tinet6 fe80::1%utun4 prefixlen 64 scopeid 0x10\n")
+        netinfo.run_ifconfig = lambda: (idle, "subprocess")
+        self.assertIsNone(netinfo.discover()["vpn"], "iOS's own tunnels have link-local addresses alone")
 
     def test_the_routed_address_first_then_en0(self):
         text = EN2.replace("en0: flags=8822<BROADCAST,SMART,SIMPLEX,MULTICAST> mtu 1500\n",

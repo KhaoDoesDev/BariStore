@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import ashell, icons, install, state, store, switch
+from . import BRANCH, REPOSITORY, ashell, icons, install, state, store, switch
 from .device import session as session_mod
 from .log import line as log
 from .sign import bundle
@@ -27,6 +27,10 @@ from .sign import bundle
 HEAD_WAIT = 15      # a request's head must come this soon (browsers open connections ahead of need)
 BODY_WAIT = 60      # an upload that sends nothing for this long has stopped
 PIECE = 4 << 20
+# BariStore's module for Clash (docs/loopback.sgmodule), from the branch this build updates from.
+# The photos a report may carry (the page's limit too).
+PHOTOS = 4
+LOOPBACK_MODULE = "https://raw.githubusercontent.com/%s/%s/docs/loopback.sgmodule" % (REPOSITORY, BRANCH)
 
 
 class Server(ThreadingHTTPServer):
@@ -143,9 +147,10 @@ class Handler(BaseHTTPRequestHandler):
         app = self.server.web.app
         if route == "/":
             return self._send(200, pkgutil.get_data(__package__, "page.html"), "text/html; charset=utf-8")
-        if route == "/logo.png":
-            return self._send(200, pkgutil.get_data(__package__, "logo.png"), "image/png", "private, max-age=604800")
-        if re.fullmatch(r"/lang/[a-z]{2}\.json", route):
+        if route in ("/logo.png", "/icon.png"):
+            # icon.png: the logo without its corners, for a Shortcut on the Home Screen (iOS rounds it).
+            return self._send(200, pkgutil.get_data(__package__, route[1:]), "image/png", "private, max-age=604800")
+        if re.fullmatch(r"/lang/[a-z]{2}(-Hant)?\.json", route):
             # The page's texts in a language (page.html, useLanguage); the page asks again after an update.
             try:
                 return self._send(200, pkgutil.get_data(__package__, route[1:]), "application/json; charset=utf-8")
@@ -310,6 +315,7 @@ class Web:
         self.app, self.port, self.key, self.quit = app, port, key, on_quit
         self.server = None
         self.stopped = threading.Event()
+        self.guard = threading.Lock()       # the listener is made again (watch) or closed (stop), never both
         self.asked_at = self.left_at = 0.0      # the page's last request (not a beacon), its last leaving
         Share.port = port
 
@@ -321,10 +327,14 @@ class Web:
                          name="web").start()
 
     def stop(self):
+        """Closes the listener for good: a check of `watch` making it again
+        meanwhile closes it here, or sees it stopped and makes none (a
+        listener left on the port would keep the next build off it)."""
         self.stopped.set()
-        if self.server is not None:
-            self.server.shutdown()
-            self.server.server_close()
+        with self.guard:
+            if self.server is not None:
+                self.server.shutdown()
+                self.server.server_close()
 
     def url(self):
         return "http://127.0.0.1:%d/%s/" % (self.port, self.key)
@@ -364,19 +374,26 @@ class Web:
             misses += 1
             log("web: the page's address did not answer (%d)" % misses)
             if misses >= 2:
-                log("web: making the page's listener again")
-                try:
-                    self.server.shutdown()
-                    self.server.server_close()
-                except OSError:
-                    pass
-                for _ in range(20):
-                    try:
-                        self.start()
-                        break
-                    except OSError:
-                        time.sleep(0.5)
+                self.make_again()
                 misses = 0
+
+    def make_again(self):
+        with self.guard:
+            if self.stopped.is_set():
+                return
+            log("web: making the page's listener again")
+            try:
+                self.server.shutdown()
+                self.server.server_close()
+            except OSError:
+                pass
+            for _ in range(20):
+                try:
+                    self.start()
+                    return
+                except OSError:
+                    if self.stopped.wait(0.5):
+                        return
 
 
 def _s(r, k):
@@ -436,9 +453,10 @@ def action(app, r, web):
 
     try:
         if name == "check":
-            app.check_route()
             from .pairing import flow
-            if flow.load_record() is not None:
+            if flow.load_record() is None:
+                app.check_route()
+            else:
                 app.device(wait=False)
                 # What is on the device (whether LiveContainer is, for one).
                 try:
@@ -459,7 +477,7 @@ def action(app, r, web):
             except TaskError as e:
                 return {"ok": False, "message": str(e)}
         if name == "enterprise_stop":
-            app.stop_enterprise()
+            app.stop_enterprise(_s(r, "serial"))
             return ok("stopped")
         if name == "sign_out":
             app.sign_out()
@@ -484,11 +502,12 @@ def action(app, r, web):
             app.remove_source(_s(r, "url"))
             return ok("removed")
         if name == "install":
-            key, index, reuse, opts = _s(r, "key"), _int(r, "version"), _reuse(app, r), _options(r)
-            return started("Installing %s" % _s(r, "name"), lambda a: a.install_version(key, index, opts, reuse))
+            key, index, reuse, opts, signer = _s(r, "key"), _int(r, "version"), _reuse(app, r), _options(r), \
+                _s(r, "signer")
+            return started("Installing %s" % _s(r, "name"), lambda a: a.install_version(key, index, opts, reuse, signer))
         if name == "install_local":
-            path, reuse, opts = _s(r, "path"), _reuse(app, r), _options(r)
-            return started("Installing %s" % _s(r, "name"), lambda a: a.install_local(path, opts, reuse))
+            path, reuse, opts, signer = _s(r, "path"), _reuse(app, r), _options(r), _s(r, "signer")
+            return started("Installing %s" % _s(r, "name"), lambda a: a.install_local(path, opts, reuse, signer))
         if name == "lc_install":
             key, index = _s(r, "key"), _int(r, "version")
             return started("%s to LiveContainer" % _s(r, "name"), lambda a: a.lc_install(key, index))
@@ -524,7 +543,33 @@ def action(app, r, web):
             return started("Deleting %s" % _s(r, "name"), lambda a: a.delete_app(bid))
         if name == "jit":
             bid, script = _s(r, "bundle_id"), _s(r, "script") or None
+            if r.get("lc") is True:
+                return started("JIT for %s" % _s(r, "name"), lambda a: a.enable_jit_lc(bid, script))
             return started("JIT for %s" % _s(r, "name"), lambda a: a.enable_jit(bid, script))
+        if name == "lc_apps":
+            try:
+                app.load_lc_apps()
+            except Exception as e:
+                return {"ok": False, "message": str(e)}
+            return ok()
+        if name == "lc_open":
+            if app.open_app("livecontainer://livecontainer-launch?bundle-name=" + install.percent_encode(_s(r, "folder"))):
+                return ok("opened")
+            return {"ok": False, "message": "LiveContainer did not open. Is it installed and trusted (Settings › General › "
+                                            "VPN & Device Management)?"}
+        if name == "script_add":
+            from .device import jsjit
+            try:
+                return {"ok": True, "id": jsjit.add(_s(r, "name"), _s(r, "text"))}
+            except (ValueError, OSError) as e:
+                return {"ok": False, "message": str(e)}
+        if name == "script_remove":
+            from .device import jsjit
+            sid = _s(r, "id")
+            jsjit.remove(sid)
+            m = state.settings()["jit_scripts"]
+            state.save_settings({"jit_scripts": {k: v for k, v in m.items() if v != sid}})
+            return ok("removed")
         if name == "app_ids":
             app.load_app_ids()
             return ok()
@@ -563,6 +608,8 @@ def action(app, r, web):
             return ok(app.save_export(_s(r, "name"), _s(r, "base64")))
         if name == "certificates":
             return {"ok": True, "list": app.certificates()}
+        if name == "kept_certificates":
+            return {"ok": True, **app.kept_certificates()}
         if name == "revoke_certificate":
             serial = _s(r, "serial")
             return started("Revoking a certificate", lambda a: a.revoke_certificate(serial))
@@ -581,9 +628,10 @@ def action(app, r, web):
             state.save_settings(r.get("settings") if isinstance(r.get("settings"), dict) else {})
             return ok("saved")
         if name == "report":
-            opened, message = app.report("bug" if _s(r, "kind") == "bug" else "idea", _s(r, "title"), _s(r, "text"),
-                                         r.get("logs") is True)
-            return {"ok": True, "opened": opened, "message": message}
+            photos = r.get("photos") if type(r.get("photos")) is int and 0 <= r["photos"] <= PHOTOS else 0
+            opened, message, copied = app.report("bug" if _s(r, "kind") == "bug" else "idea", _s(r, "title"),
+                                                 _s(r, "text"), r.get("logs") is True, photos)
+            return {"ok": True, "opened": opened, "message": message, "copied": copied}
         if name == "log":
             return ok(doctor.report(app, False))
         if name == "checks":
@@ -596,6 +644,16 @@ def action(app, r, web):
             return ok("Copied." if ashell.copy(_s(r, "text")) else "")
         if name == "open_shortcuts":
             return ok("opened" if app.open_app("shortcuts://") else "")
+        if name == "clash_module":
+            # Clash's own link for a module (Clash's ModuleInstallLink): it opens its Add Module with ours.
+            return ok("opened" if app.open_app("clash://install-module?url=" + urllib.parse.quote(LOOPBACK_MODULE, safe="")) else "")
+        if name == "open_link":
+            # A source's news or an app's page, in Safari: a link in a-Shell's
+            # web view would replace the store's page.
+            url = _s(r, "url")
+            if not re.fullmatch(r"https?://[^\s]+", url):
+                raise ValueError("not a web address")
+            return ok("opened" if app.open_app(url) else "")
         if name == "quit":
             threading.Thread(target=lambda: (time.sleep(0.3), web.quit()), daemon=True).start()
             return ok("bye")

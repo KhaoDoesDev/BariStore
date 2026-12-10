@@ -7,6 +7,7 @@ import calendar
 import datetime
 import json
 import plistlib
+import time
 import uuid
 
 from .. import crypto, der, http, state
@@ -15,6 +16,11 @@ from ..log import line as log
 MACHINE_NAME = "BariStore"
 CERTS_FULL = 7460           # submitDevelopmentCSR's code when the team has no room for a certificate
 FREE_APP_IDS = 10           # App IDs a free team may hold at once (they expire 7 days after creation)
+# What only reads is asked again when the network or Apple's server fails
+# (issue 29: a refresh from a Shortcut failed where the App IDs came slowly).
+READS = {"listTeams", "listDevices", "listAllDevelopmentCerts", "listAppIds", "listApplicationGroups",
+         "downloadTeamProvisioningProfile"}
+RETRY_WAITS = (2, 5)
 
 
 class PortalError(Exception):
@@ -165,18 +171,30 @@ class Portal:
                      "requestId": str(uuid.uuid4()).upper(), "userLocale": ["en_US"]})
         if team:
             body["teamId"] = team
-        try:
-            r = self.gs.http.post(url, headers=self._headers(), body=plistlib.dumps(body, fmt=plistlib.FMT_XML))
-            text = r.read()
-        except http.HttpError as e:
-            raise PortalError("developer services: %s" % e) from e
-        try:
-            reply = plistlib.loads(text)
-            if not isinstance(reply, dict):
-                raise ValueError
-        except Exception:
-            raise PortalError("developer services answered HTTP %d: %s" % (r.status, text[:160].decode(
-                "utf-8", "replace")))
+        waits = list(RETRY_WAITS) if endpoint in READS else []
+        while True:
+            try:
+                r = self.gs.http.post(url, headers=self._headers(),
+                                      body=plistlib.dumps(body, fmt=plistlib.FMT_XML))
+                text = r.read()
+            except http.HttpError as e:
+                if waits:
+                    log("portal: %s: %s; again in %d s" % (endpoint, e, waits[0]))
+                    time.sleep(waits.pop(0))
+                    continue
+                raise PortalError("developer services: %s" % e) from e
+            try:
+                reply = plistlib.loads(text)
+                if not isinstance(reply, dict):
+                    raise ValueError
+                break
+            except Exception:
+                if waits and r.status >= 500:
+                    log("portal: %s: HTTP %d; again in %d s" % (endpoint, r.status, waits[0]))
+                    time.sleep(waits.pop(0))
+                    continue
+                raise PortalError("developer services answered HTTP %d: %s" % (r.status, text[:160].decode(
+                    "utf-8", "replace")))
         code = reply.get("resultCode", 0)
         if isinstance(code, int) and code != 0:
             message = _s(reply, "userString") or _s(reply, "resultString") or "refused"

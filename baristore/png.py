@@ -20,10 +20,14 @@ def chunk(kind, body):
 
 
 def size_of(data):
-    """(width, height) from a PNG's header, or None."""
-    if len(data) < 24 or data[:8] != SIGNATURE or data[12:16] != b"IHDR":
+    """(width, height) from a PNG's header (after the chunk Apple's "CgBI"
+    PNGs start with, see icons.plain), or None."""
+    at = 8
+    if data[12:16] == b"CgBI":
+        at += 12 + struct.unpack_from(">I", data, 8)[0]
+    if len(data) < at + 16 or data[:8] != SIGNATURE or data[at + 4:at + 8] != b"IHDR":
         return None
-    return struct.unpack_from(">II", data, 16)
+    return struct.unpack_from(">II", data, at + 8)
 
 
 def decode(data):

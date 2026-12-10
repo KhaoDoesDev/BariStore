@@ -205,10 +205,8 @@ def jit_requests(path):
 
 def icon(path):
     """The app's icon from an IPA file, as it is stored (often an Apple
-    "CgBI" PNG, see icons.uncrush): the biggest PNG directly in the app that
-    Info.plist names as an icon (CFBundleIcons, also ~ipad,
-    CFBundleIconFiles, CFBundleIconFile), else one called AppIcon… or
-    Icon…. Apps whose icon is only in Assets.car have none here."""
+    "CgBI" PNG, see icons.uncrush): the biggest of the app's `icon_files`.
+    Apps whose icon is only in Assets.car have none here."""
     with archive(path) as z:
         infos = z.infolist()
         info_name = _main_info_name([i.filename for i in infos])
@@ -217,31 +215,38 @@ def icon(path):
         d = info_name[:-len("Info.plist")]
         with z.open(info_name) as f:
             info = _plist(f.read(1 << 20)) or {}
-        wanted = []
-
-        def add(v):
-            if isinstance(v, str):
-                wanted.append(v.removesuffix(".png"))
-            elif isinstance(v, list):
-                wanted.extend(s.removesuffix(".png") for s in v if isinstance(s, str))
-
-        for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
-            icons = info.get(key) if isinstance(info.get(key), dict) else {}
-            primary = icons.get("CFBundlePrimaryIcon") if isinstance(icons.get("CFBundlePrimaryIcon"), dict) else {}
-            add(primary.get("CFBundleIconFiles"))
-            add(primary.get("CFBundleIconName"))
-        add(info.get("CFBundleIconFiles"))
-        add(info.get("CFBundleIconFile"))
-        wanted = [w for w in wanted if w]
         pngs = [i for i in infos if i.filename.startswith(d) and "/" not in i.filename[len(d):]
                 and i.filename.lower().endswith(".png") and i.file_size <= 2 << 20]
-        leaf = lambda i: i.filename.rsplit("/", 1)[-1]
-        named = [i for i in pngs if any(leaf(i).startswith(w) for w in wanted)]
-        guessed = [i for i in pngs if leaf(i).startswith(("AppIcon", "Icon"))]
-        pick = max(named or guessed, key=lambda i: i.file_size, default=None)
+        by_name = {i.filename.rsplit("/", 1)[-1]: i for i in pngs}
+        pick = max((by_name[n] for n in icon_files(info, by_name)), key=lambda i: i.file_size, default=None)
         if pick is None:
             raise BundleError("no icon file in the app")
         return z.read(pick)
+
+
+def icon_files(info, names):
+    """Those of the PNG file `names` in an app's folder that its Info.plist
+    names as its icon (CFBundleIcons, also ~ipad, CFBundleIconFiles,
+    CFBundleIconFile), else those called AppIcon… or Icon…."""
+    wanted = []
+
+    def add(v):
+        if isinstance(v, str):
+            wanted.append(v.removesuffix(".png"))
+        elif isinstance(v, list):
+            wanted.extend(s.removesuffix(".png") for s in v if isinstance(s, str))
+
+    for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
+        icons = info.get(key) if isinstance(info.get(key), dict) else {}
+        primary = icons.get("CFBundlePrimaryIcon") if isinstance(icons.get("CFBundlePrimaryIcon"), dict) else {}
+        add(primary.get("CFBundleIconFiles"))
+        add(primary.get("CFBundleIconName"))
+    add(info.get("CFBundleIconFiles"))
+    add(info.get("CFBundleIconFile"))
+    wanted = [w for w in wanted if w]
+    pngs = [n for n in names if n.lower().endswith(".png")]
+    return [n for n in pngs if any(n.startswith(w) for w in wanted)] \
+        or [n for n in pngs if n.startswith(("AppIcon", "Icon"))]
 
 
 def profile_plist(profile):

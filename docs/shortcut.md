@@ -1,7 +1,7 @@
 # BariStore Shortcuts (a-Shell, a-Shell mini)
 
 Made once in the **Shortcuts** app with a-Shell's **Execute Command** action. BariStore shows the same steps in
-Options › About › Shortcuts, with each command ready to copy.
+Options › Shortcuts, with each command ready to copy.
 
 - [BariStore on the Home Screen](#baristore-on-the-home-screen): one tap opens the store.
 - [Refresh all](#refresh-all): renews every app, in the background too.
@@ -11,26 +11,33 @@ Options › About › Shortcuts, with each command ready to copy.
 Execute Command's **Show More** has **Open the app to execute the commands?**: **Yes** opens a-Shell, **No** runs
 the command in the background and gives its output to the Shortcut.
 
+The first step connects your loopback VPN with its app's own action: in Clash, **Start Clash** (it runs in the
+background); in LocalDevVPN, **Connect LocalDevVPN**.
+
 ## BariStore on the Home Screen
 
-1. **Connect LocalDevVPN** (LocalDevVPN). Optional: LocalDevVPN then needs no tap.
+1. **Connect the loopback VPN** (Start Clash). Optional: then it needs no tap.
 2. **Wait**: 1 second (with step 1).
 3. **Execute Command** (a-Shell): `baristore`, Open the app: **Yes**.
 
 Name it **BariStore**, then ⓘ › **Add to Home Screen**. While BariStore runs, it shows the running store.
 
+<img src="icon.png" width="60" alt="BariStore's icon"> Its icon: touch and hold it, **Save to Photos**, then choose it
+in **Add to Home Screen**.
+
 ## Refresh all
 
 Free Apple ID apps last 7 days. This renews them all in one tap and keeps their data.
 
-1. **Connect LocalDevVPN** (LocalDevVPN)
+1. **Connect the loopback VPN** (Start Clash)
 2. **Wait**: 3 seconds
 3. **Execute Command** (a-Shell): `baristore refresh`, Open the app: **No**
-4. **Show Result**: optional, shows BariStore's answer.
+4. **Show Notification**: the result of Execute Command.
 
-It answers in one line: "All apps are refreshed for 7 more days.", or why not.
+It answers in one line, in BariStore's language: "All apps are refreshed for 7 more days.", or why not ("Couldn't
+refresh the apps. Not on Wi-Fi. Join Wi-Fi and try again.").
 
-- Refresh needs Wi-Fi with LocalDevVPN connected, as installing does.
+- Refresh needs Wi-Fi with the loopback VPN connected, as installing does. Off Wi-Fi it says so at once.
 - It takes seconds: only the profiles are renewed. An app signed with another certificate is signed and installed
   again, keeping its data; Open the app: Yes suits that better, as the background has less memory and time.
 - When Apple asks something only you can answer (a certificate to revoke, an App ID to reuse), the refresh stops
@@ -41,25 +48,25 @@ It answers in one line: "All apps are refreshed for 7 more days.", or why not.
 Make the Refresh all Shortcut first. Then **Shortcuts › Automation › New Automation**:
 
 1. **When**: Time of Day, Daily (or When Charger Is Connected). Choose **Run Immediately**.
-2. **Get Network Details**: Network Wi-Fi, Detail Network Name.
-3. **If** Network Details **has any value**: off Wi-Fi it does nothing.
-4. Inside the If: **Run Shortcut**: Refresh all.
+2. **Run Shortcut**: Refresh all.
 
-Once a day keeps 7-day apps going.
+Once a day keeps 7-day apps going. Off Wi-Fi it does not refresh: Refresh all's notification says so.
 
 ## Open an app with JIT
 
-1. **Connect LocalDevVPN** (LocalDevVPN)
+1. **Connect the loopback VPN** (Start Clash)
 2. **Wait**: 3 seconds
 3. **Execute Command** (a-Shell): `baristore openjit` and the app's identifier, Open the app: **Yes**. For example
-   `baristore openjit com.kdt.livecontainer.ABCDE12345`; Options › About › Shortcuts › Open with JIT gives it for
-   each app.
+   `baristore openjit com.kdt.livecontainer.ABCDE12345`; Options › Shortcuts › Open with JIT gives it for
+   each app. An app inside LiveContainer: `baristore openjit lc` and its identifier, as My Apps › In
+   LiveContainer shows it (`baristore openjit lc com.example.app`): LiveContainer opens it with JIT at once.
 
 Name it after the app, then ⓘ › **Add to Home Screen**.
 
-- JIT needs Wi-Fi with LocalDevVPN connected, as installing does.
+- JIT needs the loopback VPN connected, on Wi-Fi or in Airplane Mode (as StikDebug); not on mobile data alone.
 - The app starts with JIT at once. On a device with TXM (iOS 26 on newer devices, every device from iOS 27) the app
   asks a-Shell for its JIT memory as it runs: leave a-Shell in the background (silent audio keeps it running) until
   you are done with the app.
-- The JIT script (universal, legacy, geode, macios or detach, as in StikDebug) is chosen in My Apps › the app › JIT
-  script, or given after the identifier: `baristore openjit APP universal`.
+- The JIT script (universal, legacy, geode, macios or detach, as in StikDebug, or one imported in Options › JIT
+  scripts: `js:` and its name) is chosen on the app's page, or given after the identifier:
+  `baristore openjit APP universal`.

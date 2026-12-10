@@ -1,10 +1,15 @@
 """One live connection to this device: control channel + TLS-PSK CDTunnel +
-our TCP stack + RSD service map. LocalDevVPN loops 10.7.0.1 back to the
-device's own RemotePairing service (port 49152, or another dynamic port).
+our TCP stack + RSD service map. A loopback VPN hands what is sent to
+10.7.0.1 back to the device: its own RemotePairing service (port 49152, or
+another dynamic port). LocalDevVPN did (no longer in the App Store,
+2026-12-10); proxy apps do with a rule for 10.7.0.1: an IP rewrite that
+reflects every packet (Clash, Surge, Loon, Shadowrocket, Quantumult X) or a
+`loopback-address` that reflects TCP alone (sing-box and mihomo: Karing,
+Clash Mi).
 
 a-Shell can run `ifconfig` whenever it likes, so Wi-Fi is read at every
 check (rootshell could only note it at the start; Open Minis could not read
-it at all): on mobile data LocalDevVPN carries the connection but the
+it at all): on mobile data the loopback VPN carries the connection but the
 device's services refuse it, so installing and refreshing need Wi-Fi, and
 that is said at once, before any port is knocked on."""
 
@@ -29,9 +34,11 @@ LOOPBACK = "10.7.0.1"
 PAIRING_PORT = 49152
 
 NO_WIFI = "Not on Wi-Fi. Join Wi-Fi and try again."
-NO_VPN = "LocalDevVPN is not connected. Open it and tap Connect."
-NO_ROUTE = "No connection to the device. Join Wi-Fi and connect LocalDevVPN."
-NO_ANSWER = "The device stopped answering. Turn LocalDevVPN off and on, then try again."
+NO_WIFI_JIT = "Not on Wi-Fi. Join Wi-Fi or turn on Airplane Mode, then try again."
+OFF_WIFI = "Off Wi-Fi the device did not accept the connection. Join Wi-Fi and try again."
+NO_VPN = "The loopback VPN is not connected. Connect it and try again."
+NO_ROUTE = "No connection to the device. Join Wi-Fi and connect the loopback VPN."
+NO_ANSWER = "The device stopped answering. Turn the loopback VPN off and on, then try again."
 NOT_FOUND = "The device's pairing service does not answer. Restart the device, then try again."
 MOVED = "The device's pairing service moved. Try again."
 SEARCHING = "Looking for the device's pairing service (%d%%)."
@@ -42,7 +49,7 @@ class OpenError(Exception):
 
 
 class NoRoute(OpenError):
-    """Wi-Fi or LocalDevVPN is missing: the message says which."""
+    """Wi-Fi or the loopback VPN is missing: the message says which."""
 
 
 class Searching(OpenError):
@@ -74,25 +81,29 @@ def override_endpoint():
     return (host, int(port)) if host and port.isdigit() else None
 
 
+def _bind_random(s):
+    """Binds `s` to a free dynamic port (not lockdown's 62078) and gives it."""
+    for _ in range(8):
+        port = 49152 + int.from_bytes(os.urandom(2), "big") % 16383
+        if port == 62078:
+            continue
+        try:
+            s.bind(("0.0.0.0", port))
+            return port
+        except OSError:
+            continue
+    raise OSError("no free port")
+
+
 def udp_echo(host, data, wait):
     """Whether a datagram from a port P to host:P comes back to the socket
     that sent it: LocalDevVPN hands every IPv4 packet for 10.7.0.1 back to
     the device with source and destination address swapped, ports unchanged
-    (its PacketTunnelProvider, read 2026-11-28); without it nothing comes
-    back."""
+    (its PacketTunnelProvider, read 2026-11-28), as a proxy's IP rewrite
+    `reflect` does; without one nothing comes back."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        for _ in range(8):
-            port = 49152 + int.from_bytes(os.urandom(2), "big") % 16383
-            if port == 62078:
-                continue
-            try:
-                s.bind(("0.0.0.0", port))
-                break
-            except OSError:
-                continue
-        else:
-            raise OSError("no free UDP port")
+        port = _bind_random(s)
         # Connected, so that only what comes from host:port is received.
         s.connect((host, port))
         s.send(data)
@@ -115,25 +126,94 @@ def udp_echo(host, data, wait):
         s.close()
 
 
-def route():
-    """None when Wi-Fi and LocalDevVPN are there, else which one is missing
-    (NO_WIFI, NO_VPN). LocalDevVPN's echo comes back on mobile data too, so
-    Wi-Fi is asked first (`ifconfig`: netinfo.wifi_joined)."""
+def tcp_echo(host, data, wait):
+    """Whether a TCP connection to host:P reaches this device's own listener
+    on P and carries `data` there. sing-box's and mihomo's `loopback-address`
+    (Karing, Clash Mi) hands back TCP alone: their stack swaps the addresses
+    of a TCP packet for it, ports unchanged, and lets every other packet go
+    on (sing-tun's TCPForwarder, read 2026-12-10), so udp_echo sees nothing
+    there (1.4.0-alpha.4 said "not connected" behind Karing's loopback)."""
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    client = conn = None
+    try:
+        port = _bind_random(server)
+        server.listen(1)
+        end = time.monotonic() + wait
+        client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        client.settimeout(wait)
+        try:
+            client.connect((host, port))
+            client.sendall(data)
+        except OSError:
+            return False
+        server.settimeout(max(0.05, end - time.monotonic()))
+        try:
+            conn, _ = server.accept()
+        except socket.timeout:
+            return False
+        got = b""
+        while data not in got:
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            conn.settimeout(left)
+            try:
+                more = conn.recv(256)
+            except socket.timeout:
+                return False
+            if not more:
+                return False
+            got += more
+        return True
+    finally:
+        for s in (conn, client, server):
+            if s is not None:
+                s.close()
+
+
+def looped(wait):
+    """Whether a loopback VPN hands back what is sent to 10.7.0.1, asked both
+    ways at once: a datagram (every packet reflected) and a TCP connection
+    (TCP alone)."""
+    word = ("BariStore %s" % os.urandom(8).hex()).encode()
+    got = {}
+
+    def ask(way, echo):
+        try:
+            got[way] = echo(LOOPBACK, word, wait)
+        except OSError as e:
+            log("device: %s to %s: %s" % (way, LOOPBACK, e))
+            got[way] = False
+
+    tcp = threading.Thread(target=ask, args=("TCP", tcp_echo), daemon=True, name="loopback-tcp")
+    tcp.start()
+    ask("UDP", udp_echo)
+    if got["UDP"]:
+        return True
+    tcp.join(wait + 1)
+    return got.get("TCP", False)
+
+
+def route(airplane=False):
+    """None when Wi-Fi and a loopback VPN are there, else which one is
+    missing (NO_WIFI, NO_VPN). The loopback comes back on mobile data too,
+    so Wi-Fi is asked first (`ifconfig`: netinfo.wifi_joined), and at once:
+    the device's lockdown takes no new connection when mobile data is its
+    only network (1.4.0-alpha.1 tried it there; the owner had it taken out,
+    a Shortcut's answer must come at once). With `airplane` (JIT), Airplane
+    Mode will do as well, as StikDebug says ("Wi-Fi or Airplane Mode"): no
+    Wi-Fi address and no mobile data either."""
     if override_endpoint():
         return None
-    if netinfo.wifi_joined() is False:
-        log("device: not on Wi-Fi (no en interface has an IPv4 address)")
-        return NO_WIFI
+    if netinfo.wifi_joined() is False and not (airplane and netinfo.cellular_up() is False):
+        log("device: not on Wi-Fi (no en interface has an IPv4 address)%s" % (", and mobile data is on" if airplane else ""))
+        return NO_WIFI_JIT if airplane else NO_WIFI
     # Two tries: back in the foreground, the first can go nowhere while
-    # LocalDevVPN comes back (the owner's log, 1.1.0).
+    # the VPN comes back (the owner's log, 1.1.0).
     for _ in range(2):
-        word = ("BariStore %s" % os.urandom(8).hex()).encode()
-        try:
-            if udp_echo(LOOPBACK, word, 0.6):
-                return None
-            log("device: nothing came back from %s" % LOOPBACK)
-        except OSError as e:
-            log("device: %s: %s" % (LOOPBACK, e))
+        if looped(0.6):
+            return None
+        log("device: nothing came back from %s" % LOOPBACK)
         time.sleep(0.3)
     return NO_VPN
 
@@ -144,8 +224,8 @@ ANSWERED, CLOSED, SILENT = "answered", "closed", "silent"
 def knock(host, port, answer):
     """Does `port` answer an RPPairing handshake as the device's RemotePairing
     service does? ANSWERED; CLOSED (refused, or something else took it: look
-    elsewhere); SILENT (nothing came back: LocalDevVPN is not carrying it).
-    LocalDevVPN hands a packet for 10.7.0.1:P back to this device's own port
+    elsewhere); SILENT (nothing came back: the loopback VPN is not carrying
+    it). A loopback VPN hands a packet for 10.7.0.1:P back to this device's own port
     P, so a socket whose own port is P (or two of ours, each on the other's)
     connects to itself and reads its own handshake: not an answer (1.3.2
     took one for the service, saved its port and never connected again: a
@@ -286,6 +366,12 @@ class _Search:
                 raise NoRoute(NO_ROUTE)
             log("device: port %d refused" % port)
             tried.append(port)
+        if netinfo.wifi_joined() is False:
+            # In Airplane Mode (JIT) mDNSResponder cannot be asked (its question
+            # goes to the Wi-Fi address) and the ports are not searched: the port
+            # the device had is the one it has, unless it was restarted.
+            log("device: not on Wi-Fi; the device refused on %s" % ", ".join(map(str, tried)))
+            raise NoRoute(OFF_WIFI)
         for port in advertised_ports():
             if port not in tried and knock(LOOPBACK, port, 5) == ANSWERED:
                 log("device: the pairing service answers on %d (mDNS)" % port)
@@ -316,8 +402,8 @@ def endpoint(progress=lambda pct: None, wait=True):
     """Where the RemotePairing service answers. Usually 49152, but iOS takes
     the first free dynamic port at boot: then mDNSResponder is asked, then
     every other dynamic port is tried (_sweep), and the port found is
-    remembered; restarting the device gives it 49152 again. This runs only on
-    Wi-Fi (`route`), where a closed port refuses at once. `progress(pct)`
+    remembered; restarting the device gives it 49152 again. In Airplane Mode
+    only the saved port and 49152 are tried (`_Search._find`). `progress(pct)`
     while the ports are searched; with `wait` False, Searching is raised
     rather than waiting for that search."""
     e = override_endpoint()
@@ -453,7 +539,7 @@ class Tunnel:
             _forget_port()
             raise OpenError(MOVED)
         except rppairing.VerifyError as e:
-            if "LocalDevVPN" in str(e):
+            if "loopback VPN" in str(e):
                 log("device: %s" % e)
                 raise NoRoute(NO_ROUTE)
             raise OpenError("pair-verify: %s" % e)

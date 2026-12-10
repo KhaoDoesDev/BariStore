@@ -34,10 +34,14 @@ try:
 except ImportError:     # a-Shell mini: png.py instead
     Image = LANCZOS = None
 
-# Icons fit 120 px, screenshots 1100 px (an app's page; Featured's tiles
-# show none since 1.1.0). The page asks only for these.
+# Icons fit 120 px in lists and 360 px where they are drawn big (an app's
+# page, the task's square: 120 px enlarged was blurry there), screenshots
+# 1100 px (an app's page; Featured's tiles show none since 1.1.0). The page
+# asks only for these.
 ICON = 120
-SIZES = (ICON, 1100)
+BIG = 360
+ICONS = (ICON, BIG)
+SIZES = (ICON, BIG, 1100)
 MAX_BYTES = 8 << 20
 CAP = 80 << 20          # the cache's size at most: the oldest pictures go first
 
@@ -224,7 +228,7 @@ def shrink(data, size):
         if not fits:
             img.thumbnail((size, size), LANCZOS)
         out = io.BytesIO()
-        if size == ICON:
+        if size in ICONS:
             img.save(out, "PNG")
         else:
             img.convert("RGB").save(out, "JPEG", quality=75)
@@ -304,9 +308,10 @@ def save_custom_icon(data):
 
 
 def _original(client, url):
-    """The picture's bytes as they are: from the web, or the app icon inside
-    an IPA BariStore keeps ("ipa:<file name in ipas/>")."""
-    from . import http, store
+    """The picture's bytes as they are: from the web, the app icon inside an
+    IPA BariStore keeps ("ipa:<file name in ipas/>"), or one of LiveContainer's
+    apps' ("lc:…", lcapps.py)."""
+    from . import http, lcapps, store
     from .sign import bundle
     if url.startswith("ipa:"):
         name = url[4:]
@@ -316,6 +321,11 @@ def _original(client, url):
             return bundle.icon(os.path.join(state.path("ipas"), name))
         except bundle.BundleError as e:
             raise ValueError(str(e)) from e
+    if url.startswith("lc:"):
+        data = lcapps.icon(url)
+        if data is None:
+            raise ValueError("no such icon")
+        return data
     if url.startswith("custom:"):
         data = custom_icon(url[7:])
         if data is None:
@@ -392,11 +402,11 @@ def _make(client, url, size, path):
     data = _original(client, url)
     if len(data) > MAX_BYTES or kind(data) == "application/octet-stream":
         raise ValueError("not an image")
-    with _ICON_TURN if size == ICON else _SHOT_TURN:
+    with _ICON_TURN if size in ICONS else _SHOT_TURN:
         result, small = shrink(data, size)
     if result == "smaller":
         data = small
-    elif result == "unreadable" and size != ICON:
+    elif result == "unreadable" and size not in ICONS:
         raise ValueError("the screenshot is too big or not readable")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"

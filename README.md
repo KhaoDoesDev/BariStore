@@ -10,15 +10,19 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 <a href="docs/shortcut.md">Shortcuts</a> ·
 <a href="docs/how-it-works.md">How it works</a></p>
 
-> [!NOTE]
-> BariStore runs in [a-Shell](https://apps.apple.com/app/id1473805438) or
-> [a-Shell mini](https://apps.apple.com/app/id1543537943). Coming from Open Minis or rootshell?
-> [About users on Minis & rootshell](docs/switching.md).
+<p align="center"><a href="https://buymeacoffee.com/barismd"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" height="34" alt="Buy me a coffee"></a>
+<a href="https://github.com/sponsors/barismd"><img src="https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" height="34" alt="Sponsor on GitHub"></a><br>
+<sub>BariStore is free. If it helps you, you can support it here.</sub></p>
 
 <p align="center">
-<img src="docs/screens/featured.jpg" width="200" alt="Featured">&nbsp;
-<img src="docs/screens/app.jpg" width="200" alt="An app">&nbsp;
-<img src="docs/screens/my-apps.jpg" width="200" alt="My Apps">
+<img src="docs/readme/featured.jpg" width="24%" alt="Apps from your sources">
+<img src="docs/readme/lc-apps.jpg" width="24%" alt="LiveContainer's apps with JIT, in one tap">
+<img src="docs/readme/lc-app.jpg" width="24%" alt="A JIT script and a Shortcut for each">
+<img src="docs/readme/scripts.jpg" width="24%" alt="Import StikDebug's scripts">
+<img src="docs/readme/app.jpg" width="24%" alt="Install, or send to LiveContainer">
+<img src="docs/readme/signer.jpg" width="24%" alt="An Apple ID or a certificate">
+<img src="docs/readme/my-apps.jpg" width="24%" alt="Refresh all in seconds">
+<img src="docs/readme/news.jpg" width="24%" alt="News from your sources">
 </p>
 
 ## Install
@@ -27,14 +31,20 @@ On an iPhone or iPad with iOS 27 or newer:
 
 1. Get [a-Shell](https://apps.apple.com/app/id1473805438) or
    [a-Shell mini](https://apps.apple.com/app/id1543537943), and
-   [LocalDevVPN](https://apps.apple.com/app/id6755608044), from the App Store.
-2. Paste this line into a-Shell:
+   [Clash](https://apps.apple.com/app/id6794257189), from the App Store.
+2. Make Clash a loopback VPN: on the [website](https://barismd.github.io/BariStore/#loopback), tap
+   **Add to Clash**, then **Add**, and connect Clash. Or in Clash, **Profiles › Modules › Add Module › Link**:
+   `https://barismd.github.io/BariStore/loopback.sgmodule`. LocalDevVPN, or another loopback VPN you already
+   have, works too.
+3. Paste this line into a-Shell:
 
    ```sh
    curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
    ```
 
-3. Type `baristore`. The store opens and guides you through the rest.
+4. Type `baristore`. The store opens and guides you through the rest.
+
+Coming from Open Minis or rootshell? [Switching to a-Shell](docs/switching.md).
 
 ## Use
 
@@ -43,6 +53,7 @@ On an iPhone or iPad with iOS 27 or newer:
 | `baristore` | Opens the store. |
 | `baristore refresh` | Refreshes all apps, without opening the store. |
 | `baristore openjit APP` | Opens an app with JIT (`APP`: its identifier, as My Apps shows it). |
+| `baristore openjit lc APP` | Opens an app inside LiveContainer with JIT (`APP`: its identifier, as My Apps › In LiveContainer shows it). |
 | `baristore update` | Updates BariStore. |
 | `baristore log` | Prints the log, to share when something goes wrong. |
 
@@ -55,18 +66,21 @@ you like) and Open an app with JIT.
 - **No computer, no second device:** pairing, signing and installing happen on the iPhone or iPad itself.
 - **All 3 app slots stay yours:** BariStore runs inside a-Shell or a-Shell mini.
 - **Refresh in seconds:** only the profiles are renewed, nothing is signed or sent again.
-- **JIT with one tap** for emulators and other JIT apps, inside LiveContainer too.
-- **Sources and updates:** app sources, any IPA from Files, one-tap updates, beta tracks per app.
+- **JIT with one tap** for emulators and other JIT apps, inside LiveContainer too: My Apps › In LiveContainer
+  lists LiveContainer's apps with their updates, and opens one with JIT at once.
+- **JIT scripts:** each app gets the script it needs, as StikDebug's; import your own .js in Options › JIT scripts.
+- **Sources, news and updates:** app sources and their news, any IPA from Files, Update all, beta tracks per app.
 - **Your App IDs, your icons:** reuse or type App IDs, one App ID for an app and its extensions (or drop them),
   Increased Memory Limit, any picture as an app's icon.
 - **LiveContainer:** send an app or an IPA straight into it; LiveContainer2 and LiveContainer3 run more apps at
   once.
 - **iPhone and iPad with one Apple ID:** export the certificate on one, import it on the other.
-- **Enterprise certificates:** sign with a .p12 and its profile instead of an Apple ID.
+- **Enterprise certificates:** sign with a .p12 and its profile, beside your Apple ID or instead of it: Install asks
+  which.
 - **Works with the other tools:** SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the
   certificate.
 - **In your language:** the store and the website speak English, Spanish, Portuguese, French, Turkish, Russian,
-  Arabic, Chinese and Japanese.
+  Arabic, Chinese (Simplified and Traditional) and Japanese.
 - **Help from the store:** report a problem or suggest something in Options › Help: it opens on GitHub, with the
   log if you want.
 

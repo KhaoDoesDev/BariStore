@@ -13,6 +13,7 @@ import http.client
 import json as _json
 import os
 import pkgutil
+import select
 import socket
 import ssl
 import struct
@@ -180,6 +181,19 @@ class Response:
             self._conn = None
 
 
+def _dropped(conn):
+    """Whether a kept connection is gone: an idle one has nothing to read
+    unless the server closed it, or its network did (Wi-Fi turned off: a
+    request on it waited out its whole timeout, as urllib3 checks before it
+    reuses one)."""
+    if conn.sock is None:
+        return True
+    try:
+        return bool(select.select([conn.sock], [], [], 0)[0])
+    except (OSError, ValueError):
+        return True
+
+
 def _proxy_for(scheme, host):
     if urllib.request.proxy_bypass(host):
         return None
@@ -221,7 +235,7 @@ class Client:
                 pool = self._idle.get(key, [])
                 while pool:
                     conn, since = pool.pop()
-                    if time.monotonic() - since < IDLE:
+                    if time.monotonic() - since < IDLE and not _dropped(conn):
                         conn.timeout = timeout
                         if conn.sock is not None:
                             conn.sock.settimeout(timeout)

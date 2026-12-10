@@ -3,6 +3,7 @@
     baristore                 open the store
     baristore refresh         refresh apps
     baristore openjit APP     open an app with JIT (its identifier)
+    baristore openjit lc APP  open an app inside LiveContainer with JIT
     baristore update          update BariStore
     baristore log             print the log
     baristore --version
@@ -26,7 +27,7 @@ import textwrap
 import threading
 import time
 
-from . import VERSION, ashell, held, state
+from . import VERSION, ashell, held, state, texts
 from .log import line as log
 
 UPDATED = 75        # main()'s answer when the store is to start again into a new build
@@ -35,6 +36,9 @@ USAGE = """baristore           open the store
 baristore refresh   refresh apps
 baristore openjit APP [script]
                     open an app with JIT
+baristore openjit lc APP [script]
+                    open an app inside
+                    LiveContainer with JIT
 baristore update    update BariStore
 baristore log       print the log
 baristore --version"""
@@ -67,7 +71,7 @@ CHECKLIST = [
     "",
     "1. Developer Mode: On",
     "   Settings › Privacy & Security",
-    "2. LocalDevVPN: Connect, on Wi-Fi",
+    "2. A loopback VPN: Connect, on Wi-Fi",
     "3. Local Network: Allow",
     "   (when a-Shell asks)",
     "4. Keep a-Shell open while",
@@ -231,7 +235,8 @@ def main(argv, restarted=False, kept=None):
         from . import app, doctor
         say(doctor.report(app.App(), False))
         return 0
-    if command not in (None, "refresh", "update", "openjit") or (command == "openjit" and len(argv) < 2):
+    if command not in (None, "refresh", "update", "openjit") or (command == "openjit" and len(argv) < 2) \
+            or (command == "openjit" and argv[1] == "lc" and len(argv) < 3):
         say(USAGE)
         return 0
     running = Running.load()
@@ -239,6 +244,8 @@ def main(argv, restarted=False, kept=None):
     if command == "refresh":
         return refresh_there(there) if there else refresh()
     if command == "openjit":
+        if argv[1] == "lc":
+            return open_jit_lc(argv[2], argv[3] if len(argv) > 3 else None, there)
         return open_jit(argv[1], argv[2] if len(argv) > 2 else None, there)
     if command == "update":
         if there:
@@ -263,19 +270,45 @@ def open_jit(name, script, there):
     from . import app as app_mod
     from .device import jit
     e = app_mod.installed_app(name)
+    failing = app_mod.ended("JIT for %s" % (e.name if e else name), False)
     if e is None:
-        say("Can't open %s with JIT: BariStore did not install it." % name)
+        say(texts.sentences(failing, "BariStore did not install it."))
         return 1
-    if script is not None and script not in jit.SCRIPTS:
+    if script is not None and not jit.known(script):
         say(USAGE)
         return 1
-    failing = "Can't open %s with JIT" % e.name
     if there:
         return follow_there(there, {"action": "jit", "bundle_id": e.bundle_id, "name": e.name, "script": script or ""},
                             failing)
+    return jit_here("JIT for %s" % e.name, lambda a: a.enable_jit(e.bundle_id, script), failing)
+
+
+def open_jit_lc(bundle_id, script, there):
+    """`baristore openjit lc APP [script]`: an app inside LiveContainer, by its
+    identifier, opened with JIT at once (no page, no LiveContainer screen)."""
+    from . import app as app_mod, lcapps
+    from .device import jit
+    known = next((a for a in (lcapps.saved() or {"apps": []})["apps"]
+                  if a["bundle_id"].lower() == bundle_id.lower()), None)
+    name = known["name"] if known else bundle_id
+    failing = app_mod.ended("JIT for %s" % name, False)
+    if script is not None and not jit.known(script):
+        say(USAGE)
+        return 1
+    if there:
+        return follow_there(there, {"action": "jit", "lc": True, "bundle_id": bundle_id, "name": name,
+                                    "script": script or ""}, failing)
+    return jit_here("JIT for %s" % name, lambda a: a.enable_jit_lc(bundle_id, script), failing)
+
+
+def jit_here(title, job, failing):
+    """JIT without a running store: a served app is served until it detaches
+    or quits before the command ends (a Shortcut's window keeps it)."""
+    from . import app as app_mod
+    from .device import jit
     held.start()
     store = app_mod.App()
-    store.spawn("JIT for %s" % e.name, None, lambda a: a.enable_jit(e.bundle_id, script))
+    store.spawn(title, None, job)
     code = follow_here(store, failing)
     for t in jit.serving():
         t.join()
@@ -302,17 +335,17 @@ def one_line(text):
 
 
 def ended(task, failing, asked=None):
-    """The answer of a task the command followed, in one plain line (a
-    Shortcut gets the command's output: owner, 1.2.4-alpha.1); whether it
-    went well."""
+    """The answer of a task the command followed, in one plain line in the
+    page's language (a Shortcut gets the command's output, and can show it
+    as a notification: owner, 1.2.4-alpha.1 and 1.4.0-alpha.1); whether it
+    went well. A failure says its title as it ended, then why."""
     error = task.get("error") or ""
     if asked:
-        say("%s: %s needs an answer on BariStore's page. Open BariStore and try there." % (failing, asked))
+        say(texts.sentences(failing, "%s needs an answer on BariStore's page. Open BariStore and try there." % texts.tr(asked)))
     elif error:
-        error = one_line(error)
-        say("%s: %s" % (failing, error[:1].lower() + error[1:]))
+        say(one_line(texts.sentences(task.get("title") or failing, error)))
     else:
-        say(one_line(task.get("step") or "Done."))
+        say(one_line(texts.tr(task.get("step") or "Done.")))
     return not error and not asked
 
 
@@ -337,10 +370,10 @@ def follow_there(r, request, failing):
     """A task of the running store: started there, its answer here; its page
     shows a question it asks."""
     if (r.ask("api/ping") or {}).get("busy"):
-        say("%s: BariStore is busy with another task." % failing)
+        say(texts.sentences(failing, "BariStore is busy with another task."))
         return 1
     if (r.ask("api/action", request, timeout=8) or {}).get("ok") is not True:
-        say("%s: BariStore did not answer." % failing)
+        say(texts.sentences(failing, "BariStore did not answer."))
         return 1
     lost, asked = 0, False
     while True:
@@ -349,7 +382,7 @@ def follow_there(r, request, failing):
         if snapshot is None:
             lost += 1
             if lost == 10:
-                say("%s: BariStore stopped answering." % failing)
+                say(texts.sentences(failing, "BariStore stopped answering."))
                 return 1
             continue
         lost = 0
@@ -370,12 +403,13 @@ def refresh():
     held.start()
     store = app.App()
     store.spawn("Refreshing all apps", None, lambda a: a.refresh_all())
-    return follow_here(store, "Can't refresh")
+    return follow_here(store, app.ended("Refreshing all apps", False))
 
 
 def refresh_there(r):
     """`baristore refresh` while a store runs: that store refreshes."""
-    return follow_there(r, {"action": "refresh_all"}, "Can't refresh")
+    from . import app
+    return follow_there(r, {"action": "refresh_all"}, app.ended("Refreshing all apps", False))
 
 
 def read_lines(lines):
@@ -414,8 +448,13 @@ def serve(saved, restarted, kept):
     running.save()
     threading.Thread(target=server.watch, daemon=True, name="watch").start()
     log("baristore %s %s on port %d" % (VERSION, "started again" if restarted else "starting", port))
-    if not restarted:
+    moved = restarted and saved is not None and saved.port != port
+    if moved:
+        # The page waits at the last build's address: it is sent to this one.
+        log("baristore: port %d was taken; the page moves to %d" % (saved.port, port))
+    if moved or not restarted:
         show_page(running.url())
+    if not restarted:
         say(style(GREEN, "▶") + " " + style(BOLD, "BariStore runs in this window."))
         say(style(DIM, "Type quit to close it, log for"))
         say(style(DIM, "its log."))
@@ -454,7 +493,7 @@ def serve(saved, restarted, kept):
     except KeyboardInterrupt:
         event = "quit"
     server.stop()
-    store._drop_session()
+    store._drop_session(wait=False)
     held.stop()
     if event == "updated":
         say(style(GREEN, "✓") + " BariStore updated; starting it.")

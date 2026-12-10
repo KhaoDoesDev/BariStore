@@ -63,6 +63,10 @@ class Icons(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(small)).size, (icons.ICON, icons.ICON))
         self.assertEqual(icons.shrink(png(Image.new("RGBA", (64, 64))), icons.ICON)[0], "fits")
         self.assertEqual(icons.shrink(b"not an image", icons.ICON)[0], "unreadable")
+        # Drawn big (an app's page), an icon is a 360 px PNG: 120 px enlarged was blurry.
+        result, big = icons.shrink(png(Image.new("RGBA", (512, 512), (20, 60, 200, 255))), icons.BIG)
+        self.assertEqual((result, icons.kind(big)), ("smaller", "image/png"))
+        self.assertEqual(Image.open(io.BytesIO(big)).size, (icons.BIG, icons.BIG))
 
     def test_apple_crushed_icons_are_read(self):
         img = Image.frombytes("RGBA", (180, 180), bytes(v for y in range(180) for x in range(180)

@@ -90,7 +90,7 @@ alabilmeli"):
   front; a stop is noticed and said (`held.py`).
   WebKit pauses the video when a-Shell leaves the front (owner, alpha.1): the
   page plays it again (a muted video needs no tap); when iOS closes the
-  Picture in Picture, the task sheet offers to show it again.
+  Picture in Picture, the task's square offers to show it again.
 - Installed with one line (owner, 2026-12-01):
   `curl -fsSL https://barismd.github.io/BariStore/install.sh | sh`
   (`docs/install.sh`, the website's). The code in `~/Documents/.baristore/app`
@@ -125,10 +125,30 @@ alabilmeli"):
   "Copy it instead" and "Paste it" when no share sheet opens.
 - README and website are a-Shell's (owner, 2026-12-01): "About users on
   Minis & rootshell" (docs/switching.md) replaces "About users on Open
-  Minis", under the hero's Install button and in README's note; the
+  Minis"; since 1.4.0-alpha.5 (owner: "Note(about users in minis &
+  rootshell)'deki kısmı kaldırıp donate butonu koyalım") Donate stands where
+  that note was, under the hero's Install button and at README's top, and
+  the switch is one line under Install and a question on the website; the
   screenshots are the a-Shell page's (Playwright on a running store with the
   real catalog, 390×844 at 2x; the picks and App IDs filled in, as GitHub's
-  API and Apple cannot be reached from where they were made).
+  API and Apple cannot be reached from where they were made; a neutral
+  account and certificate names, no real person's), shown as the device
+  shows them (owner, 1.4.0: "a-shell navigator, dynamic island ve ekran
+  kenarlıkları da ekle ... kötü veya kalitesiz durmayacak şekilde"): the
+  page at a-Shell's web view's size (390×738) under the status bar with the
+  Dynamic Island and a-Shell's navigator, the home indicator over its foot,
+  in the device's frame (a black bezel, a titanium rim, the side buttons;
+  the website draws that frame in CSS around `docs/screens/`). Since 1.4.0-alpha.4
+  (owner: "her özelliğe dikkat çekecek ... readmede mobilde ekranı
+  kaplamasınlar", "Önerilen uygulama ppsspp değil livecontainer"): the
+  recommended app in them is LiveContainer (its own source added), and
+  README shows eight pictures in `docs/readme/`, a feature's caption over
+  its screen on navy, four a row at 24% of the width (two short rows on a
+  phone, where 200 px each had filled the screen one under another).
+  The website shorter (owner, 1.4.0: "Kısa ve her şey göz önünde olsun
+  gereksiz ve birden fazla bahsedilen özellikleri vs kaldır"): What's new
+  three cards; What it does rows that open to say more ("tıklandığında
+  detayı açılan özellikler"); no question that another part answers.
   The website's Shortcuts (owner, 2026-12-01, after a drop-down menu that
   was "çok saçma": "bu kartlar kaydırılabilsin, yukarıdan da yan yana duran
   butonlardan seçilebilsin"): the four (Home Screen, Refresh all, Refresh by
@@ -138,25 +158,46 @@ alabilmeli"):
   part of docs/shortcut.md.
 - Texts short and plain (owner, 2026-12-01: "sadece ve mantıklı
   açıklamalar"): "a-Shell or a-Shell mini" with their links and
-  LocalDevVPN's in the same sentence, nothing about sizes or reading one
+  the loopback VPN's in the same sentence, nothing about sizes or reading one
   for the other; nothing said twice (README's switching note is only the
-  one at the top); README's Use points to docs/shortcut.md; What it does
+  one under Install); README's Use points to docs/shortcut.md; What it does
   says an enterprise certificate signs instead of an Apple ID (owner,
   2026-12-02), as setup offers it; the website too.
 - The website and README do not repeat what setup shows (owner, 2026-12-02:
   "Bu zaten içerideki aşamalarda yazıyor ne gerek var"): Install is get the
-  apps, paste the line, type `baristore`; Developer Mode, LocalDevVPN, Local
-  Network, pairing and sign-in are setup's. The website is plain, interactive
+  apps, paste the line, type `baristore`; Developer Mode, the loopback VPN,
+  Local Network, pairing and sign-in are setup's. The website is plain, interactive
   and whole (owner: "ai durmayan ama interaktif ... sade karmaşık olmayan"):
   a phone whose screens a tab or a swipe changes, four facts, the features as
   one list, the install steps, the Shortcuts cards, safety and questions;
   light and dark, phone to desktop; nothing missed, nothing drowned in text.
-- The page's Options › About › Shortcuts is the website's (owner,
+  Drawn as the store is (owner, 1.4.0-alpha.3: "bu uygulama tasarımına
+  uygun yeni özelliklere dikkat çekecek şekilde"): grey grouped lists, large
+  titles, the store's navy and colours, icons in coloured squares as Options
+  has them, round cards with no shadow and no blur; What's new (the newest
+  features, each with its screen) after the four facts, sideways cards on a
+  phone.
+- The page's Options › Shortcuts is the website's (owner,
   2026-12-02): buttons side by side above cards that scroll sideways.
-- Shortcuts that start at once wait for LocalDevVPN (owner, 2026-12-01):
-  Refresh all and Open an app with JIT are Connect LocalDevVPN, Wait 3
-  seconds, then Execute Command (docs/shortcut.md, the website, the page's
-  Options › Shortcuts); the Home Screen one keeps its optional 1 second.
+- Shortcuts that start at once wait for the loopback VPN (owner,
+  2026-12-01): Refresh all and Open an app with JIT are Connect the
+  loopback VPN (Clash's Start Clash), Wait 3 seconds, then Execute Command
+  (docs/shortcut.md, the website, the page's Options › Shortcuts); the Home
+  Screen one keeps its optional 1 second.
+- **A loopback VPN**, not LocalDevVPN (owner, 1.4.0-alpha.5: LocalDevVPN is
+  no longer in the App Store; Karing's loopback did not connect; "her
+  yerde" loopback VPN): any VPN that hands what is sent to 10.7.0.1 back to
+  the device will do (§ a-Shell). The website offers Clash (Clash - Rule
+  Based Proxy, App Store id6794257189, open source; owner: "en güzel arayüz
+  onda", not Clash Mi) with `docs/loopback.sgmodule` (`[IP Rewrite]
+  10.7.0.1 = reflect`, its route in `tun-included-routes`) added in one tap
+  (`clash://install-module?url=`); setup's VPN step (No loopback VPN? Set
+  one up) and Options › Loopback VPN (under Install options; owner, 1.4.0)
+  show the same. That LocalDevVPN, or another loopback VPN the user
+  already has, works too is one sentence there, on the website and in
+  README; no other app is named (owner, 1.4.0: "uzun bir açıklama yapmak
+  yerine ... onların da çalışacağını söylememiz yeterli").
+  Untested on device: Clash, Karing, any VPN but LocalDevVPN.
 - The pairing code is made when the device sends pair-setup M1 and shown in
   Picture in Picture (a-Shell cannot post notifications) and on the page.
 - The Pairing Lab did its job and was removed (owner, 2026-11-30); it is in
@@ -218,17 +259,99 @@ alabilmeli"):
   2) is logged, not run: no app is known to send one. A script per app in My
   Apps; `baristore openjit APP [script]` for Shortcuts, which starts the app
   at once (no page, no Picture in Picture).
-- My Apps' row is the name, the version and the time left in short ("6 days
-  left", one line; days rounded, so a fresh 7-day app says 7); the rest is in
-  its •••, with the expiry's date, hour and the days and hours left, and JIT
-  as a button by the name at its top (its script stays below) (owner,
-  2026-12-02: "No extensions" there, and the time left wrapping, were too
-  much). Updates shows the new version, then the one installed ("Now …"):
-  "old → new" in one line was cut before the new one.
-- A tab's view comes in once, from the side of the tab it comes from, its
-  parts one after another; a redraw (a toggle in Options) does not play it
-  again (owner, 1.3.1: the screen jumped up and down).
-- The page and its sheets are drawn by changing only what differs
+- **Options › JIT scripts** (owner, 1.4.0-alpha.3: "mümkün ise .js import
+  edilebilsin stikdebugdki gibi"): a .js imported there (512 KB at most,
+  kept by name in `jit-scripts/`, `js:NAME` as a script's id) runs as
+  StikDebug's RunJSView runs it (read 2026-12-09): JavaScriptCore's C API
+  through ctypes (iOS's own framework; libjavascriptcoregtk on Linux for the
+  tests), the same functions (`get_pid`, `send_command` answering the
+  debugger's reply, `prepare_memory_region` "OK", `hasTXM`, `resume_app`,
+  `log`), the script attaching by itself. A resume waits for the app as
+  long as it runs, any other command 30 s; once the app quits a script that
+  goes on is stopped (JavaScriptCore's time limit) and an app left attached
+  is let go (`device/jsjit.py`). Where JavaScriptCore cannot call back into
+  Python, universal.js serves instead (logged). Chosen for any app, in its
+  JIT script, beside the built-in four; deleted, its apps go back to
+  Automatic. The page checks a file is JavaScript before it sends it.
+- **My Apps › In LiveContainer** (owner, 1.4.0-alpha.3: LiveContainer's
+  apps, their versions and updates; JIT in one tap without going through
+  LiveContainer's "waiting for JIT"; a script per app; `baristore openjit lc
+  bundleid` in Shortcuts; its shared apps only if reading them is proven,
+  else said in small type): `lcapps.py` reads LiveContainer's own Documents
+  through house_arrest as LiveContainer lists them (LiveContainer's
+  LCAppInfo.m and its SwiftUI app list, read 2026-12-09): each
+  `Applications/*.app`, its Info.plist and LCAppInfo.plist (the identifier
+  LiveContainer shows, `LCOrignalBundleIdentifier` when it changed it), its
+  icon (owner, 1.4.0-alpha.5: it looked poor; LCAppIconLight.png is
+  IconServices' Home Screen picture, 60 pt masked): a source's for the same
+  identifier, else the app's own widest icon file (`bundle.icon_files`),
+  else LiveContainer's; hidden and locked apps left out (Face ID
+  guards them there). The apps it shares with LiveContainer2 and 3 are in
+  its app group, which house_arrest does not open: not shown, and the page
+  says so under the list. Kept as last read (`lc-apps.json`, `lc-icons/`),
+  read again each time the page opens; an update is the newest stable
+  version a source offers for the identifier, sent through LiveContainer's
+  own install (Install to LiveContainer). JIT: LiveContainer launched under
+  the debugger with `-selected FOLDER` (LiveContainerMain reads `selected`
+  from NSUserDefaults, whose argument domain comes first), served with the
+  app's script: the user's (`lc:` and its identifier in `jit_scripts`), else
+  the one LiveContainer keeps for it (`jitLaunchScriptJs`, run as an
+  imported script, on TXM), else universal. An app never run there has no
+  data container, and LiveContainer's launch then fails with "Container not
+  found" (owner, alpha.5: ARMSX2 installed and opened with JIT at once):
+  `lcapps.give_container` makes one first as LiveContainer's runApp does
+  (`Data/Application/<UUID>/LCContainerInfo.plist`, `LCContainers` and
+  `LCDataUUID` in its LCAppInfo.plist). Open opens it without JIT
+  (`livecontainer://livecontainer-launch?bundle-name=`).
+- My Apps (owner, 1.4.0-alpha.5): its apps' card begins with a thin
+  Refresh all row and ends with a thin In LiveContainer row (LiveContainer's
+  icon, the number of updates), App IDs a card of its own; the foot says
+  only "Touch and hold an app for more." In LiveContainer's foot says only
+  that shared and locked apps are not shown.
+- My Apps' row is the icon in its ring, the name, the version and the time
+  left in short ("6 days left", one line; days rounded, so a fresh 7-day app
+  says 7) (owner, 2026-12-02: "No extensions" there, and the time left
+  wrapping, were too much). The ring has the icon's own shape, a little
+  outside it, and empties clockwise from the top (owner, 1.4.0: "yuvarlak
+  yapmayıp default ios uygulama ikonu kenarları ölçüsünde biraz dıştan";
+  `ringIcon`): a free team's apps on 7 days, a paid team's and a
+  certificate's on a year. A tap opens the app's page (the expiry's date,
+  hour, days and hours left, JIT and its script, what signed it); a long
+  press lifts the row with its menu. Updates shows the new version, then the
+  one installed ("Now …"): "old → new" in one line was cut before the new
+  one; Update all when there are more than one (1.4.0).
+- A tab's view comes in once, rising a little as it fades in; a page opened
+  from it slides in from the side and back, as iOS's navigation does, and
+  each tab keeps its own pages; a redraw (a toggle in Options) plays nothing
+  again (owner, 1.3.1: the screen jumped up and down). The web view's own
+  swipe from the edge goes back too, one page at a time down to the tab's
+  home and no further, a swipe the other way opens nothing left, and a tab
+  tapped (the sidebar's too) opens at its home (owner, 1.4.0-alpha.2 and
+  alpha.3: it flickered, showed two tabs over each other, left a white page
+  at a tab's root, opened a page closed before, and an iPad's tab kept its
+  page): the open tab's pages are the history's entries (0 its home, k its
+  k-th page, the screenshot viewer one more), with one guard entry before 0
+  that a-Shell's own edge pan needs (it begins only where the web view
+  cannot go back, and hides the page). Swiped to, the guard pushes 0 again
+  from the home as it is drawn, so its picture is the home; entries ahead
+  of a page swiped back from are visited and left at once
+  (`settle`), so WebKit's picture of them is the page itself. A swipe
+  shows the page as it is (the swipe was the motion), its scroll as it
+  was. An iPad's page swipes on its own, its sidebar staying (`paneSwipe`;
+  owner, alpha.3: the sidebar moved with it): `touch-action: pan-y` keeps
+  WebKit's swipe off the page, and the page under it is drawn beside; the
+  swipe from the screen's edge is WebKit's and cannot be held. The pane's
+  own edge, beside the sidebar, starts it at once as iPadOS's split views
+  do (`#edge`, 22 px under the bar; owner, 1.4.0: a swipe from there did
+  nothing on the device). A page's bar (‹ and the page it goes back to, its
+  title once scrolled) is drawn over the page, not in it (`#bar`): in the
+  page, WebKit stopped painting it once the page had slid in, though it
+  could still be tapped (owner, alpha.1). Lists that grow (My Apps, a
+  source's apps, Featured's, search, news, Updates, App IDs, Reuse, an
+  app's versions) show 30 rows, then 30 more as they are scrolled
+  (`batched`; owner, alpha.2: "kaydırdıkça yüklenilsin"); pictures load as
+  they come near.
+- The page and what shows over it are drawn by changing only what differs
   (`morph`; owner, 1.3.4-alpha.3: a tap on an option, even on the install
   sheet, brought every icon back with its spinner and fade, as innerHTML
   made every node again on every redraw: a tap, a toggle, a poll that
@@ -237,23 +360,26 @@ alabilmeli"):
   and a switch or a choice moves with its transition (they were made anew:
   no animation was seen). A picture shown once is drawn shown; one that
   failed is not asked for again for two minutes.
-- The tab bar's lens can be held and slid to another tab; sheets slide out
-  as they slid in (owner, alpha.2). The lens only translates, on a layer of
-  its own; its look grows on a layer inside it (a scale on it scaled its
-  slide: it overran the bar's right end, alpha.3), measured once per slide.
-  Each frame it closes on the finger by a part of the way, its look
-  stretching with its speed, and lands with a squash; a redraw while it is
-  slid leaves it alone (owner, 1.3.4-alpha.3: it still stuttered; a poll's
-  redraw put it back under its tab for a frame).
+- The tab bar floats (owner, 1.4.0: "Tek isteğim 1'in altındaki bar'ın
+  yüzen olması"), on a tab's home only: a page opened from it sinks it
+  away, and it rises back at the return (owner, alpha.2 and alpha.3); its
+  labels fit the lens (10 px). 900 px wide and more (an iPad) a sidebar
+  takes its place, with no search of its own (Featured has it; owner,
+  alpha.3).
+  Its lens can be held and slid to another tab (owner, alpha.2). The lens
+  only translates (a scale on it scaled its slide: it overran the bar's right
+  end, alpha.3), measured once per slide; each frame it closes on the finger
+  by a part of the way; a redraw while it is slid leaves it alone (owner,
+  1.3.4-alpha.3: it still stuttered; a poll's redraw put it back under its
+  tab for a frame).
 - Every press is felt (owner, 1.3.4-alpha.3: toggles, presses and zooms
   were not felt): what can be tapped sinks while held and springs back with
   a bounce, a quick tap too (`.press`, kept at least 120 ms); a switch's
-  knob springs across, a choice's dot pops, a sheet rises from the bottom
-  edge over a dim that fades on its own, and glides to a new height when
-  its content changes; a toast pops in and out. Reduce Motion makes all of
-  it instant. A sheet's own pages keep its height (owner, 1.3.5-alpha.1: a
-  source of one app was very slow, Team Picks was not: the blurred sheet
-  glided 808→291→808 px at every step between Sources and a short source).
+  knob springs across, a choice's dot pops; an alert and the task's square
+  pop in over a dim and fade out; a toast drops in and out. Where WebKit
+  gives its switch a tap the device feels (iOS 18), a hidden switch is
+  toggled for a tab slid to, a long press, Refresh (`haptic`; untested on
+  device). Reduce Motion makes all of it instant.
 - Pairing and Install to LiveContainer, which wait for another app, have
   Cancel (owner, alpha.3: Pair again tapped by mistake could not be left).
 - LiveContainer2 and LiveContainer3 are in the store (owner, alpha.4:
@@ -265,8 +391,16 @@ alabilmeli"):
   Mach-O UUID, the grey icon, PrimaryLiveContainerTeamId, no PlugIns, SideStore
   frameworks or intents), with the installed LiveContainer's app group;
   `Options.copy` keeps it for updates and refreshes.
-- An enterprise certificate (.p12 + .mobileprovision) can sign instead of an
-  Apple ID (owner, 2026-12-01), `enterprise.py`. Apps keep BariStore's
+- Enterprise certificates (.p12 + .mobileprovision) sign instead of an Apple
+  ID (owner, 2026-12-01), or beside it, several of them (owner, 1.4.0, issue
+  41), `enterprise.py`: each in `enterprise/<serial>/` (1.3.x's one is moved
+  there). With more than one way to sign, Install asks every time: the Apple
+  ID on top (its App IDs left, how many reusable, its apps on the device),
+  then each certificate (its team, until when, its apps); one tapped
+  installs. An installed app is updated and refreshed with what signed it
+  (`App.signer_of`: its certificate while BariStore has it, else the Apple
+  ID; one job per signer, `App.jobs`), a refresh of both says each part.
+  Use main profile is the Apple ID's. Apps keep BariStore's
   identifiers (under its prefix for a `TEAM.prefix.*` profile); a profile
   for one App ID signs every app with that App ID's application-identifier,
   each under its own identifier, as Feather and zsign do (1.3.3-alpha.1;
@@ -275,22 +409,61 @@ alabilmeli"):
   Feather keeps them (1.3.2 and alpha.1 removed them on an assumption; owner
   asked if that was certain, 1.3.3). An app signed by another team is installed anew beside its old
   copy (iOS refuses an upgrade whose application-identifier changes).
-- The page looks like iOS 26 (Liquid Glass) but stays light: blur only on
-  what floats (tab bar, sheets, toast); OLED black option. Cards and tiles
-  have a hairline, no blurred shadow: WebKit painted it again at every
-  frame of a view's entrance (1.3.6, published again). The logo is
-  `logo.png` (rendered from `logo.svg`, which stays as its source).
-  glisse (0kzh/glisse, owner, 1.3.4-alpha.2: "mantıklıysa yap") is React,
-  and its refraction is Chromium's alone (an SVG filter in backdrop-filter);
-  in WebKit it draws blur and a lit rim, and a moving filtered lens costs a
-  frame's time. So its look is borrowed, not the library: the lit rim on
-  what floats, a highlight on the lens; with what it lacked (owner: "eksik
-  animasyonlar geçişler"): a sheet's own pages (Sources › a source › an app,
-  Reuse an App ID) slide in from the side and back, a choice fills, a
-  switch's knob stretches while held, and every press shows (above).
+- The page (1.4.0, made anew; owner: plain, light, not AI-looking, familiar
+  to a new user, icons, less clutter, an iPad layout, pages instead of
+  sheets; of five designs they chose "iOS Klasik") is drawn as iOS draws its
+  own apps: grouped lists on grey, large titles, the floating tab bar
+  (Featured, My Apps, Options), pages that slide in, alerts in the
+  middle, a task as a square with the app's icon in a ring (a task with no
+  app, as signing in, a glyph in its ring, as "Reconnecting…" and an IPA
+  added have, in the text's colour, no tile: owner, alpha.3; the ring turns
+  on at each redraw, one node, one animation: it jumped back at sign-in;
+  the percent only in the ring; its
+  title says how it ended: "Aidoku installed", "Couldn't install Aidoku",
+  `app.ENDS`; owner, alpha.2), Hide leaving a pill above the tab bar,
+  setup one full screen a step. Featured's large title keeps one row with
+  Search, News, Add IPA and Sources beside it, and is made smaller where a
+  language's does not fit (`fitText`; owner, alpha.2: "her dilde sığsın,
+  sığmadığında da yazıyı küçültelim"). An app's icon on its page and in
+  the task's square is a 360 px picture (`icons.BIG`; 120 px looked
+  blurred there, owner, alpha.2). BariStore's navy
+  (#15337F), very round corners, dark mode as the system's, OLED black
+  option. An app's page: its icon (140 pt) beside its name, a wide navy
+  Install with a download glyph under them, and under it, small, Install
+  to LiveContainer with LiveContainer's own icon (owner, alpha.3, after a
+  picture: the two buttons side by side were out of proportion), ending
+  where the icon ends (owner, 1.4.0: it was under the icon's bottom; the
+  developer and the version installed share a line), whole on one line in
+  every language, its font smaller where it does not fit (`fitText`); on
+  an iPad the icon and its column centred together, Install as wide as the
+  column (it sat at the column's start under a centred name); a chip's
+  words centred by their capitals (`text-box`; owner, 1.4.0); the
+  version, options and App ID in Advanced (closed; the newest stable
+  version, a track's when none is). Its screenshots open in a viewer that
+  fits each to the screen and scrolls only sideways (it opened too big and
+  moved up and down, alpha.3); back closes it. Options' Apple ID shows the
+  account's name large, its email under it (owner, alpha.3), and under it
+  Support BariStore (owner, 1.4.0-alpha.5; its words since 1.4.0: free, no
+  ads, no tracking, support helps its development continue): Buy me a coffee
+  (buymeacoffee.com/barismd) and GitHub Sponsors (github.com/sponsors/barismd),
+  as README's and the website's Donate are (README's switching note gone for
+  it; `.github/FUNDING.yml` for GitHub's Sponsor button). The second
+  factor's code is six boxes in two groups of three, as iOS asks for one
+  (one field under them, `one-time-code`, so iOS offers the code it got).
+  While the keyboard is up the floating tab bar and the task's pill hide
+  (`typing`), and the page is nudged back when it goes. Setup's steps
+  and its other pages are as wide (owner, alpha.3: on an iPad some were
+  wider), its language a centred button. No blur anywhere (a backdrop
+  filter is drawn again at every frame); cards and tiles have a hairline,
+  no blurred shadow (WebKit painted it again at every frame of a view's
+  entrance: 1.3.6, published again). The logo is `logo.png`, 512 px
+  (owner, alpha.3: the old one looked poor on GitHub), rendered from
+  `logo.svg`, which stays as its source; `icon.png` is it full-bleed, for
+  the Home Screen Shortcut's icon (Options › Shortcuts and the website
+  offer it to be saved: owner, alpha.3).
 - **Use main profile** (owner, 2026-12-04, issues 26, 27, 28: "Keep App
-  Extensions (Use Main Profile)", on by default, in Options and on the
-  install sheet, with reused App IDs too): SideStore's PRs 1012 and 1013 and
+  Extensions (Use Main Profile)", on by default, in Options and in an app's
+  Advanced, with reused App IDs too): SideStore's PRs 1012 and 1013 and
   AltSign (2025-06) read; LiveContainer's own guide installs
   LiveContainer+SideStore so. Only the app's App ID and profile are asked
   for; each extension keeps its identifier under the app's (the reused or
@@ -304,9 +477,9 @@ alabilmeli"):
   many more), without extensions, or Cancel (no page: Cancel); the next try
   keeps the refused one's App ID and identifiers. Not for an enterprise
   certificate, whose one profile signs every bundle already.
-- The install sheet's App ID (owner, 1.3.4-alpha.2: a Reuse row for each App
+- The App ID, in an app's Advanced (owner, 1.3.4-alpha.2: a Reuse row for each App
   ID took too much room): its own or a new App ID, Replace, one **Reuse an
-  App ID ›** row (the one picked shows in it), Custom App ID. Its list names
+  App ID ›** row (the one picked shows in it), Custom App ID. Its page names
   the App IDs of apps not on this device, each with what it is under (as My
   Apps tags it: "under …", "extension"), its identifier, and until when on
   the right. New App ID is what `install.fresh_identifier` takes (its own
@@ -331,24 +504,29 @@ alabilmeli"):
   page's texts in `baristore/lang/<code>.json`, keyed by the English text:
   `t()`, `plural()` (each language's plural forms) and `tr()` for what the
   store says (the whole text, else a key with {0}…, else sentence by
-  sentence; what has no key, as a technical cause, stays English). The
+  sentence; what has no key, as a technical cause, stays English); a
+  command's answer (`refresh`, `openjit`, a Shortcut's notification) with
+  the same catalogs (`texts.py`; owner, 1.4.0-alpha.2). The
   device's language (CoreFoundation's list, `ashell.languages()`, then the
   web view's) unless one is chosen on setup's first page or in Options
   (`language`). The website's in `docs/lang/<code>.json` (`data-t`,
   `data-ta`), chosen in its menu or the browser's. Each language uses iOS's
   own words (TR aygıt, eşle, Kestirmeler, araç takımı; RU «Быстрые
   команды»; JA App, デバイス; ZH App, 拷贝, 还原); names (BariStore, a-Shell,
-  LocalDevVPN, LiveContainer, App ID, the JIT scripts, a source's tracks as
+  Clash, "loopback VPN", LiveContainer, App ID, the JIT scripts, a source's tracks as
   it names them, "Nightly" too: owner, 1.3.4-alpha.2, "gecelik"), commands
   and what other apps show in English (Execute Command, Open the app,
-  Connect LocalDevVPN, the old builds' Switch to a-Shell) stay English.
+  Start Clash, Buy me a coffee, GitHub Sponsors, the old builds' Switch to a-Shell) stay English.
   Arabic right to left; a tag or an identifier there takes its own
   direction, and chevrons point the other way. Anisette: Automatic or Manual.
   What goes to the device or into BariStore is "Sending", never "Uploading"
   (owner, 2026-12-05: nothing goes to a server). `tests/test_lang.py` checks every catalog against the page and
   the website. Pull request 24 (a contributor's languages for the page) was
   compared text by text: its better wording is in; its loading (a list from
-  the server, an en.json) and words iOS does not use were left.
+  the server, an en.json) and words iOS does not use were left. Traditional
+  Chinese (`zh-Hant`, issue 42; 1.4.0) is made from the Simplified catalog:
+  Taiwan's iOS words first (裝置, 設定, 憑證, 捷徑, 子母畫面, 描述檔, 區域網路),
+  then ICU's Hans-Hant for the rest; zh-TW, zh-HK, zh-MO and zh-Hant take it.
 - **Options › Help** (owner, 2026-12-04): Report a problem, Request or
   suggestion, Log. A report opens a new GitHub issue in the browser, for the
   user to check and submit (`doctor.issue`: titled "[Bug]" or "[Feature
@@ -357,6 +535,11 @@ alabilmeli"):
   and the device's name taken out; the log's oldest lines left out to fit
   GitHub's link, and the whole report copied then). Send logs is a toggle, on
   at first; off, sending offers to turn it on and goes on without it too.
+  Photos (owner, 1.4.0-alpha.5): up to four, shown small; a link cannot
+  carry them, so the page copies them as one PNG (side by side when more
+  than one) and the issue's text says where to paste it; the report is then
+  not copied too (the clipboard holds one thing). Where the page cannot
+  copy a picture, it says to add them with GitHub's own button.
 - **Sources** (owner, 2026-12-04): a source is tapped to see its own apps.
   ARMSX2, Nuvio, Nuvio Enhanced and Stremio joined the defaults (the
   addresses their READMEs and site give; Stremio's own source is for AltStore
@@ -366,10 +549,30 @@ alabilmeli"):
   or of a GitHub owner and repository, GitHub's raw, blob and refs/heads
   forms), one AltSource `identifier` is one source (a second address is kept
   in its `also`), a default joins only when the list has it under no
-  address, and adding one the list has says so. A source's apps come 30 at
+  address, and adding one the list has says so. A source's row swiped left
+  shows a red Delete, as iOS's lists do; swiped all the way, it asks first
+  (owner, 1.4.0-alpha.5: a source could only be removed at the end of its
+  apps). The row follows the finger from where the swipe began, Delete
+  riding its trailing edge, and a row held is lit, not faded (owner, 1.4.0:
+  the swipe was not smooth; a press's fade showed the red through it). A source's apps come 30 at
   a time as it is scrolled, as Featured's (1.3.5-alpha.1, a user: a big
   source lagged and crashed the store; 795 rows drawn at once took 1.26 s
   and 300 ms a frame).
+- **News** (owner, 1.4.0: as SideStore's and AltStore's News; BariStore
+  posts none of its own): what the user's sources post (an AltSource's
+  `news`: title, caption, date, tintColor, imageURL, url, appID), newest
+  first, ten a source (`store.parse_news`), kept beside the catalog
+  (`news.json`; a source that does not answer keeps its own). News is a
+  page of Featured, its newspaper button at the top beside Search (owner,
+  1.4.0-alpha.2: off the tab bar); the button's dot says there is news not
+  seen yet. A story opens a page of its own (owner, alpha.3: some opened
+  their app's page, some a link that had nothing to do with them, some a
+  dead one): its picture, its whole caption, its source and date, its app
+  if a source has it, and Open in Safari for its link (http or https with
+  a host). News › its sources: a switch for each source's news
+  (`news_off` in settings.json), the source and its apps kept (owner: "ipa
+  kaynağından bağımsız olarak kaynak silinmeden"); sources are added and
+  removed in Featured.
 
 ## From rootshell's 1.2.x (ported) and what stayed rootshell's
 
@@ -384,8 +587,9 @@ Shortcuts (`baristore`, `baristore refresh`, here a-Shell's Execute Command);
 `baristore refresh` in the terminal or in the running store; why iOS stopped
 the store, said once on the page, in the log and in a task that failed
 meanwhile; Local Network asked before the first pairing; Wi-Fi checked at
-every connection (1.2.0 kept the start's answer); no knocking on every port on
-mobile data or with LocalDevVPN off (1.2.0/1.2.1); certificate export/import
+every pairing and every task with the device (1.2.0 kept the start's
+answer; JIT goes in Airplane Mode too since 1.4.0-alpha.2, § a-Shell); no knocking on every port on mobile data
+or with LocalDevVPN off (1.2.0/1.2.1); certificate export/import
 (.p12) and the certificate list; LiveContainer's certificate, its sources and
 Install to LiveContainer (from a source, and of an added IPA); custom App IDs
 and reusing one; app icons the user picks; Increased Memory Limit; beta tracks
@@ -496,11 +700,41 @@ successful try; pairing without it is untested.
   device must tap. That reflection makes a TCP connect to 10.7.0.1:P from our
   own port P (or two of ours, each on the other's port) connect to itself: a
   knock only counts the device's answer to the handshake (1.3.3-alpha.1).
+  Other VPNs loop back too, with a rule for 10.7.0.1 (1.4.0-alpha.5, their
+  sources read 2026-12-10): Clash, Surge, Loon, Shadowrocket and Quantumult
+  X with an IP rewrite `reflect` (every packet, as LocalDevVPN), sing-box
+  and mihomo's `loopback-address` (Karing, Clash Mi) TCP alone (sing-tun's
+  TCPForwarder swaps a TCP packet's addresses and lets the rest go on). So
+  `session.looped` asks a datagram and a TCP connection at once (UDP alone
+  said "not connected" behind Karing), and any utun or ipsec interface with
+  an address is a VPN's tunnel (a proxy's 198.18.0.1 or 172.19.0.1; a 10.7
+  one first, `netinfo._is_vpn`).
 - iOS gives RemotePairing the first free dynamic port at boot (usually 49152;
   a restart gives it back) and answers only a few hundred connections to
   closed ports a second: the search (`session._sweep`) opens connections
   without waiting for each, at most 250 a second, and tries the silent ones
   again slower.
+- Off Wi-Fi a task with the device says "Not on Wi-Fi" at once
+  (`session.NO_WIFI`), a Shortcut's answer too (owner, 1.4.0-alpha.2:
+  1.4.0-alpha.1 tried a paired device on mobile data for issues 34 and 39,
+  and the owner had it taken out; StikDebug and the JIT guides say "Wi-Fi
+  or Airplane Mode": the device's lockdown takes no new connection when
+  mobile data is its only network). JIT alone goes in Airplane Mode too: no
+  Wi-Fi address and no mobile data (`netinfo.cellular_up`), only the port
+  saved and 49152 (mDNSResponder's question goes to the Wi-Fi address, and
+  the ports are not searched), a refusal there saying to join Wi-Fi
+  (`session.OFF_WIFI`). Pairing needs Wi-Fi. Untested on device: JIT in
+  Airplane Mode; whether an app served on a TXM device keeps its JIT when
+  mobile data comes on after (without TXM the debugger has let go by then).
+- WebKit (a-Shell's web view) paints the page in tiles; back in front, or
+  short of memory, it left some unpainted: black above, the page under a
+  task drawn below (the owner's screenshot and recording on 1.3.6). The page
+  draws nothing with a backdrop filter or a blurred shadow, moves one layer
+  at a time, and, coming back in front, changes the root's colour for two
+  frames, too little to see, so all of it is painted again (`repaint`; a
+  transform on the root made the page black itself), then scrolls one
+  pixel and back, at once and 0.7 s later (`nudge`: on alpha.4 the black,
+  rare, went when the owner scrolled). Untested on device.
 
 ## Layout
 
@@ -509,17 +743,21 @@ successful try; pairing without it is untested.
 into a new build), `main.py` (the commands, the window), `app.py` (the store's
 state and tasks), `web.py` (the page's server, shares), `page.html` (the page,
 its Picture in Picture), `ashell.py` (a-Shell's commands), `held.py` (iOS
-stopping a-Shell), `awake.py` (silent audio while JIT is served), `update.py`, `store.py`, `install.py`, `icons.py`,
-`doctor.py`, `state.py`, `log.py`, `http.py`, `der.py`, `crypto.py`, `srp.py`;
-`apple/` (anisette, GrandSlam, developer portal); `sign/` (code signature,
-bundles, zip, PKCS#12); `device/` (RemotePairing, TLS-PSK, TCP, RemoteXPC,
-session, services, JIT); `pairing/` (the pairable host, its ways, the Pair
-flow); `switch.py` (a switch file from Open Minis or rootshell); `png.py`
-(PNGs without Pillow, for a-Shell mini); `lang/` (the page's languages);
-`certs/`, `logo.svg`. `tests/` (Linux), `tests/peers/` (the Rust peers). `docs/`: the
-website (`index.html`, `logo.png`, `screens/`, `lang/` its languages,
-`install.sh` the install line's script) and the guides. `.github/workflows/release.yml`: tests, then
-the release.
+stopping a-Shell), `awake.py` (silent audio while JIT is served), `update.py`,
+`store.py`, `install.py`, `icons.py`, `lcapps.py` (LiveContainer's apps), `doctor.py`, `texts.py` (command answers
+in the page's language), `state.py`, `log.py`, `http.py`, `der.py`,
+`crypto.py`, `srp.py`; `apple/` (anisette, GrandSlam, developer portal);
+`sign/` (code signature, bundles, zip, PKCS#12); `device/` (RemotePairing,
+TLS-PSK, TCP, RemoteXPC, session, services, JIT, imported JIT scripts); `pairing/` (the pairable
+host, its ways, the Pair flow); `switch.py` (a switch file from Open Minis or
+rootshell); `png.py` (PNGs without Pillow, for a-Shell mini); `lang/` (the
+page's languages); `certs/`, `logo.svg`, `logo.png`, `icon.png`. `tests/` (Linux),
+`tests/peers/` (the Rust peers). `docs/`: the website (`index.html`, `logo.png`,
+`icon.png`, `screens/`, `readme/` (README's pictures),
+`lang/` its languages, `install.sh` the install line's script,
+`loopback.sgmodule` Clash's loopback module) and the guides.
+`.github/workflows/release.yml`: tests, then the release; `.github/FUNDING.yml`
+GitHub's Sponsor button.
 
 ## Rules
 
@@ -534,7 +772,7 @@ the release.
   made> SWITCH_PASSWORD=<its password>` opens and checks a real switch file
   (test_switch.py): make one with their store natively (`cargo build`,
   `HOME=<a home> target/debug/baristore`, then the page's Switch to a-Shell or
-  `/api/action` `switch_export`). Check the page (every sheet, the Picture
+  `/api/action` `switch_export`). Check the page (every page, the Picture
   in Picture faces, Reconnecting…) in Chromium after changing it, and its
   motion in WebKit too, which Chromium does not show (1.3.6: shadows
   painted at every frame): `apt-get install webkit2gtk-driver xvfb`, then
@@ -548,6 +786,247 @@ the release.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.4.0 (1.4.0-alpha.1 to alpha.5 on the test branch) was released to main
+by the owner (2026-12-10: "Bittiğinde 1.4.0 main'e pushla yeni branch
+açmadan"; "Pushlarken düzelt"), with the changes below after alpha.5, each
+untested on device:
+
+- The donate words (no "spare time", no "sponsorship"; its support helps
+  its development continue), Options › Loopback VPN under Install options,
+  the shorter website (above), Options › Shortcuts named so in
+  docs/shortcut.md and the website.
+- An iPad's Install, the head of an app's page on a phone, the chip's
+  words (above). Checked in Chromium at 375, 390 and 1180 px in all ten
+  languages (Install to LiveContainer at 11 px in Russian and Japanese on
+  a 375 px phone) and in WebKit.
+- The iPad's swipe from the pane's edge (above): checked in Chromium with
+  touches (from the edge and from the page; the sidebar stays; the bar's
+  back still tapped over the strip). Why a swipe on the page did nothing on
+  the owner's iPad is not known; the strip is the device's to prove.
+- The source rows' swipe (above): checked in Chromium (no jump at the
+  start, Delete from its start, ten languages' Delete within 88 px) and in
+  WebKit.
+- The loopback words (above); the screenshots framed as the device shows
+  them (above), README's at 900×1560.
+
+1.4.0-alpha.5 on the test branch (2026-12-10; the owner's notes on
+alpha.4 on their device, and their requests), each from its cause,
+untested on device:
+
+- LocalDevVPN is no longer in the App Store, and Karing's loopback did not
+  connect: any loopback VPN now (above, § a-Shell), "loopback VPN" in the
+  page, its messages, the guides, the website and README, in every
+  language; Clash with BariStore's module on the website, in setup and in
+  Options. Checked: the TCP echo against a local listener, a Clash tunnel's
+  198.18.0.1 found as a VPN (tests/test_device.py, test_pairing.py).
+  Clash's module and Karing are the device's.
+- The certificates could not be seen off Wi-Fi: the list Apple gave last
+  is kept (`certificates.json`, forgotten at sign-out) and shown at once,
+  "As Apple listed them on …", while Apple is asked again. A kept
+  connection the network dropped is no longer taken again (`http._dropped`,
+  as urllib3 does): a request on it waited out its whole timeout.
+- My Apps' layout and feet (above).
+- In LiveContainer's icons and an app's first launch with JIT (above).
+  Checked with LiveContainer's folders as house_arrest shows them (a fake
+  AFC): the widest icon, a CgBI one's size, the container made once.
+- The black page after the background (above, `nudge`); the keyboard: the
+  tab bar and the pill rode on it (above, `typing`). Checked in Chromium;
+  WebKit's tiles are the device's.
+- The second factor's code boxes; a source swiped to delete; photos in
+  Help; Support BariStore (above). Checked in Chromium: a short swipe opens
+  a row and a tap closes it without opening the source, a full one asks;
+  the boxes as a code is typed and at six; two photos sent as one picture
+  on the clipboard; light and dark. Copying a picture in a-Shell's web view
+  is the device's.
+- README and the website: the switching note's place is Donate now; the
+  screenshots are alpha.5's.
+
+1.4.0-alpha.4 on the test branch (2026-12-10; the owner's notes on
+alpha.3 on their device, and two requests), each from its cause, untested on
+device:
+
+- Options' Apple ID card sat closer under its title than My Apps' Updates:
+  the same space now (measured in Chromium).
+- An app's page: the name and developer centred over Install; with no
+  Install to LiveContainer under it, the name larger (27 px), where Install
+  ends the column and left a gap.
+- The Home Screen Shortcut's icon looked poor: `icon.png` is 1024 px now,
+  rendered from `logo.svg`.
+- A swipe from the left at a tab's home slid the same page in, froze 1-2 s,
+  and the next one showed white (owner asked whether it can be stopped or
+  sped up). WebKit's swipe cannot be refused from the page: it begins at
+  the screen's edge whenever the web view has an entry to go back to (the
+  guard, which a-Shell's own pan needs: without it a-Shell hides the page),
+  and it waits for the picture of that entry, up to 3 s, before it lets go
+  (WebKit's ViewGestureController, read 2026-12-09); a white one is an entry
+  with no picture. The guard pushes the home again as before, and its
+  picture is taken again 1.2 and 3.4 s after (the swipe's own picture is
+  not taken while it shows), so the next swipe shows the home, not white.
+  Checked in Chromium (the history as before); the swipe itself is the
+  device's.
+- My Apps › In LiveContainer, its app pages, `baristore openjit lc`, and the
+  Shortcuts card's apps in LiveContainer (above). Checked in Chromium and
+  WebKit with LiveContainer's apps as `lcapps.read` keeps them; reading
+  LiveContainer and the JIT launch with `-selected` are the device's.
+- Options › JIT scripts (above). Checked: StikDebug's functions, an app
+  that quits, a script that errs, in JavaScriptCore on Linux
+  (tests/test_device.py); import, choice and delete through the page in
+  Chromium. JavaScriptCore through ctypes in a-Shell is the device's.
+- README's and the website's screenshots and the website itself (above).
+  Checked in Chromium at 390 and 1280 px, light and dark, Arabic, Russian,
+  Japanese and Traditional Chinese.
+
+1.4.0-alpha.3 on the test branch (2026-12-09; the owner's notes on
+alpha.2 on their device), each from its cause, untested on device:
+
+- Swipes (above): back one page at a time to the tab's home, nothing at
+  the root (no white page), a page closed not opened again by a swipe the
+  other way, a tab tapped opening at its home (an iPad's sidebar kept
+  Options › Enterprise certificates open). The screenshot viewer is an
+  entry too: back closes it. Checked in Chromium and in WebKit (WebKitGTK
+  under xvfb): two pages deep, back, forward (stays), back, forward at the
+  home (stays), back at the root twice, a tab left and come back to, a
+  reload on a page.
+- An iPad in landscape: a swipe moved the sidebar with the page; the
+  page's own swipe moves the right pane alone now, the page under it drawn
+  beside (above). The sidebar's search is gone. Checked in Chromium at
+  1180×820 with touches.
+- The tab bar had no motion as a page opened (it rose back at the
+  return): it sinks away now (fades, drops 24 px, 96 %), as WebKit showed.
+- The spinner jumped back at sign-in: the ring rests a quarter turn back
+  (its progress starts at the top) and its turn went from there to 360°,
+  450° a turn, then back. It turns from -90° to 270° now. Checked in
+  Chromium across six steps of a task, in setup and in the store: one
+  node, one animation, its time going on.
+- Spinners with no app (signing in, Reconnecting…, an IPA added): a glyph
+  in the ring, in the text's colour, no tile.
+- Setup: its language a centred button (the globe, the language, a
+  chevron), the system's list under it, no focus ring; on an iPad its
+  other pages (Switching from another version?, Anisette, an enterprise
+  certificate) were 1000 px wide and their bar moved by the sidebar's
+  width: as wide as a step now (516 px of content each, measured).
+- News: every story opens its own page (above); a link that is not http
+  or https with a host is not offered.
+- Options › Apple ID: the name large, the email under it (Apple's
+  firstName and lastName, kept with the session).
+- An app's page: the install buttons after the owner's picture (above).
+- The viewer opened too big and moved up and down: each screenshot fits
+  the screen, the strip scrolls sideways only.
+- The store did not start again after the update from alpha.1 to
+  alpha.2 ("BariStore stopped"), and two squares lay over each other.
+  Not reproduced: the same update on Linux (a home with alpha.1, the
+  page's Update) started alpha.2 at the same address. What could keep it
+  from starting is made safe, and what still does is logged: the old
+  build's listener could be made again by its watch while it stopped
+  (`Web.stop` and `make_again` take one lock now, and nothing is made
+  once it stopped), so the new build found its port taken and answered on
+  another one the page did not know (a new build on another port now
+  shows its page there); the restart waited for the device's session
+  without end (2 s now); a new build that cannot start says why in the
+  log (`launcher.py`). While "Reconnecting…", "Updated to …" or "BariStore
+  stopped" shows, the task's square and its pill are hidden.
+- The logo was a 256 px picture that looked poor on GitHub: 512 px now,
+  and `icon.png` for the Home Screen Shortcut, offered there (above).
+
+1.4.0-alpha.2 on the test branch (2026-12-09; the owner's notes on
+alpha.1 on their device, and a user's question about JIT off Wi-Fi), each
+from its cause, untested on device:
+
+- The page's bar (‹ and the title once scrolled) went blank on pages that
+  had slid in, though its back could still be tapped: WebKit stopped
+  painting the bar's sticky layer inside the moving page. It is drawn over
+  the page now (`#bar`, above). Checked in WebKit (WebKitGTK under xvfb):
+  the bar painted after every push and pop, the tab bar hidden on a page
+  and back at its tab's home.
+- The edge swipe flickered, showed two tabs over each other, and at a tab's
+  root left a white page: the page pushed no history of its own, so the
+  web view's swipe went back to whatever it had (another tab's page, the
+  page before BariStore's). Now the history is the open tab's pages, with
+  a guard entry before them (above). Checked in Chromium and in WebKit
+  (back, forward, back at the root twice, tab changes, a reload).
+- A long press on a text lifted iOS's Copy and Look Up menu: only fields,
+  codes and the log can be selected now. Texts garbled after a return from
+  the background (not always) were not reproduced here; whether the history
+  above ends it is the device's.
+- The floating tab bar showed on pages over a tab's home; now only at the
+  home, and its labels are 10 px (some languages' did not fit the lens).
+- The task's square: no icon for a task without an app (signing in): the
+  ring alone; the percent was shown twice (in the ring and under it): in
+  the ring only; its title now says how it ended, in every language, as
+  the Shortcut's answer does (`app.ENDS`, `texts.py`); a task that ended
+  without a word shows no "Done." over its Done button.
+- Refresh off Wi-Fi taken out (above, § a-Shell); off Wi-Fi Refresh all
+  answers "Couldn't refresh all apps. Not on Wi-Fi. Join Wi-Fi and try
+  again." at once, in the page's language, and the Shortcut shows it as a
+  notification (its fourth step, Show Notification; docs/shortcut.md, the
+  website, Options › Shortcuts). JIT goes in Airplane Mode too (a user
+  asked; StikDebug says "Wi-Fi or Airplane Mode").
+- News moved from the tab bar to a newspaper button at Featured's top;
+  Featured's title keeps its row and is made smaller where it does not fit;
+  Featured's second Sources row is gone (it is at the top).
+- Long lists load 30 rows at a time (above); checked in Chromium with 71
+  apps and 75 App IDs.
+- Install to LiveContainer showed on LiveContainer2's and 3's pages: an app
+  whose identifier starts with com.kdt.livecontainer is LiveContainer, its
+  copies too. It shows only where LiveContainer is installed (as alpha.1).
+- An app's icon looked blurred on its page and in the task's square (a
+  120 px picture shown at 112 and 96 pt): 360 px there now.
+- "Nightly" stays English everywhere (es, fr, pt, tr had it translated);
+  "App IDs" was English in My Apps and an app's page in Turkish (not passed
+  through the catalog).
+- The website's screens are alpha.2's (three tabs; News a page).
+
+1.4.0-alpha.1 on the test branch (2026-12-09; the owner's request after
+1.3.6: Install to LiveContainer off Wi-Fi, the black page, issues 29, 30,
+34, 38, 39, 40, 41, 42, iOS 27, news, Update all, the page made anew),
+untested on device, each item from its cause:
+
+- The page made anew (above: "iOS Klasik", the floating tab bar, an iPad's
+  sidebar, pages instead of sheets, icons, the task's square, the ring in
+  the icon's shape). Checked in Chromium (every page, light and dark, 390
+  px and an iPad's width, Arabic) and in WebKit (WebKitGTK under xvfb): no
+  black page; a tab's second visit came in with 41-54 frames in 0.9 s
+  (Featured 41, News 44, My Apps and Options 54), the longest gap 113 ms.
+  The black page itself (the owner's recording on 1.3.6) is WebKit's tiles
+  (§ a-Shell); not reproduced here.
+- Install to LiveContainer did nothing off Wi-Fi: it read LiveContainer's
+  sources on the device first, and the device's "Not on Wi-Fi" ended the
+  task. LiveContainer needs neither Wi-Fi nor LocalDevVPN to download an
+  app: when the device cannot be asked, the IPA's address goes to it
+  (`livecontainer://install`); the device's apps last seen are kept
+  (`device-apps.json`), so the page offers it where LiveContainer is.
+- Issues 34 and 39 (refresh on mobile data; the owner's automation failing
+  on an iPad off Wi-Fi): a paired device is tried through LocalDevVPN off
+  Wi-Fi (§ a-Shell). Whether iOS answers there is the device's.
+- Issue 29 (Refresh all from a Shortcut failing at the App IDs): what only
+  reads from Apple's developer services is asked again after 2 and 5 s when
+  the network or the server fails (`portal.READS`); the Shortcut's Wait
+  stays.
+- Issue 38 (Refresh by itself's "If Network Details has any value: off
+  Wi-Fi it does nothing" was not understood): the step is gone, as off
+  Wi-Fi now refreshes too; Refresh by itself is the automation and Run
+  Shortcut: Refresh all (docs/shortcut.md, the website, Options ›
+  Shortcuts, every language).
+- Issue 40 (closed; sign-in failing with "win.ani.sidestore.io: HTTP 502"):
+  that server answers 502 since 2026-11-30 and was the last of the list, so
+  its error replaced Apple's answer to an earlier server. Apple's answer is
+  kept now, and the server is out of the list (SideStore's live list still
+  brings it back if it answers again).
+- Issue 41: several certificates beside the Apple ID, Install asks (above).
+- Issue 42: Traditional Chinese, the page's and the website's (above).
+- Issue 30 (every tunnel port timing out after pair-verify, Wi-Fi on en2):
+  not reproduced, nothing in BariStore tells that device apart (the tunnel
+  is dialled as the control channel that answered); closed with why and
+  what to try.
+- Setup refuses below iOS 27, where RemotePairing cannot pair with
+  BariStore, when the version can be read (`ashell.ios_version`:
+  SystemVersion.plist, else Darwin's version); an app's page says when a
+  version needs a newer iOS.
+- News from the user's sources, each source's news on or off; Update all.
+- The website's screens are the new page's (News among them), with the
+  signer, News and Traditional Chinese texts; its five buttons above the
+  phone fit 390 px in Russian (they overflowed).
 
 1.3.6 (1.3.6-alpha.1 and alpha.2 on the test branch) was released to main
 by the owner (2026-12-06: "1.3.6 main'e pushla"); each item below is

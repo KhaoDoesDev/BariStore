@@ -17,7 +17,7 @@ LANG = os.path.join(ROOT, "baristore", "lang")
 # Intl.PluralRules' categories (CLDR) of each language.
 FORMS = {"es": {"one", "many", "other"}, "pt": {"one", "many", "other"}, "fr": {"one", "many", "other"},
          "tr": {"one", "other"}, "ru": {"one", "few", "many", "other"},
-         "ar": {"zero", "one", "two", "few", "many", "other"}, "zh": {"other"}, "ja": {"other"}}
+         "ar": {"zero", "one", "two", "few", "many", "other"}, "zh": {"other"}, "zh-Hant": {"other"}, "ja": {"other"}}
 # Whose nouns change with the count: a count is a set of forms there, never one text.
 INFLECTED = {"es", "pt", "fr", "ru", "ar"}
 
@@ -28,10 +28,11 @@ def page():
 
 
 def page_keys(html):
-    """The literal texts of t("…"), of what ask() and toast() put through tr()
+    """The literal texts of t("…"), of what ask() and toast() put through tr() (a toast's own text when
+    BariStore's answer has none too)
     (a sheet's title, message and button), and the counts of plural(n, "…")."""
     keys = set()
-    for m in re.finditer(r'(?:(?<![\w.$])t\(|toast\(|\b(?:title|message|ok): )"((?:\\.|[^"\\])*)"', html):
+    for m in re.finditer(r'(?:(?<![\w.$])t\(|toast\((?:r\.message \|\| )?|\b(?:title|message|ok): )"((?:\\.|[^"\\])*)"', html):
         keys.add(json.loads('"%s"' % m.group(1)))
     keys.discard("")
     counts = {"{0} " + m.group(1) for m in re.finditer(r'plural\([^,()]+,\s*"([^"]+)"', html)}
@@ -81,6 +82,16 @@ class Catalogs(unittest.TestCase):
         for code, catalog in self.catalogs.items():
             self.assertEqual(sorted(notes - set(catalog)), [], code)
 
+    def test_task_titles(self):
+        """A task's title as it runs and as it ended (app.ENDS), through tr()."""
+        with open(os.path.join(ROOT, "baristore", "app.py"), encoding="utf-8") as f:
+            src = f.read()
+        body = src[src.index("ENDS = ("):src.index("def ended")]
+        titles = {t.replace("%s", "{0}") for t in re.findall(r'"([^"]+)"', body)}
+        self.assertEqual(len(titles), 51, titles)
+        for code, catalog in self.catalogs.items():
+            self.assertEqual(sorted(titles - set(catalog)), [], code)
+
     def test_alike(self):
         first = set(self.catalogs["tr"])
         for code, catalog in self.catalogs.items():
@@ -115,6 +126,39 @@ class Catalogs(unittest.TestCase):
                 self.assertIsInstance(self.catalogs[code][k], dict, "%s: %r" % (code, k))
         for k in counted:
             self.assertIn("{0}", k)
+
+
+class Answers(unittest.TestCase):
+    """A command's one line in the page's language (texts.py), as a Shortcut shows it."""
+    def test_in_the_page_language(self):
+        import sys
+        sys.path.insert(0, ROOT)
+        from baristore import app, texts
+        failing = app.ended("Refreshing all apps", False)
+        # A task's title as it ended, by its title as it ran (owner, 1.4.0-alpha.1).
+        self.assertEqual([app.ended(t, True) for t in ("Installing LiveContainer", "Pairing file", "Updating BariStore",
+                                                       "Updating UTM", "Something else")],
+                         ["LiveContainer installed", "Pairing file sent", "BariStore updated", "UTM updated", "Something else"])
+        self.assertEqual(app.ended("LiveContainer to LiveContainer", False), "Couldn't send LiveContainer to LiveContainer")
+        self.assertEqual(texts.sentences(failing, "Not on Wi-Fi. Join Wi-Fi and try again.", code="en"),
+                         "Couldn't refresh the apps. Not on Wi-Fi. Join Wi-Fi and try again.")
+        self.assertEqual(texts.sentences(failing, "Not on Wi-Fi. Join Wi-Fi and try again.", code="tr"),
+                         "Uygulamalar yenilenemedi. Wi-Fi'da değilsiniz. Wi-Fi'a katılın ve yeniden deneyin.")
+        self.assertEqual(texts.tr("All apps are refreshed for 6 more days.", "ru"), "Все приложения продлены еще на 6 дней.")
+        self.assertEqual(texts.tr("JIT enabled for Dolphin", "tr"), "Dolphin için JIT açıldı")
+        self.assertTrue(texts.sentences("Couldn't pair", "Cancelled.", code="ja").endswith("。"))
+        self.assertEqual(texts.language_of(["zh-TW", "en"]), "zh-Hant")
+        self.assertEqual(texts.language_of(["de-DE", "tr-TR"]), "tr")
+        self.assertEqual([texts.plural_form("ru", n) for n in (1, 3, 5, 11, 21)], ["one", "few", "many", "many", "one"])
+
+    def test_every_answer(self):
+        with open(os.path.join(ROOT, "baristore", "main.py"), encoding="utf-8") as f:
+            src = f.read()
+        said = {t.replace("%s", "{0}") for t in re.findall(r'texts\.sentences\([^"]*"([^"]+\.)"', src)}
+        self.assertEqual(len(said), 5, said)
+        for name in os.listdir(LANG):
+            with open(os.path.join(LANG, name), encoding="utf-8") as f:
+                self.assertEqual(sorted(said - set(json.load(f))), [], name)
 
 
 def site_keys(src):

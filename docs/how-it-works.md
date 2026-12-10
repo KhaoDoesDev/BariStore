@@ -8,7 +8,7 @@ own Python 3.13. Pairing in detail: [pairing.md](pairing.md); the Shortcuts: [sh
 - [Install and start](#install-and-start)
 - [The store page](#the-store-page)
 - [Behind other apps: Picture in Picture](#behind-other-apps-picture-in-picture)
-- [Reaching the device: LocalDevVPN](#reaching-the-device-localdevvpn)
+- [Reaching the device: a loopback VPN](#reaching-the-device-a-loopback-vpn)
 - [Pairing](#pairing)
 - [A session with the device](#a-session-with-the-device)
 - [Apple ID and certificates](#apple-id-and-certificates)
@@ -26,7 +26,7 @@ own Python 3.13. Pairing in detail: [pairing.md](pairing.md); the Shortcuts: [sh
 | Piece | What it is | What BariStore uses it for |
 |---|---|---|
 | a-Shell or a-Shell mini | A terminal app on the App Store (holzschu/a-shell), and its smaller build | Runs BariStore's Python, shows its page in a-Shell's own browser, opens other apps' links |
-| [LocalDevVPN](https://apps.apple.com/app/id6755608044) | A VPN that never leaves the device | Lets BariStore reach the device's own developer services |
+| A loopback VPN: [Clash](https://apps.apple.com/app/id6794257189) with BariStore's module, or LocalDevVPN | A VPN that hands `10.7.0.1` back to the device | Lets BariStore reach the device's own developer services |
 | Apple's servers | Sign-in and developer services, as Xcode uses them | Certificates, App IDs and profiles for your apps |
 | An anisette server | Device-identity data Apple's sign-in asks for | Signing in with your Apple ID |
 
@@ -62,11 +62,12 @@ their Options › Switch to a-Shell made instead of setting up: [switching.md](s
 | `baristore` | the store (or, when one runs, its page) |
 | `baristore refresh` | Refresh all, without the page (or in the running store); one line of answer |
 | `baristore openjit APP [script]` | an app with JIT |
+| `baristore openjit lc APP [script]` | an app inside LiveContainer with JIT |
 | `baristore update` | the newest build |
 | `baristore log` | the log and a short report, for help |
 | `baristore --version` | |
 
-The first start shows what to set once (Developer Mode, LocalDevVPN, Local Network) and waits for Return. Before
+The first start shows what to set once (Developer Mode, a loopback VPN, Local Network) and waits for Return. Before
 the first pairing it sends one mDNS question to this device's own Wi-Fi address, so iOS asks for Local Network
 access while a-Shell is in front; refused, the terminal says where to allow it.
 
@@ -75,7 +76,8 @@ access while a-Shell is in front; refused, the terminal says where to allow it.
 `baristore` runs the store in its a-Shell window: a small HTTP server on a port of `127.0.0.1`, under an address
 with a random key, shown in a-Shell's own web view (`internalbrowser`). The page asks for the store's state about
 once a second and sends what you tap as actions. Long work runs as the one task at a time, on a thread of its own;
-the page shows its steps and asks its questions (a code, a choice) in sheets, and keeps answering meanwhile.
+the page shows its steps in a square in the middle and asks its questions (a code, a choice) in alerts, and keeps
+answering meanwhile.
 
 - **Quit:** Options › Quit BariStore, or `quit` typed in its window (the terminal button at the top left of
   a-Shell's browser goes back to it); `log` prints the log. An empty line does nothing: a Shortcut can send one
@@ -87,11 +89,15 @@ the page shows its steps and asks its questions (a code, a choice) in sheets, an
   own address every 3 s, and two misses in a row make a new listener on the same port. A check that hung counts
   as a miss, not as a suspension. The page shows "Reconnecting…" meanwhile and goes on by itself.
 - **After an update** the store starts again into the new build, in the same Python, at the same address
-  (`launcher.py`): the page says "Updated to …" and reloads.
-- **Its look** follows iOS 26: glass (blur) only on what floats, the tab bar, sheets and the toast, so the page
-  stays light; springs and a press on what can be tapped; the tab bar's lens can be held and slid to another tab;
-  sheets slide in and out. Options › Appearance › Black background puts dark mode
-  on pure black (OLED). The logo is a PNG (`logo.png`, made from `logo.svg`).
+  (`launcher.py`): the page says "Updated to …" and reloads. If the new build cannot start, the log says why;
+  typing `baristore` starts it.
+- **Its look** is iOS's own: grouped lists, large titles, a tab bar that floats on a tab's home (a sidebar on an
+  iPad), pages that slide in. Back, or a swipe from the left, goes back one page, down to the tab's home and no
+  further; a page left is not opened again by a swipe the other way; a tab tapped opens at its home. Nothing is
+  blurred (WebKit draws a blur again at every frame). A press sinks what is tapped; the tab bar's lens can be held
+  and slid to another tab. Options › Appearance › Black background puts dark mode on pure black (OLED). The logo
+  is a PNG (`logo.png`, 512 px, made from `logo.svg`); `icon.png` is the same without its rounded corners, for
+  the Home Screen Shortcut's icon.
 
 ## Behind other apps: Picture in Picture
 
@@ -101,7 +107,7 @@ downloads it from BariStore). Their tap starts a Picture in Picture: a canvas dr
 video. It keeps a-Shell running and shows how the task goes: where to go in Settings, the pairing code, "Paired";
 LiveContainer receiving the app with a progress bar. It closes a few seconds after the task ends; Cancel ends the wait. No sound is played for them. WebKit pauses the video when a-Shell
 leaves the front: a muted video may play again without a tap, and the page plays it again at once. When iOS closes
-the Picture in Picture (back in a-Shell), the task's sheet offers **Show Picture in Picture** to start it again.
+the Picture in Picture (back in a-Shell), the task's square offers **Show Picture in Picture** to start it again.
 Serving an app's JIT on a device with TXM goes on behind that app too, after its task: silent audio keeps a-Shell
 running then, with no Picture in Picture ([JIT](#jit)).
 
@@ -112,17 +118,24 @@ Every other task needs a-Shell in front. BariStore notices a stop afterwards (a 
 5 s or more): the log says so, and a task that failed meanwhile says why. A stop with no task cut short needs no
 notice.
 
-## Reaching the device: LocalDevVPN
+## Reaching the device: a loopback VPN
 
 An app cannot talk to its own device's developer services directly: they listen on the device's network side.
-LocalDevVPN is a VPN that sends nothing anywhere: every packet for `10.7.0.1` comes straight back to the device with
-source and destination swapped. So a connection to `10.7.0.1` reaches the device's own services as if from another
-computer on the network.
+A loopback VPN hands every packet for `10.7.0.1` straight back to the device with source and destination swapped.
+So a connection to `10.7.0.1` reaches the device's own services as if from another computer on the network.
+
+LocalDevVPN did only this; it left the App Store on 2026-12-10 (who has it keeps it). Proxy apps do it with a rule
+for `10.7.0.1`: [Clash](https://apps.apple.com/app/id6794257189) (free, open source) with BariStore's module,
+[`docs/loopback.sgmodule`](loopback.sgmodule), a Surge module whose IP rewrite reflects `10.7.0.1` (Clash reads
+Surge and Loon modules; BariStore's page and website add it with Clash's `clash://install-module` link). Surge,
+Loon, Shadowrocket and Quantumult X have the same rule (reflect). sing-box and mihomo (Karing, Clash Mi) have
+`loopback-address`, which hands back TCP alone.
 
 Before each connection BariStore checks both: Wi-Fi from `ifconfig` (an `en` interface with an IPv4 address: usually
-en0, on some devices en2; a-Shell can run it at any time, so joining Wi-Fi later needs no restart), then a datagram from a port of its own to that same port at
-`10.7.0.1`, which comes back only through LocalDevVPN. On mobile data the VPN answers but the device's services do
-not: installing and refreshing need Wi-Fi.
+en0, on some devices en2; a-Shell can run it at any time, so joining Wi-Fi later needs no restart), then, at once,
+a datagram from a port of its own to that same port at `10.7.0.1` and a TCP connection to `10.7.0.1` on the port
+of a listener of its own: either comes back only through a loopback VPN. On mobile data the VPN answers but the
+device's services do not: installing and refreshing need Wi-Fi.
 
 ## Pairing
 
@@ -141,9 +154,9 @@ Each time BariStore needs the device (install, refresh, the app list, JIT), it o
 1. **Pair-verify** with the RemotePairing service at `10.7.0.1`: usually port 49152; otherwise the port found last
    time, then the port the device's mDNSResponder gives for `_remotepairing._tcp` (as StikDebug finds it), then
    (on Wi-Fi only, where a closed port refuses at once) every other dynamic port, as fast as iOS answers (a minute
-   or two; the task shows how far). Only an answer to the handshake counts: LocalDevVPN hands a connection to
-   10.7.0.1:P back to the device's own port P, so a socket can reach itself. A knock nothing answers means
-   LocalDevVPN is not carrying it and ends the search at once. Restarting the device gives the service 49152
+   or two; the task shows how far). Only an answer to the handshake counts: the loopback VPN hands a connection
+   to 10.7.0.1:P back to the device's own port P, so a socket can reach itself. A knock nothing answers means
+   the VPN is not carrying it and ends the search at once. Restarting the device gives the service 49152
    again.
 2. **The tunnel:** the device opens a listener; BariStore connects and speaks TLS 1.2 with the pair-verify secret
    as its pre-shared key (its own TLS-PSK, `device/tls_psk.py`: Python's `ssl` has no PSK client), then the
@@ -160,7 +173,7 @@ A session stays open while BariStore runs and is checked before it is used again
 ## Apple ID and certificates
 
 - **Sign-in** with Apple's GrandSlam service: an SRP proof made from your password, so the password itself is never
-  sent, then the two-factor code. The code goes to your Apple devices or a trusted number; the sheet offers every
+  sent, then the two-factor code. The code goes to your Apple devices or a trusted number; the page offers every
   other way (each number texted or called, the devices, the same way again). An Apple ID with no second factor
   (`au=repair`) is signed in at once. Apple also asks for anisette data, the identity of the "computer" signing in,
   which an anisette server makes from a random identifier; it never sees your Apple ID.
@@ -254,15 +267,31 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
    gets universal**, since the apps it runs ask through its process. My Apps › the app › JIT script changes it.
    A script an app sends for StikDebug's script engine (`brk #0x68`) is logged, not run: no app is known to send
    one.
+   - **Imported scripts** (Options › JIT scripts): a .js made for StikDebug runs as StikDebug runs it, in
+     JavaScriptCore (iOS's own, through ctypes), with the same functions: `get_pid`, `send_command` (the
+     debugger's answer), `prepare_memory_region`, `hasTXM`, `resume_app`, `log`. It attaches by itself, as
+     StikDebug's do; a script still running when the app quits is stopped, and an app it leaves attached is let
+     go.
 4. `baristore openjit APP` does the same from a Shortcut; with no store running, the command stays while it
    serves the app.
+5. **An app inside LiveContainer** (My Apps › In LiveContainer, `baristore openjit lc APP`): LiveContainer's
+   apps are read in its own Documents through house_arrest (`Applications/*.app`, their Info.plist and
+   LCAppInfo.plist, the icon it keeps), each with the newest stable version your sources offer. JIT starts
+   LiveContainer under the debugger with the launch argument `-selected` and the app's folder: `selected` is the
+   setting LiveContainer reads at start to know which app to run (its own JIT launch saves it), and a launch
+   argument comes first in what NSUserDefaults reads, so the app opens at once, with no LiveContainer screen in
+   between. The script: yours for
+   that app, else the one LiveContainer keeps for it (on a device with TXM), else universal. Its hidden and locked
+   apps are left out (LiveContainer asks for Face ID first), and so are the apps it shares with LiveContainer2
+   and 3: they are in its app group, which house_arrest does not open.
 
 ## Where things are kept
 
 Everything stays in a-Shell's Documents folder, in `~/Documents/.baristore`, which the Files app does not show: the
 pairing record, the Apple session, the signing key and certificate (or the enterprise certificate and profile,
 in `enterprise/`), the list of installed apps and their App IDs,
-the sources, the settings, the kept IPAs, the picture cache, the log, and BariStore itself (`app/`). The command
+the sources, the settings, the kept IPAs, the picture cache, LiveContainer's apps as last read (`lc-apps.json`,
+their icons in `lc-icons/`), your imported JIT scripts (`jit-scripts/`), the log, and BariStore itself (`app/`). The command
 is `~/Documents/bin/baristore`. Files you export (the pairing file, the certificate) go to the share sheet, or, when
 a-Shell's browser gives none, to `~/Documents/BariStore`, which Files shows under a-Shell. The first start takes
 over the pairing made by the earlier a-Shell pairing tool (`~/Documents/BariStore/data/pairing.plist`).

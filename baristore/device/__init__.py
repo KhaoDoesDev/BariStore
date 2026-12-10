@@ -1,1 +1,1 @@
-"""The device: its RemotePairing service through LocalDevVPN, the tunnel, its services."""
+"""The device: its RemotePairing service through a loopback VPN, the tunnel, its services."""

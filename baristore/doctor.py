@@ -54,9 +54,10 @@ def report(app, checks):
     info = netinfo.discover()
     wifi = info.get("wifi") or {}
     add("Wi-Fi", "%s on %s" % (wifi.get("addr"), wifi.get("iface")) if wifi else "not joined")
-    add("LocalDevVPN", "%s" % (info.get("vpn") or {}).get("addr", "no tunnel seen"))
+    vpn = info.get("vpn")
+    add("VPN", "%s on %s" % (vpn["addr"], vpn["iface"]) if vpn else "no tunnel seen")
     why = session.route()
-    add("connection", "Wi-Fi and LocalDevVPN" if why is None else why)
+    add("connection", "Wi-Fi and the loopback VPN" if why is None else why)
     add("device port", "%s" % (session._saved_port() or "%d (none saved)" % session.PAIRING_PORT))
     if checks and why is None:
         try:
@@ -145,17 +146,19 @@ def redact(text, words):
     return text
 
 
-def issue(app, kind, title, text, logs):
+def issue(app, kind, title, text, logs, photos=0):
     """A GitHub issue to open (`kind` "bug": Report a problem, "idea":
-    Request or suggestion): (its address, the whole report, whether the
-    address holds less: the log's oldest lines, or all of it when the text
-    alone is too long, are then left for the clipboard). The title is marked
-    as issue #22's was; GitHub takes the labels only from those who may set
-    them."""
+    Request or suggestion): (its address, the whole report, what the address
+    left out: "" nothing, LOG the log's oldest lines, ALL all of it, the text
+    alone being too long; the whole report is for the clipboard then). The
+    title is marked as issue #22's was; GitHub takes the labels only from
+    those who may set them. `photos`: how many the page copied, to be pasted
+    where the issue says."""
     words = private_words()
     title = redact(" ".join(title.split()) or " ".join(text.split())[:80], words)
     title = ("[Bug] " if kind == "bug" else "[Feature Request] ") + title
-    head = "%s\n\n%s" % (redact(text.strip(), words), environment())
+    pasted = ("\n\n" + (PHOTO if photos == 1 else PHOTOS % photos)) if photos else ""
+    head = "%s%s\n\n%s" % (redact(text.strip(), words), pasted, environment())
     log = redact(report(app, False), words).splitlines() if kind == "bug" and logs else []
 
     def body(lines):
@@ -172,8 +175,11 @@ def issue(app, kind, title, text, logs):
     while len(url(body(cut))) > URL_LIMIT and len(cut) > first:
         cut = cut[:first] + cut[first + max((len(cut) - first) // 8, 1):]
     if len(url(body(cut))) > URL_LIMIT:
-        return url(PASTE), "%s\n\n%s" % (title, body(log)), True
-    return url(body(cut)), "%s\n\n%s" % (title, body(log)), cut != log
+        return url(PASTE), "%s\n\n%s" % (title, body(log)), ALL
+    return url(body(cut)), "%s\n\n%s" % (title, body(log)), LOG if cut != log else ""
 
 
 PASTE = "Paste the report BariStore copied here."
+PHOTO = "(Paste the photo BariStore copied here.)"
+PHOTOS = "(Paste the picture BariStore copied here: the %d photos side by side.)"
+LOG, ALL = "log", "all"
