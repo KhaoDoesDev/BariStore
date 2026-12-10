@@ -539,7 +539,33 @@ def action(app, r, web):
             return started("Deleting %s" % _s(r, "name"), lambda a: a.delete_app(bid))
         if name == "jit":
             bid, script = _s(r, "bundle_id"), _s(r, "script") or None
+            if r.get("lc") is True:
+                return started("JIT for %s" % _s(r, "name"), lambda a: a.enable_jit_lc(bid, script))
             return started("JIT for %s" % _s(r, "name"), lambda a: a.enable_jit(bid, script))
+        if name == "lc_apps":
+            try:
+                app.load_lc_apps()
+            except Exception as e:
+                return {"ok": False, "message": str(e)}
+            return ok()
+        if name == "lc_open":
+            if app.open_app("livecontainer://livecontainer-launch?bundle-name=" + install.percent_encode(_s(r, "folder"))):
+                return ok("opened")
+            return {"ok": False, "message": "LiveContainer did not open. Is it installed and trusted (Settings › General › "
+                                            "VPN & Device Management)?"}
+        if name == "script_add":
+            from .device import jsjit
+            try:
+                return {"ok": True, "id": jsjit.add(_s(r, "name"), _s(r, "text"))}
+            except (ValueError, OSError) as e:
+                return {"ok": False, "message": str(e)}
+        if name == "script_remove":
+            from .device import jsjit
+            sid = _s(r, "id")
+            jsjit.remove(sid)
+            m = state.settings()["jit_scripts"]
+            state.save_settings({"jit_scripts": {k: v for k, v in m.items() if v != sid}})
+            return ok("removed")
         if name == "app_ids":
             app.load_app_ids()
             return ok()

@@ -16,10 +16,14 @@ Install, refresh and update sideloaded apps with a free Apple ID.</p>
 > [About users on Minis & rootshell](docs/switching.md).
 
 <p align="center">
-<img src="docs/screens/featured.jpg" width="200" alt="Featured">&nbsp;
-<img src="docs/screens/app.jpg" width="200" alt="An app">&nbsp;
-<img src="docs/screens/news.jpg" width="200" alt="News">&nbsp;
-<img src="docs/screens/my-apps.jpg" width="200" alt="My Apps">
+<img src="docs/readme/featured.jpg" width="24%" alt="Apps from your sources">
+<img src="docs/readme/lc-apps.jpg" width="24%" alt="LiveContainer's apps with JIT, in one tap">
+<img src="docs/readme/lc-app.jpg" width="24%" alt="A JIT script and a Shortcut for each">
+<img src="docs/readme/scripts.jpg" width="24%" alt="Import StikDebug's scripts">
+<img src="docs/readme/app.jpg" width="24%" alt="Install, or send to LiveContainer">
+<img src="docs/readme/signer.jpg" width="24%" alt="An Apple ID or a certificate">
+<img src="docs/readme/my-apps.jpg" width="24%" alt="Refresh all in seconds">
+<img src="docs/readme/news.jpg" width="24%" alt="News from your sources">
 </p>
 
 ## Install
@@ -44,6 +48,7 @@ On an iPhone or iPad with iOS 27 or newer:
 | `baristore` | Opens the store. |
 | `baristore refresh` | Refreshes all apps, without opening the store. |
 | `baristore openjit APP` | Opens an app with JIT (`APP`: its identifier, as My Apps shows it). |
+| `baristore openjit lc APP` | Opens an app inside LiveContainer with JIT (`APP`: its identifier, as My Apps › In LiveContainer shows it). |
 | `baristore update` | Updates BariStore. |
 | `baristore log` | Prints the log, to share when something goes wrong. |
 
@@ -56,7 +61,9 @@ you like) and Open an app with JIT.
 - **No computer, no second device:** pairing, signing and installing happen on the iPhone or iPad itself.
 - **All 3 app slots stay yours:** BariStore runs inside a-Shell or a-Shell mini.
 - **Refresh in seconds:** only the profiles are renewed, nothing is signed or sent again.
-- **JIT with one tap** for emulators and other JIT apps, inside LiveContainer too.
+- **JIT with one tap** for emulators and other JIT apps, inside LiveContainer too: My Apps › In LiveContainer
+  lists LiveContainer's apps with their updates, and opens one with JIT at once.
+- **JIT scripts:** each app gets the script it needs, as StikDebug's; import your own .js in Options › JIT scripts.
 - **Sources, news and updates:** app sources and their news, any IPA from Files, Update all, beta tracks per app.
 - **Your App IDs, your icons:** reuse or type App IDs, one App ID for an app and its extensions (or drop them),
   Increased Memory Limit, any picture as an app's icon.

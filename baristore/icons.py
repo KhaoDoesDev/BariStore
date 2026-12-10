@@ -308,9 +308,10 @@ def save_custom_icon(data):
 
 
 def _original(client, url):
-    """The picture's bytes as they are: from the web, or the app icon inside
-    an IPA BariStore keeps ("ipa:<file name in ipas/>")."""
-    from . import http, store
+    """The picture's bytes as they are: from the web, the app icon inside an
+    IPA BariStore keeps ("ipa:<file name in ipas/>"), or one of LiveContainer's
+    apps' ("lc:…", lcapps.py)."""
+    from . import http, lcapps, store
     from .sign import bundle
     if url.startswith("ipa:"):
         name = url[4:]
@@ -320,6 +321,11 @@ def _original(client, url):
             return bundle.icon(os.path.join(state.path("ipas"), name))
         except bundle.BundleError as e:
             raise ValueError(str(e)) from e
+    if url.startswith("lc:"):
+        data = lcapps.icon(url)
+        if data is None:
+            raise ValueError("no such icon")
+        return data
     if url.startswith("custom:"):
         data = custom_icon(url[7:])
         if data is None:

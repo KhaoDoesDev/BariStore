@@ -128,7 +128,14 @@ alabilmeli"):
   Minis", under the hero's Install button and in README's note; the
   screenshots are the a-Shell page's (Playwright on a running store with the
   real catalog, 390×844 at 2x; the picks and App IDs filled in, as GitHub's
-  API and Apple cannot be reached from where they were made).
+  API and Apple cannot be reached from where they were made; a neutral
+  account and certificate names, no real person's). Since 1.4.0-alpha.4
+  (owner: "her özelliğe dikkat çekecek ... readmede mobilde ekranı
+  kaplamasınlar", "Önerilen uygulama ppsspp değil livecontainer"): the
+  recommended app in them is LiveContainer (its own source added), and
+  README shows eight pictures in `docs/readme/`, a feature's caption over
+  its screen on navy, four a row at 24% of the width (two short rows on a
+  phone, where 200 px each had filled the screen one under another).
   The website's Shortcuts (owner, 2026-12-01, after a drop-down menu that
   was "çok saçma": "bu kartlar kaydırılabilsin, yukarıdan da yan yana duran
   butonlardan seçilebilsin"): the four (Home Screen, Refresh all, Refresh by
@@ -151,6 +158,12 @@ alabilmeli"):
   a phone whose screens a tab or a swipe changes, four facts, the features as
   one list, the install steps, the Shortcuts cards, safety and questions;
   light and dark, phone to desktop; nothing missed, nothing drowned in text.
+  Drawn as the store is (owner, 1.4.0-alpha.3: "bu uygulama tasarımına
+  uygun yeni özelliklere dikkat çekecek şekilde"): grey grouped lists, large
+  titles, the store's navy and colours, icons in coloured squares as Options
+  has them, round cards with no shadow and no blur; What's new (the newest
+  features, each with its screen) after the four facts, sideways cards on a
+  phone.
 - The page's Options › About › Shortcuts is the website's (owner,
   2026-12-02): buttons side by side above cards that scroll sideways.
 - Shortcuts that start at once wait for LocalDevVPN (owner, 2026-12-01):
@@ -218,6 +231,43 @@ alabilmeli"):
   2) is logged, not run: no app is known to send one. A script per app in My
   Apps; `baristore openjit APP [script]` for Shortcuts, which starts the app
   at once (no page, no Picture in Picture).
+- **Options › JIT scripts** (owner, 1.4.0-alpha.3: "mümkün ise .js import
+  edilebilsin stikdebugdki gibi"): a .js imported there (512 KB at most,
+  kept by name in `jit-scripts/`, `js:NAME` as a script's id) runs as
+  StikDebug's RunJSView runs it (read 2026-12-09): JavaScriptCore's C API
+  through ctypes (iOS's own framework; libjavascriptcoregtk on Linux for the
+  tests), the same functions (`get_pid`, `send_command` answering the
+  debugger's reply, `prepare_memory_region` "OK", `hasTXM`, `resume_app`,
+  `log`), the script attaching by itself. A resume waits for the app as
+  long as it runs, any other command 30 s; once the app quits a script that
+  goes on is stopped (JavaScriptCore's time limit) and an app left attached
+  is let go (`device/jsjit.py`). Where JavaScriptCore cannot call back into
+  Python, universal.js serves instead (logged). Chosen for any app, in its
+  JIT script, beside the built-in four; deleted, its apps go back to
+  Automatic. The page checks a file is JavaScript before it sends it.
+- **My Apps › In LiveContainer** (owner, 1.4.0-alpha.3: LiveContainer's
+  apps, their versions and updates; JIT in one tap without going through
+  LiveContainer's "waiting for JIT"; a script per app; `baristore openjit lc
+  bundleid` in Shortcuts; its shared apps only if reading them is proven,
+  else said in small type): `lcapps.py` reads LiveContainer's own Documents
+  through house_arrest as LiveContainer lists them (LiveContainer's
+  LCAppInfo.m and its SwiftUI app list, read 2026-12-09): each
+  `Applications/*.app`, its Info.plist and LCAppInfo.plist (the identifier
+  LiveContainer shows, `LCOrignalBundleIdentifier` when it changed it), its
+  icon as LiveContainer cached it; hidden and locked apps left out (Face ID
+  guards them there). The apps it shares with LiveContainer2 and 3 are in
+  its app group, which house_arrest does not open: not shown, and the page
+  says so under the list. Kept as last read (`lc-apps.json`, `lc-icons/`),
+  read again each time the page opens; an update is the newest stable
+  version a source offers for the identifier, sent through LiveContainer's
+  own install (Install to LiveContainer). JIT: LiveContainer launched under
+  the debugger with `-selected FOLDER` (LiveContainerMain reads `selected`
+  from NSUserDefaults, whose argument domain comes first), served with the
+  app's script: the user's (`lc:` and its identifier in `jit_scripts`), else
+  the one LiveContainer keeps for it (`jitLaunchScriptJs`, run as an
+  imported script, on TXM), else universal. Open opens it without JIT
+  (`livecontainer://livecontainer-launch?bundle-name=`). The row sits above
+  App IDs with LiveContainer's icon and the number of updates.
 - My Apps' row is the icon in its ring, the name, the version and the time
   left in short ("6 days left", one line; days rounded, so a fresh 7-day app
   says 7) (owner, 2026-12-02: "No extensions" there, and the time left
@@ -615,16 +665,16 @@ into a new build), `main.py` (the commands, the window), `app.py` (the store's
 state and tasks), `web.py` (the page's server, shares), `page.html` (the page,
 its Picture in Picture), `ashell.py` (a-Shell's commands), `held.py` (iOS
 stopping a-Shell), `awake.py` (silent audio while JIT is served), `update.py`,
-`store.py`, `install.py`, `icons.py`, `doctor.py`, `texts.py` (command answers
+`store.py`, `install.py`, `icons.py`, `lcapps.py` (LiveContainer's apps), `doctor.py`, `texts.py` (command answers
 in the page's language), `state.py`, `log.py`, `http.py`, `der.py`,
 `crypto.py`, `srp.py`; `apple/` (anisette, GrandSlam, developer portal);
 `sign/` (code signature, bundles, zip, PKCS#12); `device/` (RemotePairing,
-TLS-PSK, TCP, RemoteXPC, session, services, JIT); `pairing/` (the pairable
+TLS-PSK, TCP, RemoteXPC, session, services, JIT, imported JIT scripts); `pairing/` (the pairable
 host, its ways, the Pair flow); `switch.py` (a switch file from Open Minis or
 rootshell); `png.py` (PNGs without Pillow, for a-Shell mini); `lang/` (the
 page's languages); `certs/`, `logo.svg`, `logo.png`, `icon.png`. `tests/` (Linux),
 `tests/peers/` (the Rust peers). `docs/`: the website (`index.html`, `logo.png`,
-`icon.png`, `screens/`,
+`icon.png`, `screens/`, `readme/` (README's pictures),
 `lang/` its languages, `install.sh` the install line's script) and the guides.
 `.github/workflows/release.yml`: tests, then the release.
 
@@ -655,6 +705,41 @@ page's languages); `certs/`, `logo.svg`, `logo.png`, `icon.png`. `tests/` (Linux
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.4.0-alpha.4 on the test branch (2026-12-10; the owner's notes on
+alpha.3 on their device, and two requests), each from its cause, untested on
+device:
+
+- Options' Apple ID card sat closer under its title than My Apps' Updates:
+  the same space now (measured in Chromium).
+- An app's page: the name and developer centred over Install; with no
+  Install to LiveContainer under it, the name larger (27 px), where Install
+  ends the column and left a gap.
+- The Home Screen Shortcut's icon looked poor: `icon.png` is 1024 px now,
+  rendered from `logo.svg`.
+- A swipe from the left at a tab's home slid the same page in, froze 1-2 s,
+  and the next one showed white (owner asked whether it can be stopped or
+  sped up). WebKit's swipe cannot be refused from the page: it begins at
+  the screen's edge whenever the web view has an entry to go back to (the
+  guard, which a-Shell's own pan needs: without it a-Shell hides the page),
+  and it waits for the picture of that entry, up to 3 s, before it lets go
+  (WebKit's ViewGestureController, read 2026-12-09); a white one is an entry
+  with no picture. The guard pushes the home again as before, and its
+  picture is taken again 1.2 and 3.4 s after (the swipe's own picture is
+  not taken while it shows), so the next swipe shows the home, not white.
+  Checked in Chromium (the history as before); the swipe itself is the
+  device's.
+- My Apps › In LiveContainer, its app pages, `baristore openjit lc`, and the
+  Shortcuts card's apps in LiveContainer (above). Checked in Chromium and
+  WebKit with LiveContainer's apps as `lcapps.read` keeps them; reading
+  LiveContainer and the JIT launch with `-selected` are the device's.
+- Options › JIT scripts (above). Checked: StikDebug's functions, an app
+  that quits, a script that errs, in JavaScriptCore on Linux
+  (tests/test_device.py); import, choice and delete through the page in
+  Chromium. JavaScriptCore through ctypes in a-Shell is the device's.
+- README's and the website's screenshots and the website itself (above).
+  Checked in Chromium at 390 and 1280 px, light and dark, Arabic, Russian,
+  Japanese and Traditional Chinese.
 
 1.4.0-alpha.3 on the test branch (2026-12-09; the owner's notes on
 alpha.2 on their device), each from its cause, untested on device:

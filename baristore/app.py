@@ -8,9 +8,9 @@ import threading
 import time
 import traceback
 
-from . import VERSION, ashell, enterprise, held, install, state, store, switch
+from . import VERSION, ashell, enterprise, held, install, lcapps, state, store, switch
 from .apple import anisette, gsa, portal as portal_mod
-from .device import jit, services, session as session_mod
+from .device import jit, jsjit, services, session as session_mod
 from .install import Installed
 from .log import line as log
 from .log import recent as recent_log
@@ -136,7 +136,7 @@ class App:
              "task": None, "question": None, "next_id": 0, "pairing_code": "", "pairing_waiting": False,
              "catalog": store.cached_catalog(), "sources": store.sources(), "refreshing": False,
              "device_apps": saved_device_apps(), "app_ids": None, "self_update": None, "updated": None,
-             "news": store.cached_news()}
+             "news": store.cached_news(), "lc_apps": lcapps.saved()}
         record = flow.load_record()
         if record:
             i["setup"].update(paired=True, udid=record.peer.udid, device_name=record.peer.name)
@@ -175,6 +175,7 @@ class App:
                     "question": i["question"], "pairing_code": i["pairing_code"],
                     "pairing_waiting": i["pairing_waiting"], "settings": state.settings(), "installed": entries,
                     "updates": updates, "device_apps": i["device_apps"], "app_ids": i["app_ids"],
+                    "lc_apps": lcapps.with_updates(i["lc_apps"], i["catalog"]), "scripts": jsjit.listed(),
                     "self_update": i["self_update"], "updated": i["updated"],
                     "anisette_defaults": anisette.SERVERS, "log": recent_log()[-80:]}
 
@@ -490,6 +491,7 @@ class App:
             return
         keep = [u for a in catalog for u in a.get("screenshots", []) + [a.get("icon", "")]]
         keep += [u for e in install.installed() for u in (e.shown_icon(), e.icon_url)]
+        keep += [a["icon"] for a in (lcapps.saved() or {"apps": []})["apps"]]
         with self.lock:
             self.i["catalog"], self.i["sources"], self.i["refreshing"] = catalog, listed, False
             self.i["news"] = store.cached_news()
@@ -1211,12 +1213,9 @@ class App:
         self.open_livecontainer("livecontainer://install?url=" + install.percent_encode(v["url"]))
         return "LiveContainer downloads and installs %s." % app["name"]
 
-    def lc_sources(self):
-        """The AltSources LiveContainer lists (LCAltStoreSourceURLs in its
-        preferences, read through house_arrest: a development-signed app's
-        container)."""
-        import plistlib
-        s = self.device()
+    def lc_id(self, s):
+        """LiveContainer's identifier on the device (the first one: its copies
+        share its apps)."""
         ids = [a["CFBundleIdentifier"] for a in services.installed_apps(s)
                if isinstance(a.get("CFBundleIdentifier"), str)]
         lc = next((i for i in ids if i.startswith("com.kdt.livecontainer")), None) or next(
@@ -1224,6 +1223,15 @@ class App:
              if e.kind in (install.LIVECONTAINER, install.LIVECONTAINER_SIDESTORE)), None)
         if lc is None:
             raise TaskError("LiveContainer is not on this device")
+        return lc
+
+    def lc_sources(self):
+        """The AltSources LiveContainer lists (LCAltStoreSourceURLs in its
+        preferences, read through house_arrest: a development-signed app's
+        container)."""
+        import plistlib
+        s = self.device()
+        lc = self.lc_id(s)
         afc = services.app_container(s, lc, False)
         try:
             try:
@@ -1364,6 +1372,20 @@ class App:
 
     # --- JIT, delete, pairing file ------------------------------------------------------------------
 
+    def load_lc_apps(self):
+        """LiveContainer's apps, read on the device (lcapps.py)."""
+        s = self.device()
+        lc = self.lc_id(s)
+        before = (lcapps.saved() or {"apps": []})["apps"]
+        afc = services.app_container(s, lc, False)
+        try:
+            apps = lcapps.read(afc, before)
+        finally:
+            afc.close()
+        d = lcapps.save(lc, apps)
+        with self.lock:
+            self.i["lc_apps"] = d
+
     def enable_jit(self, bundle_id, script=None):
         """JIT for an app BariStore installed: the developer disk image (once),
         then the app started under the debugger. `script`: the user's choice
@@ -1374,22 +1396,7 @@ class App:
             raise TaskError("BariStore did not install %s." % bundle_id)
         bundle_id = e.bundle_id
         chosen = script or state.settings()["jit_scripts"].get(bundle_id)
-        s = self.device(airplane=True)
-        with self.lock:
-            if self.i["setup"]["devmode"] is False:
-                raise TaskError(DEVMODE_OFF)
-        self.step("Checking the developer disk image")
-        if not jit.ddi_installed(s):
-            size = jit.ddi_download_size(store.client())
-            if size > 0:
-                message = ("The first time, JIT needs Apple's developer disk image: about %d MB is downloaded once."
-                           % ((size + 999999) // 1000000))
-                if self.ask("choice", "Developer disk image", message, ["Download", "Cancel"]) != "Download":
-                    raise TaskError("Cancelled: nothing was downloaded.")
-        if jit.ensure_ddi(s, store.client(), self.step):
-            # The debugger service appears with the image: ask RSD again.
-            self._drop_session()
-            s = self.device()
+        s = self.jit_device()
         if not e.jit_read and not chosen and os.path.isfile(e.ipa_path):
             # Signed by 1.3.2 or older: its code is read once now.
             self.step("Reading %s" % e.name)
@@ -1406,8 +1413,68 @@ class App:
                 install.save_installed(saved)
                 e.jit_requests = found
         script = jit.choose(e.name, bundle_id, e.jit_requests, self.facts, chosen, e.jit_read)
+        return self._start_jit(s, bundle_id, e.name, script)
+
+    def enable_jit_lc(self, bundle_id, script=None):
+        """JIT for an app inside LiveContainer, in one tap (owner, 1.4.0-alpha.3):
+        LiveContainer started under the debugger with the app as its `selected`
+        one, as its own JIT launch does (lcapps.py), served as StikDebug serves
+        it. `script`: the user's choice, else saved for the app ("lc:" and its
+        identifier), else the script LiveContainer keeps for it (on a device
+        with TXM, where LiveContainer hands it to StikDebug), else universal.js
+        (LiveContainer's apps ask through its process)."""
+        s = self.jit_device()
+        lc = self.lc_id(s)
+        before = (lcapps.saved() or {"apps": []})["apps"]
+        self.step("Reading LiveContainer")
+        afc = services.app_container(s, lc, False)
+        try:
+            found = lcapps.find(afc, bundle_id, before)
+        finally:
+            afc.close()
+        if found is None:
+            raise TaskError("LiveContainer does not have %s, or hides or locks it." % bundle_id)
+        a, own_script = found
+        chosen = script or state.settings()["jit_scripts"].get("lc:" + a["bundle_id"])
+        if not chosen and own_script and (self.facts is None or jit.has_txm(self.facts)):
+            return self._start_jit(s, lc, a["name"], jsjit.PREFIX, ["-selected", a["folder"]],
+                                   ("LiveContainer's script for %s" % a["name"], own_script))
+        script = jit.choose(a["name"], lc, [], self.facts, chosen)
+        return self._start_jit(s, lc, a["name"], script, ["-selected", a["folder"]])
+
+    def _start_jit(self, s, bundle_id, name, script, arguments=(), js=None):
+        """The app started with `script` (an imported one read now; universal.js
+        where scripts cannot run)."""
+        if js is None and script.startswith(jsjit.PREFIX):
+            js = (script[len(jsjit.PREFIX):], jsjit.source(script))
+        if js is not None:
+            if jsjit.usable():
+                js = (js[0], js[1], self.facts is None or jit.has_txm(self.facts))
+            else:
+                log("jit: %s cannot run here: universal.js instead" % js[0])
+                js, script = None, jit.UNIVERSAL_JS
         record = flow.load_record()
-        return jit.enable(s, lambda: self._open_session(record), bundle_id, e.name, self.step, script)
+        return jit.enable(s, lambda: self._open_session(record), bundle_id, name, self.step, script, arguments, js)
+
+    def jit_device(self):
+        """The device, its developer disk image installed (asked once), for JIT."""
+        s = self.device(airplane=True)
+        with self.lock:
+            if self.i["setup"]["devmode"] is False:
+                raise TaskError(DEVMODE_OFF)
+        self.step("Checking the developer disk image")
+        if not jit.ddi_installed(s):
+            size = jit.ddi_download_size(store.client())
+            if size > 0:
+                message = ("The first time, JIT needs Apple's developer disk image: about %d MB is downloaded once."
+                           % ((size + 999999) // 1000000))
+                if self.ask("choice", "Developer disk image", message, ["Download", "Cancel"]) != "Download":
+                    raise TaskError("Cancelled: nothing was downloaded.")
+        if jit.ensure_ddi(s, store.client(), self.step):
+            # The debugger service appears with the image: ask RSD again.
+            self._drop_session()
+            s = self.device()
+        return s
 
     def delete_app(self, bundle_id):
         s = self.device()
@@ -1530,12 +1597,12 @@ class App:
         self._drop_session()
         for name in ("account.plist", "team", "pairing.plist", "installed.json", "catalog.json", "sources.json",
                      "settings.json", "signing-key.der", "anisette-server", "host-uuid", "device-port",
-                     "defaults-seen", "live.json", "device-apps.json", "news.json"):
+                     "defaults-seen", "live.json", "device-apps.json", "news.json", "lc-apps.json"):
             try:
                 os.remove(state.path(name))
             except OSError:
                 pass
-        for d in (state.path("ipas"), state.path("icons"), icons.custom_dir()):
+        for d in (state.path("ipas"), state.path("icons"), icons.custom_dir(), lcapps.icon_dir(), jsjit.folder()):
             state.remove_tree(d)
         enterprise.forget()
         try:

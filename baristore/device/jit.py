@@ -276,9 +276,10 @@ def ensure_ddi(session, client, progress):
 
 # --- app service ----------------------------------------------------------------------
 
-def launch(session, bundle_id, stopped):
+def launch(session, bundle_id, stopped, arguments=()):
     """Launches the app, stopped at its first instruction when `stopped`
-    (apps served through brk must not run before the debugger is there); its
+    (apps served through brk must not run before the debugger is there), with
+    `arguments` (LiveContainer's `-selected FOLDER`: the app it runs); its
     pid."""
     conn = session.connect((APP_SERVICE,))
     try:
@@ -292,7 +293,7 @@ def launch(session, bundle_id, stopped):
             "CoreDevice.featureIdentifier": "com.apple.coredevice.feature.launchapplication",
             "CoreDevice.input": {
                 "applicationSpecifier": {"bundleIdentifier": {"_0": bundle_id}},
-                "options": {"arguments": [], "environmentVariables": {}, "standardIOUsesPseudoterminals": True,
+                "options": {"arguments": list(arguments), "environmentVariables": {}, "standardIOUsesPseudoterminals": True,
                             "startStopped": stopped, "terminateExisting": True, "user": {"active": True},
                             "platformSpecificOptions": plistlib.dumps({}, fmt=plistlib.FMT_XML)},
                 "standardIOIdentifiers": {}},
@@ -408,7 +409,8 @@ def copy_memory(gdb, dest, src, size):
             return
 
 
-# StikDebug's scripts (StikDebug/Scripts, read 2026-12-03) and "attach only".
+# StikDebug's scripts (StikDebug/Scripts, read 2026-12-03) and "attach only";
+# a script the user imported is "js:<its name>" (jsjit.py).
 DETACH, UNIVERSAL_JS, LEGACY_JS, GEODE_JS, MACIOS_JS = "detach", "universal", "legacy", "geode", "macios"
 SCRIPTS = (DETACH, UNIVERSAL_JS, LEGACY_JS, GEODE_JS, MACIOS_JS)
 # The apps StikDebug gives each script (AutoScriptAssignments.swift, the
@@ -462,6 +464,12 @@ def has_txm(facts):
     return version >= (14.5 if m.group(1) == "iPad" else 14.2)
 
 
+def known(script):
+    """A script BariStore has: its own, or one the user imported."""
+    from . import jsjit
+    return script in SCRIPTS or jsjit.source(script) is not None
+
+
 def choose(name, bundle_id, requests, facts, chosen=None, read=True):
     """The script for an app: the user's (`chosen`), else StikDebug's choice:
     none without TXM, its lists by name, LiveContainer served; for apps it
@@ -473,7 +481,7 @@ def choose(name, bundle_id, requests, facts, chosen=None, read=True):
     handlers) would go through the debugger. Code not read (`read` False):
     universal.js, which answers either kind of request. `facts` None (no
     connection yet): as with TXM."""
-    if chosen in SCRIPTS:
+    if chosen and known(chosen):
         return chosen
     if facts is not None and not has_txm(facts):
         return DETACH
@@ -575,18 +583,24 @@ def serving():
         return list(_serving)
 
 
-def _serve_on(own, gdb, conn, script, name):
+def _served(gdb, script):
+    how = serve(gdb, script)
+    if how != "ended":
+        gdb.command("D")
+    return how
+
+
+def _serve_on(own, conn, name, serving):
     """Serves on the app's own tunnel (`own`), with what StikDebug keeps for a
     debug session: the device's heartbeat answered, and a-Shell kept running
     behind the app (silent audio): a request that comes while a-Shell is
-    stopped is never answered."""
+    stopped is never answered. `serving()` answers until the app is let go
+    of; "detached" or "ended"."""
     beating = threading.Event()
     threading.Thread(target=_heartbeat, args=(own, beating), daemon=True, name="heartbeat").start()
     release = awake.hold()
     try:
-        how = serve(gdb, script)
-        if how != "ended":
-            gdb.command("D")
+        how = serving()
         log("jit: %s %s" % (name, how))
     except Exception as e:
         # The tunnel went (a-Shell stopped, the device locked and slept): the
@@ -606,14 +620,16 @@ def _heartbeat(own, done):
         log("jit: heartbeat: %s" % e)
 
 
-def enable(session, open_own, bundle_id, name, progress, script):
+def enable(session, open_own, bundle_id, name, progress, script, arguments=(), js=None):
     """Enables JIT for `bundle_id` (`name`: its display name) with `script`
-    (`choose`) and starts it. A served app is served on a thread of its own
-    and its own tunnel (`open_own()`, as StikDebug's debug sessions have):
-    the store's tasks may close theirs meanwhile. The task ends once the app
+    (`choose`) and starts it with `arguments`. A served app is served on a
+    thread of its own and its own tunnel (`open_own()`, as StikDebug's debug
+    sessions have): the store's tasks may close theirs meanwhile. `js`: a
+    script's (title, text, whether the device has TXM), run as StikDebug
+    runs it (jsjit.py), which attaches by itself. The task ends once the app
     runs (owner, 1.2.4-alpha.2: "JIT aktifleştirilsin yeter")."""
-    log("jit: %s with %s" % (bundle_id, script))
-    served = script != DETACH
+    log("jit: %s with %s" % (bundle_id, js[0] + ".js" if js else script))
+    served = js is not None or script != DETACH
     own = None
     if served:
         progress("Connecting for %s" % name)
@@ -622,7 +638,7 @@ def enable(session, open_own, bundle_id, name, progress, script):
         progress("Starting %s" % name)
         # An app that is only attached and detached starts running: one started
         # stopped stayed frozen after the detach (owner: JITProbe hung).
-        pid = launch(own or session, bundle_id, served)
+        pid = launch(own or session, bundle_id, served, arguments)
         log("jit: %s launched as pid %d" % (bundle_id, pid))
         progress("Attaching the debugger")
         conn = (own or session).connect((DEBUG_PROXY,))
@@ -637,7 +653,7 @@ def enable(session, open_own, bundle_id, name, progress, script):
             gdb.send_raw(b"++")
             if gdb.command("QStartNoAckMode") == "OK":
                 gdb.ack = False
-            attach = gdb.command("vAttach;%x" % pid)
+            attach = "" if js else gdb.command("vAttach;%x" % pid)
         except TimeoutError:
             raise JitError("debugserver did not answer")
         if attach.startswith("E"):
@@ -650,7 +666,12 @@ def enable(session, open_own, bundle_id, name, progress, script):
             except (TimeoutError, OSError):
                 pass
             return "%s started with JIT." % name
-        t = threading.Thread(target=_serve_on, args=(own, gdb, conn, script, name), daemon=True,
+        if js:
+            from . import jsjit
+            serving = lambda: jsjit.run(gdb, pid, js[1], js[0], js[2])
+        else:
+            serving = lambda: _served(gdb, script)
+        t = threading.Thread(target=_serve_on, args=(own, conn, name, serving), daemon=True,
                              name="jit-%s" % bundle_id)
         with _serving_lock:
             _serving.append(t)

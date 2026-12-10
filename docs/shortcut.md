@@ -55,7 +55,8 @@ Once a day keeps 7-day apps going. Off Wi-Fi it does not refresh: Refresh all's 
 2. **Wait**: 3 seconds
 3. **Execute Command** (a-Shell): `baristore openjit` and the app's identifier, Open the app: **Yes**. For example
    `baristore openjit com.kdt.livecontainer.ABCDE12345`; Options › About › Shortcuts › Open with JIT gives it for
-   each app.
+   each app. An app inside LiveContainer: `baristore openjit lc` and its identifier, as My Apps › In
+   LiveContainer shows it (`baristore openjit lc com.example.app`): LiveContainer opens it with JIT at once.
 
 Name it after the app, then ⓘ › **Add to Home Screen**.
 
@@ -63,5 +64,6 @@ Name it after the app, then ⓘ › **Add to Home Screen**.
 - The app starts with JIT at once. On a device with TXM (iOS 26 on newer devices, every device from iOS 27) the app
   asks a-Shell for its JIT memory as it runs: leave a-Shell in the background (silent audio keeps it running) until
   you are done with the app.
-- The JIT script (universal, legacy, geode, macios or detach, as in StikDebug) is chosen in My Apps › the app › JIT
-  script, or given after the identifier: `baristore openjit APP universal`.
+- The JIT script (universal, legacy, geode, macios or detach, as in StikDebug, or one imported in Options › JIT
+  scripts: `js:` and its name) is chosen on the app's page, or given after the identifier:
+  `baristore openjit APP universal`.

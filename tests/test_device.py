@@ -164,7 +164,7 @@ class Serve(unittest.TestCase):
         own = type("Own", (), {"close": lambda self: closed.append("own"),
                                "connect": lambda self, names: (_ for _ in ()).throw(OSError("no heartbeat here"))})()
         gdb = FakeGdb([stop(0x100, 0, 0x4000, 1), stop(0x200, x16=0)], {0x100: BRK(0xF00D), 0x200: BRK(0xF00D)})
-        t = threading.Thread(target=jit._serve_on, args=(own, gdb, conn, jit.UNIVERSAL_JS, "App"))
+        t = threading.Thread(target=jit._serve_on, args=(own, conn, "App", lambda: jit._served(gdb, jit.UNIVERSAL_JS)))
         with jit._serving_lock:
             jit._serving.append(t)
         t.start()
@@ -174,7 +174,7 @@ class Serve(unittest.TestCase):
         self.assertEqual(awake._holders, 0, "the silent audio is let go")
         # A tunnel that goes ends the serving quietly, its connections closed.
         broken = FakeGdb([], {})
-        jit._serve_on(own, broken, conn, jit.UNIVERSAL_JS, "App")
+        jit._serve_on(own, conn, "App", lambda: jit._served(broken, jit.UNIVERSAL_JS))
         self.assertEqual(closed, ["conn", "own", "conn", "own"])
 
     def test_the_app_quits(self):
@@ -229,6 +229,186 @@ class Serve(unittest.TestCase):
         self.assertEqual(jit.serve(gdb, jit.LEGACY_JS), "detached")
         self.assertIn("vCont;S05:1a", gdb.sent)
         self.assertNotIn("m9000,8", gdb.sent)
+
+
+class Scripts(unittest.TestCase):
+    """Imported scripts, run in JavaScriptCore as StikDebug runs them (where
+    this machine has it: libjavascriptcoregtk)."""
+
+    def setUp(self):
+        from baristore.device import jsjit
+        if not jsjit.usable():
+            self.skipTest("no JavaScriptCore here")
+        self.jsjit = jsjit
+
+    def test_stikdebugs_functions(self):
+        # As universal.js does: attach, wait for the request, read its registers, make the region, let go.
+        source = """
+        const le = (h) => BigInt("0x" + h.match(/../g).reverse().join(""));
+        log(`attach = ${send_command(`vAttach;${get_pid().toString(16)}`)}`);
+        let r = send_command("c");
+        let x0 = le(/00:([0-9a-f]{16});/.exec(r)[1]), x1 = le(/01:([0-9a-f]{16});/.exec(r)[1]);
+        if (prepare_memory_region(x0, x1) !== "OK") throw "not OK";
+        if (hasTXM() !== true || resume_app() !== "OK") throw "wrong answers";
+        send_command(`P20=${"0".repeat(16)};thread:1a;`);
+        send_command("D");
+        """
+        gdb = FakeGdb([stop(0x100, 0x7000000000, 0x8000, 1)], {})
+        self.assertEqual(self.jsjit.run(gdb, 0x1234, source, "test", True), "detached")
+        self.assertEqual(gdb.sent[0], "vAttach;1234")
+        self.assertIn("M7000000000,1:69", gdb.sent)
+        self.assertIn("M7000004000,1:69", gdb.sent)
+        self.assertEqual(gdb.sent[-1], "D", "detached by the script, not again")
+        self.assertEqual(gdb.sent.count("D"), 1)
+
+    def test_the_app_ends_and_a_script_that_runs_on(self):
+        # The app quits; a script that goes on asking (and catches what it is told) is stopped.
+        source = 'while (true) { try { send_command("c"); } catch (e) {} }'
+        gdb = FakeGdb(["W00"], {})
+        self.assertEqual(self.jsjit.run(gdb, 1, source, "loop", True), "ended")
+        self.assertEqual(gdb.sent, ["c"])
+
+    def test_an_error_lets_go(self):
+        gdb = FakeGdb([], {})
+        self.assertEqual(self.jsjit.run(gdb, 1, "send_command(", "broken", False), "detached")
+        self.assertEqual(gdb.sent, ["D"], "an app left attached is let go")
+
+
+def own_home(test):
+    """A home of the test's own, for what it keeps."""
+    import tempfile
+    old = os.environ.get("BARISTORE_HOME")
+    os.environ["BARISTORE_HOME"] = tempfile.mkdtemp(prefix="baristore-test-home-")
+
+    def back():
+        if old is None:
+            os.environ.pop("BARISTORE_HOME", None)
+        else:
+            os.environ["BARISTORE_HOME"] = old
+    test.addCleanup(back)
+
+
+class KeptScripts(unittest.TestCase):
+    """Options › JIT scripts: imported scripts kept by name."""
+
+    def test_kept_by_name(self):
+        from baristore.device import jsjit
+        own_home(self)
+        sid = jsjit.add("My Emu/../x.js", "log(1)")
+        self.assertEqual(sid, "js:x")
+        self.assertEqual(jsjit.add("Ünïcode Emu.JS", "log(2)"), "js:Ünïcode Emu")
+        self.assertEqual([s["id"] for s in jsjit.listed()], ["js:x", "js:Ünïcode Emu"])
+        self.assertEqual(jsjit.source("js:x"), "log(1)")
+        self.assertIsNone(jsjit.source("js:../x"))
+        self.assertTrue(jit.known("js:x") and jit.known("legacy") and not jit.known("js:y"))
+        self.assertEqual(jit.choose("Delta", "x.delta", [], None, "js:x"), "js:x")
+        with self.assertRaises(ValueError):
+            jsjit.add("empty.js", "  ")
+        jsjit.remove("js:x")
+        self.assertIsNone(jsjit.source("js:x"))
+
+
+class FakeAfc:
+    """LiveContainer's container as house_arrest serves it: {path: bytes}."""
+
+    def __init__(self, files):
+        self.files, self.reads = files, []
+
+    def read_dir(self, path):
+        from baristore.device import services
+        names = {p[len(path) + 1:].split("/")[0] for p in self.files if p.startswith(path + "/")}
+        if not names:
+            raise services.ServiceError("AFC error 8")
+        return sorted(names)
+
+    def read_file(self, path, most):
+        from baristore.device import services
+        self.reads.append(path)
+        if path not in self.files:
+            raise services.ServiceError("AFC error 8")
+        return self.files[path]
+
+
+def lc_app(folder, info, lc=None, icon=None):
+    import plistlib
+    base = "/Documents/Applications/" + folder
+    files = {base + "/Info.plist": plistlib.dumps(info)}
+    if lc is not None:
+        files[base + "/LCAppInfo.plist"] = plistlib.dumps(lc)
+    if icon is not None:
+        files[base + "/LCAppIconLight.png"] = icon
+    return files
+
+
+class InLiveContainer(unittest.TestCase):
+    """My Apps › In LiveContainer (lcapps.py)."""
+
+    def setUp(self):
+        from baristore import lcapps
+        own_home(self)
+        self.lcapps = lcapps
+        self.files = {}
+        self.files.update(lc_app("A1B2.app", {"CFBundleIdentifier": "com.example.emu", "CFBundleName": "Emu",
+                                              "CFBundleShortVersionString": "1.2"},
+                                 {"isJITNeeded": True, "jitLaunchScriptJs": base64.b64encode(b"log(1)").decode()},
+                                 b"\x89PNG emu"))
+        # As LiveContainer keeps an app whose identifier it changed: its own one is LCOrignalBundleIdentifier.
+        self.files.update(lc_app("C3D4.app", {"CFBundleIdentifier": "com.kdt.livecontainer.renamed",
+                                              "CFBundleDisplayName": "Reader", "CFBundleVersion": "7"},
+                                 {"doUseLCBundleId": True, "LCOrignalBundleIdentifier": "app.reader.Reader"}))
+        self.files.update(lc_app("E5F6.app", {"CFBundleIdentifier": "com.example.hidden"}, {"isHidden": True}))
+        self.files.update(lc_app("G7H8.app", {"CFBundleIdentifier": "com.example.locked"}, {"isLocked": True}))
+        self.files["/Documents/Applications/notes.txt"] = b"x"
+
+    def test_read_as_livecontainer_lists_them(self):
+        apps = self.lcapps.read(FakeAfc(self.files))
+        self.assertEqual([(a["bundle_id"], a["name"], a["version"], a["jit"], a["lc_script"]) for a in apps],
+                         [("com.example.emu", "Emu", "1.2", True, True), ("app.reader.Reader", "Reader", "7", False, False)])
+        self.assertTrue(apps[0]["icon"].startswith("lc:com.example.emu.png#"))
+        self.assertEqual(self.lcapps.icon(apps[0]["icon"]), b"\x89PNG emu")
+        self.assertEqual(apps[1]["icon"], "")
+        self.assertIsNone(self.lcapps.icon("lc:../state.json#0"))
+        self.assertEqual(self.lcapps.read(FakeAfc({})), [], "no Applications folder: no apps")
+
+    def test_an_icon_is_read_again_only_for_a_new_version(self):
+        before = self.lcapps.read(FakeAfc(self.files))
+        afc = FakeAfc(self.files)
+        self.lcapps.read(afc, before)
+        self.assertNotIn("/Documents/Applications/A1B2.app/LCAppIconLight.png", afc.reads)
+        before[0]["version"] = "1.1"
+        afc = FakeAfc(self.files)
+        self.lcapps.read(afc, before)
+        self.assertIn("/Documents/Applications/A1B2.app/LCAppIconLight.png", afc.reads)
+
+    def test_found_with_its_script(self):
+        found = self.lcapps.find(FakeAfc(self.files), "COM.example.EMU")
+        self.assertEqual((found[0]["folder"], found[1]), ("A1B2.app", "log(1)"))
+        self.assertEqual(self.lcapps.find(FakeAfc(self.files), "app.reader.Reader")[1], "")
+        self.assertIsNone(self.lcapps.find(FakeAfc(self.files), "com.example.hidden"))
+        self.assertIsNone(self.lcapps.find(FakeAfc(self.files), "com.example.none"))
+        # A folder known from the last read is looked at first; one that no longer holds the app is passed over.
+        before = [{"folder": "C3D4.app", "bundle_id": "com.example.emu"}]
+        self.assertEqual(self.lcapps.find(FakeAfc(self.files), "com.example.emu", before)[0]["folder"], "A1B2.app")
+
+    def test_kept_and_icons_pruned(self):
+        apps = self.lcapps.read(FakeAfc(self.files))
+        self.lcapps.save("com.kdt.livecontainer", apps)
+        self.assertEqual(self.lcapps.saved()["apps"], apps)
+        self.lcapps.save("com.kdt.livecontainer", apps[1:])
+        self.assertIsNone(self.lcapps.icon(apps[0]["icon"]), "the icon of an app LiveContainer no longer has goes")
+
+    def test_updates_from_the_sources(self):
+        self.assertTrue(self.lcapps.newer("1.10", "1.9") and not self.lcapps.newer("1.2", "1.2.0")
+                        and not self.lcapps.newer("nightly", "1.0"))
+        apps = self.lcapps.read(FakeAfc(self.files))
+        catalog = [{"key": "emu", "bundle_id": "com.example.EMU", "versions": [
+            {"version": "2.0b1", "channel": "beta"}, {"version": "1.4", "channel": ""},
+            {"version": "1.3", "channel": ""}, {"version": "1.1", "channel": ""}]},
+            {"key": "reader", "bundle_id": "app.reader.Reader", "versions": [{"version": "6", "channel": ""}]}]
+        d = self.lcapps.with_updates({"apps": apps, "at": 1}, catalog)
+        self.assertEqual(d["apps"][0]["update"], {"key": "emu", "version": 1, "to": "1.4"})
+        self.assertIsNone(d["apps"][1]["update"])
+        self.assertIsNone(self.lcapps.with_updates(None, catalog))
 
 
 class Requests(unittest.TestCase):

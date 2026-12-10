@@ -154,7 +154,7 @@ textarea.log { width: 100%; height: 50vh; border: 0; border-radius: 16px; backgr
 .searchbox input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 17px; }
 .searchbox input::-webkit-search-cancel-button { -webkit-appearance: none; }
 select.pick { appearance: none; -webkit-appearance: none; font-size: 15px; color: var(--acc); background: var(--chip);
-  border: 0; border-radius: 999px; padding: 6px 12px; max-width: 60%; font-weight: 600; }
+  border: 0; border-radius: 999px; padding: 6px 12px; max-width: 66%; font-weight: 600; text-overflow: ellipsis; }
 /* A switch, iOS's; `switch` on its input gives the device's own tap where WebKit has it (iOS 18). */
 .switch { position: relative; width: 51px; height: 31px; flex: none; }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
@@ -182,7 +182,7 @@ select.pick { appearance: none; -webkit-appearance: none; font-size: 15px; color
 @keyframes dot { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } }
 .check { color: var(--acc); width: 20px; height: 20px; stroke-width: 2.6; }
 .cmd { display: flex; align-items: center; gap: 8px; background: var(--chip); border-radius: 12px; padding: 8px 8px 8px 12px; margin: 6px 0; }
-.cmd code { flex: 1; min-width: 0; font: 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
+.cmd code { flex: 1; min-width: 0; font: 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
 .secret { font: 600 22px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; text-align: center; padding: 12px;
   background: var(--chip); border-radius: 12px; margin: 10px 0 0; user-select: all; -webkit-user-select: all; }
 input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
@@ -254,6 +254,10 @@ img.fade.ok { opacity: 1; }
 .dhead .col { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; padding: 2px 0; }
 .dhead h1 { font-size: 23px; font-weight: 760; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
 .dhead .sub { color: var(--muted); font-size: 15px; }
+/* An install page's name and developer centred over Install; larger where Install to LiveContainer is not under it
+   (owner, 1.4.0-alpha.3: left-aligned they looked odd, and without the link the gap above Install was too wide). */
+.dhead.ins .col { text-align: center; }
+.dhead.ins.solo h1 { font-size: 27px; }
 .dhead .acts { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 8px; max-width: 320px; }
 .dhead .btn.dl { min-height: 40px; padding: 0 12px; gap: 6px; border-radius: 13px; font-size: 16px; }
 .dhead .btn.dl svg.i { width: 20px; height: 20px; stroke-width: 2.1; }
@@ -317,7 +321,7 @@ img.fade.ok { opacity: 1; }
 .banner { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 6px 16px 0; padding: 12px 14px; border-radius: 18px;
   background: var(--soft); color: var(--acc); font-weight: 650; text-align: start; }
 .banner.quiet { background: var(--card); color: var(--text); font-weight: 400; }
-.banner .n { min-width: 24px; height: 24px; border-radius: 12px; background: var(--acc); color: var(--bg); font-size: 13px; display: grid;
+.banner .n, .li .val .n { min-width: 24px; height: 24px; border-radius: 12px; background: var(--acc); color: var(--bg); font-size: 13px; display: grid;
   place-items: center; padding: 0 7px; font-weight: 700; }
 .refall { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 12px 16px 0; padding: 14px; border-radius: 20px;
   background: var(--card); text-align: start; }
@@ -1164,6 +1168,17 @@ function atHome() {
   navN = aheadN = 0;
   staleAhead = false;
 }
+/** After a swipe at a home: WebKit takes no picture while its swipe's picture shows (up to 3 s), and a picture it
+ *  showed can be dropped, so a second swipe showed a white page and the guard's picture is taken again once the
+ *  swipe is over (owner, 1.4.0-alpha.3). The swipe itself cannot be stopped: with nothing behind, a-Shell's own
+ *  swipe takes the page away. */
+let guardTimers = [];
+function guardAgain() {
+  guardTimers.forEach(clearTimeout);
+  guardTimers = [1200, 3400].map((ms) => setTimeout(() => {
+    if (!moving && navN === 0 && depth() === 0 && !paneSwipe?.on) go(-1, atHome);
+  }, ms));
+}
 /** One of our own moves through the history; `then` once it is made. */
 function go(delta, then) {
   moving = { then };
@@ -1200,7 +1215,7 @@ addEventListener("popstate", (e) => {
   // A swipe (or a-Shell's own back and forward buttons).
   clearTimeout(settleTimer);
   const d = depth();
-  if (navN < 0) { if (d > 0) leave(d, ""); else atHome(); }
+  if (navN < 0) { if (d > 0) leave(d, ""); else { atHome(); guardAgain(); } }
   else if (navN < d) { staleAhead = true; leave(d - navN, ""); }
   else if (navN > d) go(d - navN, () => {});
   else settleSoon();
@@ -1214,7 +1229,7 @@ const OPEN = {};
  *  is where they were. Only what names a page is kept (an IPA added, a report written, a typed password are not). */
 const KEPT = { app: ["key", "v", "from"], category: ["cat"], search: ["q"], sources: [], source: ["url"], updates: [], appids: [], news: [], story: ["id", "src"], newssources: [],
   installed: ["id"], account: [], pairing: [], install: [], appearance: [], language: [], shortcuts: [], help: [], storage: [],
-  about: [], certs: [], anisette: [], log: [], home: [] };
+  about: [], certs: [], anisette: [], log: [], home: [], lcapps: [], lcapp: ["id"], scripts: [] };
 function saveNav() {
   const keep = (s) => s.filter((p) => p.kind in KEPT).map((p) => Object.fromEntries(["kind", ...KEPT[p.kind]].map((k) => [k, p[k]])));
   try { sessionStorage.setItem("nav", JSON.stringify({ tab, stacks: { [tab]: keep(stacks[tab]) } })); } catch (e) {}
@@ -1249,6 +1264,7 @@ function pageTitle(p) {
   if (p.kind === "category") return categoryName(p.cat);
   if (p.kind === "source") return C.sources.find((x) => x.url === p.url)?.name || t("Sources");
   if (p.kind === "installed") return (S.installed || []).find((x) => x.bundle_id === p.id)?.name || t("Back");
+  if (p.kind === "lcapp") return lcAppOf(p.id)?.name || t("Back");
   if (p.kind === "story") return storyOf(p)?.title || t("News");
   return TITLES[p.kind]?.() || t("Back");
 }
@@ -1256,7 +1272,7 @@ const TITLES = {
   search: () => t("Search"), sources: () => t("Sources"), updates: () => t("Updates"), appids: () => t("App IDs"), local: () => t("Add IPA"), news: () => t("News"),
   account: () => t("Apple ID"), pairing: () => t("Pairing"), install: () => t("Install options"), appearance: () => t("Appearance"),
   language: () => t("Language"), shortcuts: () => t("Shortcuts"), help: () => t("Help"), storage: () => t("Storage"), about: () => t("About"),
-  newssources: () => t("News sources"), enterprises: () => t("Enterprise certificates"), certs: () => t("Certificates"), anisette: () => t("Anisette server"), log: () => t("Log"), reuse: () => t("Reuse an App ID"),
+  newssources: () => t("News sources"), lcapps: () => t("In LiveContainer"), scripts: () => t("JIT scripts"), enterprises: () => t("Enterprise certificates"), certs: () => t("Certificates"), anisette: () => t("Anisette server"), log: () => t("Log"), reuse: () => t("Reuse an App ID"),
   enterprise: () => t("Enterprise certificate"), p12: () => t("Import a certificate"), switchin: () => t("Switching to {0}", APP),
   report: () => cur().type === "bug" ? t("Report a problem") : t("Request or suggestion"),
 };
@@ -2437,13 +2453,14 @@ function squareIcon(file) {
 /** Whether LiveContainer is on this device, whoever installed it (the device's app list, asked when BariStore
  *  connects and with the App IDs; BariStore's own list before that): Install to LiveContainer is offered then
  *  (`app`: not for LiveContainer itself). */
-function hasLiveContainer(app) {
-  const lc = (id) => String(id || "").toLowerCase().startsWith("com.kdt.livecontainer");
-  // Not on LiveContainer's own pages, its copies' (com.kdt.LiveContainer2, 3) too.
-  return !lc(app?.bundle_id)
-    && ((S.installed || []).some((i) => i.kind === "livecontainer" || i.kind === "livecontainer+sidestore")
-      || (S.device_apps || []).some((d) => lc(d.bundle_id) || d.name === "LiveContainer"));
+const isLc = (id) => String(id || "").toLowerCase().startsWith("com.kdt.livecontainer");
+/** LiveContainer is on the device (BariStore installed it, or the device's apps last seen have it). */
+function lcOnDevice() {
+  return (S.installed || []).some((i) => i.kind === "livecontainer" || i.kind === "livecontainer+sidestore")
+    || (S.device_apps || []).some((d) => isLc(d.bundle_id) || d.name === "LiveContainer");
 }
+// Not on LiveContainer's own pages, its copies' (com.kdt.LiveContainer2, 3) too.
+function hasLiveContainer(app) { return !isLc(app?.bundle_id) && lcOnDevice(); }
 /** The install button: Update or Install again when the new build goes over an installed one. */
 function installLabel(app, version, opts) {
   const c = idChoice(app, opts);
@@ -2476,11 +2493,12 @@ function installHead(app, p, { title, sub, version, lc }) {
   const label = installLabel(app, version, p.opts);
   const installed = p.kind === "app" ? copiesOf(app)[0] : null;
   const lcApp = C.apps.find((a) => String(a.bundle_id || "").toLowerCase() === "com.kdt.livecontainer");
-  return `<div class="dhead" id="dhead">${iconHtml(app, "i128")}<div class="col"><h1 dir="auto">${esc(title)}</h1>
+  const lcLink = hasLiveContainer(app);
+  return `<div class="dhead ins${lcLink ? "" : " solo"}" id="dhead">${iconHtml(app, "i128")}<div class="col"><h1 dir="auto">${esc(title)}</h1>
       <div class="sub ell" dir="auto">${esc(sub)}</div>
       ${installed ? `<div><span class="chip good">${t("Installed {0}", esc(installed.version))}</span></div>` : ""}
       <div class="acts"><button class="btn dl" onclick="${p.kind === "app" ? "install()" : "installLocal()"}">${ic("dl")}<span class="ell">${label}</span></button>
-        ${hasLiveContainer(app) ? `<button class="lclink" onclick="${lc}">${lcApp ? iconHtml(lcApp, "i20") : ic("box")}<span class="ell">${t("Install to LiveContainer")}</span></button>` : ""}
+        ${lcLink ? `<button class="lclink" onclick="${lc}">${lcApp ? iconHtml(lcApp, "i20") : ic("box")}<span class="ell">${t("Install to LiveContainer")}</span></button>` : ""}
       </div></div></div>`;
 }
 /** The bar's middle once the head is scrolled away: the icon and Install. */
@@ -2774,8 +2792,61 @@ VIEWS.home_apps = (p) => {
       || `<div class="empty">${t("Apps you install from BariStore appear here.")}<br>${freeTeam() ? t("A free Apple ID keeps them for 7 days: refresh them before that.") : t("Refresh them before they expire.")}</div>`}</div>
     ${freeTeam() && list.length ? foot(t("A free Apple ID can have 3 of these apps at a time. BariStore itself runs in {0} and does not count.", APP)) : ""}
     ${list.length ? foot(t("Touch and hold an app for more.")) : ""}
-    ${S.setup.signed_in ? `<div class="card ics" style="margin-top:24px">${navRow("push({kind:'appids'})", sq("idc", COLOURS.teal), t("App IDs"),
-      S.app_ids?.list && S.app_ids.free ? t("{0} of {1} left", S.app_ids.left, S.app_ids.max) : "")}</div>` : ""}`;
+    ${lcOnDevice() || S.setup.signed_in ? `<div class="card ics" style="margin-top:24px">${lcOnDevice() ? lcRow() : ""}
+      ${S.setup.signed_in ? navRow("push({kind:'appids'})", sq("idc", COLOURS.teal), t("App IDs"),
+      S.app_ids?.list && S.app_ids.free ? t("{0} of {1} left", S.app_ids.left, S.app_ids.max) : "") : ""}</div>` : ""}`;
+};
+/** My Apps › In LiveContainer: its count, or how many have an update. */
+function lcRow() {
+  const apps = S.lc_apps?.apps || [], ups = apps.filter((a) => a.update).length;
+  const lcApp = C.apps.find((a) => String(a.bundle_id || "").toLowerCase() === "com.kdt.livecontainer");
+  return navRow("push({kind:'lcapps'})", lcApp ? iconHtml(lcApp, "i30") : sq("box", COLOURS.blue), t("In LiveContainer"),
+    ups ? `<span class="n">${ups}</span>` : apps.length || "");
+}
+// ---------------------------------------------------------------- in LiveContainer
+/** LiveContainer's apps (lcapps.py): read on the device each time the page opens, the last list shown meanwhile.
+ *  One tap opens one with JIT: LiveContainer starts under the debugger with it (owner, 1.4.0-alpha.3). Its shared
+ *  apps (in its app group) cannot be read, nor are its hidden or locked ones shown. */
+OPEN.lcapps = (p) => {
+  p.loading = true; p.error = "";
+  act("lc_apps").then((r) => { p.loading = false; if (!r.ok) p.error = r.message || "LiveContainer could not be read."; render(); });
+};
+const lcApps = () => (S.lc_apps?.apps || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+const lcAppOf = (id) => (S.lc_apps?.apps || []).find((a) => a.bundle_id === id);
+function lcJit(id, name) { haptic(); act("jit", { bundle_id: id, name, lc: true }).then((r) => { if (!r.ok) toast(r.message, true); }); }
+VIEWS.lcapps = (p) => {
+  const apps = lcApps();
+  const status = p.loading ? t("Reading LiveContainer…") : p.error
+    ? `${esc(tr(p.error))} <button class="textbtn" onclick="OPEN.lcapps(cur());render()">${t("Try again")}</button>` : "";
+  const rows = batched(apps, p, (a) => `<div class="li tap" role="button" data-lc="${esc(a.bundle_id)}" onclick="push({kind:'lcapp',id:this.dataset.lc})">
+      ${iconHtml(a)}<div class="grow"><div class="ell b" dir="auto">${esc(a.name)}</div><div class="ell muted small">${esc(a.version)}</div>
+      ${a.update ? `<div class="ell small b" style="color:var(--acc)">${t("Update: {0}", esc(a.update.to))}</div>` : ""}</div>
+      <button class="get" data-id="${esc(a.bundle_id)}" data-name="${esc(a.name)}" onclick="event.stopPropagation();lcJit(this.dataset.id, this.dataset.name)">${ic("bolt")} JIT</button></div>`);
+  return pageHtml(t("In LiveContainer"), `${status ? `<div class="foot" style="padding-top:0">${status}</div>` : ""}
+    <div class="card apps" style="margin-top:${status ? 12 : 0}px">${rows || `<div class="empty">${p.loading ? t("Reading LiveContainer…") : t("No apps in LiveContainer yet.")}</div>`}</div>
+    ${foot(t("JIT opens the app in LiveContainer at once. Apps it shares with LiveContainer2 and 3, and its hidden or locked apps, do not show here."))}`);
+};
+VIEWS.lcapp = (p) => {
+  const a = lcAppOf(p.id);
+  if (!a) return navBar() + `<div class="empty" style="padding-top:20vh">${t("LiveContainer no longer has this app.")}</div>`;
+  const line = (k, v) => `<div class="li"><div class="grow muted">${k}</div><div class="small" style="max-width:62%;word-break:break-all;text-align:end">${v}</div></div>`;
+  const command = "baristore openjit lc " + a.bundle_id;
+  const auto = a.lc_script ? t("LiveContainer's") : JIT_NAMES.universal;
+  return navBar(iconHtml(a, "i30"))
+    + `<div class="dhead" id="dhead">${iconHtml(a, "i96")}<div class="col"><h1 dir="auto">${esc(a.name)}</h1><div class="sub">${esc(a.version)}</div>
+      <div class="acts"><button class="get fill" data-id="${esc(a.bundle_id)}" data-name="${esc(a.name)}" onclick="lcJit(this.dataset.id, this.dataset.name)">${ic("bolt")} ${t("Open with JIT")}</button>
+        <button class="get" data-f="${esc(a.folder)}" onclick="act('lc_open',{folder:this.dataset.f}).then((r) => { if (!r.ok) toast(r.message, true); })">${t("Open")}</button></div></div></div>
+    ${a.update ? `${lab(t("Update"))}<div class="card"><div class="li"><div class="grow"><div class="b" style="color:var(--acc)">${esc(a.update.to)}</div>
+      <div class="muted small">${t("Now {0}", esc(a.version || "?"))}</div></div>
+      <button class="get fill" data-k="${esc(a.update.key)}" data-v="${a.update.version}" data-name="${esc(a.name)}"
+        onclick="act('lc_install',{key:this.dataset.k,version:+this.dataset.v,name:this.dataset.name}).then((r) => { if (!r.ok) toast(r.message, true); })">${t("Update")}</button></div></div>
+      ${foot(t("LiveContainer downloads and installs it."))}` : ""}
+    ${lab("JIT")}<div class="card">${jitScriptRow("lc:" + a.bundle_id, auto)}</div>
+    ${foot(t("Automatic: the script LiveContainer keeps for the app, else Universal, which answers what the app asks through LiveContainer."))}
+    ${lab(t("Shortcut"))}<div class="card"><div class="li"><div class="cmd" style="flex:1;margin:0"><code>${esc(command)}</code>
+      <button class="get" data-t="${esc(command)}" onclick="copyText(this.dataset.t)">${t("Copy")}</button></div></div></div>
+    ${foot(t("For Execute Command in a Shortcut, as Options › Shortcuts › Open with JIT shows."))}
+    ${lab(t("About this app"))}<div class="card">${line(t("Identifier"), esc(a.bundle_id))}${line(t("Launch with JIT"), a.jit ? t("On") : t("Off"))}</div>`;
 };
 // A tap opens the app's page; a touch held (or a right click) opens its menu, the device's tap with it.
 let holdTimer = 0, held = null;
@@ -2879,7 +2950,7 @@ VIEWS.installed = (p) => {
       ${line(t("Installed from"), i.source_url ? t("Store") : t("Added IPA"))}
       ${S.setup.enterprise.length ? line(t("Signed by"), i.signer ? esc(S.setup.enterprise.find((c) => c.serial === i.signer)?.team_name || "") : t("Apple ID")) : ""}
       ${line(ids.length > 1 ? t("App IDs") : "App ID", (ids.length ? ids : [i.bundle_id]).map(esc).join("<br>"))}</div>
-    ${lab("JIT")}<div class="card">${jitScriptRow(i)}</div>
+    ${lab("JIT")}<div class="card">${jitScriptRow(i.bundle_id, t(JIT_NAMES[i.jit_auto] || "Attach only"))}</div>
     ${lab(t("Options"))}<div class="card ics">
       ${memoryButton ? action("turnOnMemory(this.dataset.id)", "cpu", COLOURS.orange, t("Turn on Increased Memory Limit")) : ""}
       ${action("changeIcon(this.dataset.id)", "image", COLOURS.green, t("Change icon"))}
@@ -2894,12 +2965,14 @@ const JIT_NAMES = { universal: "Universal", legacy: "Legacy", geode: "Geode", ma
  *  while it runs (an emulator, LiveContainer's apps), "Attach only" marks it debugged and lets go. Automatic:
  *  StikDebug's lists, else the requests found in the app's code (universal when it was not read); attach only on a
  *  device without TXM. */
-function jitScriptRow(i) {
-  const saved = (S.settings.jit_scripts || {})[i.bundle_id] || "";
-  const opt = (v, label) => `<option value="${v}"${saved === v ? " selected" : ""}>${label}</option>`;
+function jitScriptRow(key, auto) {
+  const saved = (S.settings.jit_scripts || {})[key] || "";
+  const opt = (v, label) => `<option value="${esc(v)}"${saved === v ? " selected" : ""}>${label}</option>`;
+  const own = S.scripts || [];
   return `<div class="li"><div class="grow">${t("JIT script")}</div>
-    <select class="pick" data-id="${esc(i.bundle_id)}" onchange="setJitScript(this.dataset.id, this.value)" aria-label="${t("JIT script")}">
-      ${opt("", t("Automatic: {0}", t(JIT_NAMES[i.jit_auto] || "Attach only")))}${Object.entries(JIT_NAMES).map(([v, label]) => opt(v, t(label))).join("")}</select></div>`;
+    <select class="pick" data-id="${esc(key)}" onchange="setJitScript(this.dataset.id, this.value)" aria-label="${t("JIT script")}">
+      ${opt("", t("Automatic: {0}", auto))}${Object.entries(JIT_NAMES).map(([v, label]) => opt(v, t(label))).join("")}
+      ${own.length ? `<optgroup label="${t("Imported")}">${own.map((x) => opt(x.id, esc(x.name))).join("")}</optgroup>` : ""}</select></div>`;
 }
 function setJitScript(id, value) {
   const m = { ...(S.settings.jit_scripts || {}) };
@@ -3000,7 +3073,8 @@ function accountCard() {
   const avatar = st.signed_in && initials ? `<span class="avatar">${esc(initials)}</span>` : `<span class="avatar" style="background:var(--track);color:var(--muted)">${ic("person")}</span>`;
   // The account holder's name large, the email under it (owner, 1.4.0-alpha.2); the email and the team without a name.
   const [name, sub] = !st.signed_in ? [t("Apple ID"), t("Not signed in.")] : st.name ? [st.name, st.email] : [st.email, st.team_name || st.team || "Apple ID"];
-  return `<div class="card"><button class="acct" onclick="push({kind:'account'})">${avatar}<div class="grow"><div class="b ell" style="font-size:19px" dir="auto">${esc(name)}</div>
+  // As far under the title as My Apps' Updates (owner, 1.4.0-alpha.3: Options' card sat closer).
+  return `<div class="card" style="margin-top:6px"><button class="acct" onclick="push({kind:'account'})">${avatar}<div class="grow"><div class="b ell" style="font-size:19px" dir="auto">${esc(name)}</div>
     <div class="muted small ell" dir="auto">${esc(sub)}</div></div>${chev()}</button></div>`;
 }
 const THEMES = { system: "System", light: "Light", dark: "Dark" };
@@ -3011,7 +3085,8 @@ VIEWS.home_options = () => {
     <div class="card ics" style="margin-top:22px">
       ${navRow("push({kind:'pairing'})", sq("link", COLOURS.green), t("Pairing"), st.paired ? esc(st.device_name || t("Paired")) : t("Not paired"))}
       ${navRow("push({kind:'enterprises'})", sq("cert", COLOURS.purple), t("Enterprise certificates"), st.enterprise.length || t("None"))}
-      ${navRow("push({kind:'install'})", sq("sliders", COLOURS.orange), t("Install options"))}</div>
+      ${navRow("push({kind:'install'})", sq("sliders", COLOURS.orange), t("Install options"))}
+      ${navRow("push({kind:'scripts'})", sq("code", COLOURS.red), t("JIT scripts"), (S.scripts || []).length || "")}</div>
     <div class="card ics">
       ${navRow("push({kind:'appearance'})", sq("moon", COLOURS.indigo), t("Appearance"), t(THEMES[set.theme || "system"]))}
       ${navRow("push({kind:'language'})", sq("globe", COLOURS.blue), t("Language"), esc(lang))}</div>
@@ -3091,6 +3166,35 @@ VIEWS.language = () => {
     <div class="card" style="margin-top:22px">${LANGUAGES.map(([c, n]) => row(c, n)).join("")}</div>`);
 };
 
+// ---------------------------------------------------------------- JIT scripts
+/** Options › JIT scripts: StikDebug's, built in, and .js files the user imports, run as StikDebug runs them
+ *  (jsjit.py: the same functions); each app's is chosen on its page (owner, 1.4.0-alpha.3). */
+const SCRIPT_ABOUT = { universal: "Answers both kinds of request until the app lets go (emulators, LiveContainer).",
+  legacy: "One region, then lets go (UTM, DolphiniOS, Flycast).", geode: "Geode's requests.", macios: "Three regions, then lets go." };
+VIEWS.scripts = () => {
+  const own = S.scripts || [];
+  const built = Object.entries(SCRIPT_ABOUT).map(([k, about]) => `<div class="li"><div class="grow"><div>${t(JIT_NAMES[k])}</div>
+    <div class="muted small">${t(about)}</div></div></div>`).join("");
+  const rows = own.map((x) => `<div class="li">${sq("code", COLOURS.red)}<div class="grow"><div class="ell" dir="auto">${esc(x.name)}</div>
+    <div class="muted small" dir="ltr">${Math.max(1, Math.round(x.size / 1000))} KB</div></div>
+    <button class="get" data-id="${esc(x.id)}" data-name="${esc(x.name)}" onclick="removeScript(this.dataset.id, this.dataset.name)">${t("Delete")}</button></div>`).join("");
+  return pageHtml(t("JIT scripts"), `<p class="foot" style="padding-top:0">${t("A script answers what an app asks of the debugger while it runs, as StikDebug's do. Choose each app's on its page.")}</p>
+    ${lab(t("Imported"))}<div class="card ics">${rows || `<div class="empty">${t("None yet.")}</div>`}</div>
+    <div class="card ics" style="margin-top:12px"><button class="li tap act" onclick="importScript()">${sq("plus", COLOURS.blue)}<span class="grow t">${t("Import a script (.js)")}</span></button></div>
+    ${foot(t("A script made for StikDebug works here: BariStore gives it the same functions."))}
+    ${lab(t("Built in"))}<div class="card">${built}</div>`);
+};
+function importScript() {
+  pickFile(".js,text/javascript,application/javascript", (name, text) => {
+    try { new Function(text); } catch (e) { toast(t("That is not a script: {0}", e.message), true); return; }
+    act("script_add", { name, text }).then((r) => { if (r.ok) { toast(t("Script added")); poll(); } else toast(r.message, true); });
+  }, true);
+}
+function removeScript(id, name) {
+  ask({ title: t("Delete {0}?", name), message: "Apps that use it go back to Automatic.", ok: "Delete", danger: true,
+    run: () => act("script_remove", { id }).then(() => poll()) });
+}
+
 // ---------------------------------------------------------------- shortcuts
 /** Options › Shortcuts (docs/shortcut.md), as on the website: buttons side by side pick a card, the cards scroll
  *  sideways (swipe, snapping) and the button follows. Commands are copied with a tap (a-Shell's pbcopy: its
@@ -3103,11 +3207,14 @@ VIEWS.shortcuts = (p) => {
   const run = (command, open) => step(`<b>Execute Command</b> (${APP})`, `${cmd(command)}${t("Show More")} › Open the app: <b>${open}</b>`);
   const card = (k, title, about, steps, after = "", more = "") => `<div class="shortcut" data-sc="${k}"><h3>${title}</h3>
     <p class="muted small">${about}</p><ol class="actions">${steps}</ol>${after ? `<p class="muted small">${after}</p>` : ""}${more}</div>`;
-  const apps = (S.installed || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-  const pick = apps.find((a) => a.bundle_id === p.app) || apps[0];
-  const jit = apps.length ? `<li class="plain"><select class="pick" onchange="cur().app=this.value;render()" aria-label="${t("App")}">${apps.map((a) =>
-      `<option value="${esc(a.bundle_id)}"${a === pick ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></li>
-      ${step("Connect LocalDevVPN")}${step(t("Wait: 3 seconds"))}${run("baristore openjit " + pick.bundle_id, "Yes")}`
+  // BariStore's apps, then LiveContainer's ("lc " before their identifier: `baristore openjit lc APP`).
+  const apps = (S.installed || []).slice().sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ id: a.bundle_id, name: a.name }));
+  const inLc = lcApps().map((a) => ({ id: "lc " + a.bundle_id, name: a.name }));
+  const pick = [...apps, ...inLc].find((a) => a.id === p.app) || apps[0] || inLc[0];
+  const opts = (list) => list.map((a) => `<option value="${esc(a.id)}"${a === pick ? " selected" : ""}>${esc(a.name)}</option>`).join("");
+  const jit = pick ? `<li class="plain"><select class="pick" onchange="cur().app=this.value;render()" aria-label="${t("App")}">${opts(apps)}
+      ${inLc.length ? `<optgroup label="${t("In LiveContainer")}">${opts(inLc)}</optgroup>` : ""}</select></li>
+      ${step("Connect LocalDevVPN")}${step(t("Wait: 3 seconds"))}${run("baristore openjit " + pick.id, "Yes")}`
     : `<li class="plain"><div class="muted small">${t("Install an app first.")}</div></li>`;
   return pageHtml(t("Shortcuts"), `<p class="foot" style="padding-top:0">${t("Made once in the Shortcuts app, with {0}'s Execute Command.", APP)}</p>
     <div class="sctabs" role="tablist" aria-label="${t("Shortcuts")}">${SHORTCUTS.map(([k, label]) =>
@@ -3123,7 +3230,7 @@ VIEWS.shortcuts = (p) => {
     ${card("auto", t("Refresh by itself"), t("Runs Refresh all every day. Make Refresh all first."),
       `${step(t("Automation › New Automation"), t("Time of Day, Daily (or When Charger Is Connected), Run Immediately."))}
       ${step(t("Run Shortcut: Refresh all"))}`, t("Needs Wi-Fi with LocalDevVPN; off Wi-Fi, the notification says so."))}
-    ${card("jit", t("Open an app with JIT"), t("Starts the app with JIT at once."), jit, apps.length ? t("Name it after the app, then ⓘ › Add to Home Screen.") : "")}
+    ${card("jit", t("Open an app with JIT"), t("Starts the app with JIT at once."), jit, pick ? t("Name it after the app, then ⓘ › Add to Home Screen.") : "")}
     </div><div class="btns"><button class="btn sec" onclick="openShortcuts()">${t("Open Shortcuts")}</button></div>`);
 };
 /** The Shortcuts page's card: a button scrolls to it; a swipe moves the button along. */

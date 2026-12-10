@@ -3,6 +3,7 @@
     baristore                 open the store
     baristore refresh         refresh apps
     baristore openjit APP     open an app with JIT (its identifier)
+    baristore openjit lc APP  open an app inside LiveContainer with JIT
     baristore update          update BariStore
     baristore log             print the log
     baristore --version
@@ -35,6 +36,9 @@ USAGE = """baristore           open the store
 baristore refresh   refresh apps
 baristore openjit APP [script]
                     open an app with JIT
+baristore openjit lc APP [script]
+                    open an app inside
+                    LiveContainer with JIT
 baristore update    update BariStore
 baristore log       print the log
 baristore --version"""
@@ -231,7 +235,8 @@ def main(argv, restarted=False, kept=None):
         from . import app, doctor
         say(doctor.report(app.App(), False))
         return 0
-    if command not in (None, "refresh", "update", "openjit") or (command == "openjit" and len(argv) < 2):
+    if command not in (None, "refresh", "update", "openjit") or (command == "openjit" and len(argv) < 2) \
+            or (command == "openjit" and argv[1] == "lc" and len(argv) < 3):
         say(USAGE)
         return 0
     running = Running.load()
@@ -239,6 +244,8 @@ def main(argv, restarted=False, kept=None):
     if command == "refresh":
         return refresh_there(there) if there else refresh()
     if command == "openjit":
+        if argv[1] == "lc":
+            return open_jit_lc(argv[2], argv[3] if len(argv) > 3 else None, there)
         return open_jit(argv[1], argv[2] if len(argv) > 2 else None, there)
     if command == "update":
         if there:
@@ -267,15 +274,41 @@ def open_jit(name, script, there):
     if e is None:
         say(texts.sentences(failing, "BariStore did not install it."))
         return 1
-    if script is not None and script not in jit.SCRIPTS:
+    if script is not None and not jit.known(script):
         say(USAGE)
         return 1
     if there:
         return follow_there(there, {"action": "jit", "bundle_id": e.bundle_id, "name": e.name, "script": script or ""},
                             failing)
+    return jit_here("JIT for %s" % e.name, lambda a: a.enable_jit(e.bundle_id, script), failing)
+
+
+def open_jit_lc(bundle_id, script, there):
+    """`baristore openjit lc APP [script]`: an app inside LiveContainer, by its
+    identifier, opened with JIT at once (no page, no LiveContainer screen)."""
+    from . import app as app_mod, lcapps
+    from .device import jit
+    known = next((a for a in (lcapps.saved() or {"apps": []})["apps"]
+                  if a["bundle_id"].lower() == bundle_id.lower()), None)
+    name = known["name"] if known else bundle_id
+    failing = app_mod.ended("JIT for %s" % name, False)
+    if script is not None and not jit.known(script):
+        say(USAGE)
+        return 1
+    if there:
+        return follow_there(there, {"action": "jit", "lc": True, "bundle_id": bundle_id, "name": name,
+                                    "script": script or ""}, failing)
+    return jit_here("JIT for %s" % name, lambda a: a.enable_jit_lc(bundle_id, script), failing)
+
+
+def jit_here(title, job, failing):
+    """JIT without a running store: a served app is served until it detaches
+    or quits before the command ends (a Shortcut's window keeps it)."""
+    from . import app as app_mod
+    from .device import jit
     held.start()
     store = app_mod.App()
-    store.spawn("JIT for %s" % e.name, None, lambda a: a.enable_jit(e.bundle_id, script))
+    store.spawn(title, None, job)
     code = follow_here(store, failing)
     for t in jit.serving():
         t.join()

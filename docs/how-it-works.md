@@ -62,6 +62,7 @@ their Options › Switch to a-Shell made instead of setting up: [switching.md](s
 | `baristore` | the store (or, when one runs, its page) |
 | `baristore refresh` | Refresh all, without the page (or in the running store); one line of answer |
 | `baristore openjit APP [script]` | an app with JIT |
+| `baristore openjit lc APP [script]` | an app inside LiveContainer with JIT |
 | `baristore update` | the newest build |
 | `baristore log` | the log and a short report, for help |
 | `baristore --version` | |
@@ -259,15 +260,31 @@ A free Apple ID's profiles last 7 days. **Refresh all** (My Apps, `baristore ref
    gets universal**, since the apps it runs ask through its process. My Apps › the app › JIT script changes it.
    A script an app sends for StikDebug's script engine (`brk #0x68`) is logged, not run: no app is known to send
    one.
+   - **Imported scripts** (Options › JIT scripts): a .js made for StikDebug runs as StikDebug runs it, in
+     JavaScriptCore (iOS's own, through ctypes), with the same functions: `get_pid`, `send_command` (the
+     debugger's answer), `prepare_memory_region`, `hasTXM`, `resume_app`, `log`. It attaches by itself, as
+     StikDebug's do; a script still running when the app quits is stopped, and an app it leaves attached is let
+     go.
 4. `baristore openjit APP` does the same from a Shortcut; with no store running, the command stays while it
    serves the app.
+5. **An app inside LiveContainer** (My Apps › In LiveContainer, `baristore openjit lc APP`): LiveContainer's
+   apps are read in its own Documents through house_arrest (`Applications/*.app`, their Info.plist and
+   LCAppInfo.plist, the icon it keeps), each with the newest stable version your sources offer. JIT starts
+   LiveContainer under the debugger with the launch argument `-selected` and the app's folder: `selected` is the
+   setting LiveContainer reads at start to know which app to run (its own JIT launch saves it), and a launch
+   argument comes first in what NSUserDefaults reads, so the app opens at once, with no LiveContainer screen in
+   between. The script: yours for
+   that app, else the one LiveContainer keeps for it (on a device with TXM), else universal. Its hidden and locked
+   apps are left out (LiveContainer asks for Face ID first), and so are the apps it shares with LiveContainer2
+   and 3: they are in its app group, which house_arrest does not open.
 
 ## Where things are kept
 
 Everything stays in a-Shell's Documents folder, in `~/Documents/.baristore`, which the Files app does not show: the
 pairing record, the Apple session, the signing key and certificate (or the enterprise certificate and profile,
 in `enterprise/`), the list of installed apps and their App IDs,
-the sources, the settings, the kept IPAs, the picture cache, the log, and BariStore itself (`app/`). The command
+the sources, the settings, the kept IPAs, the picture cache, LiveContainer's apps as last read (`lc-apps.json`,
+their icons in `lc-icons/`), your imported JIT scripts (`jit-scripts/`), the log, and BariStore itself (`app/`). The command
 is `~/Documents/bin/baristore`. Files you export (the pairing file, the certificate) go to the share sheet, or, when
 a-Shell's browser gives none, to `~/Documents/BariStore`, which Files shows under a-Shell. The first start takes
 over the pairing made by the earlier a-Shell pairing tool (`~/Documents/BariStore/data/pairing.plist`).
