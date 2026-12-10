@@ -848,8 +848,7 @@
  "Add BariStore's module in Clash: Add, then turn it on.": "Adicione o módulo do BariStore no Clash: Add e depois ative-o.",
  "Connect Clash.": "Conecte o Clash.",
  "If Clash asks for a profile, add a blank one. Clash does nothing else with this module: what is not for 10.7.0.1 goes as before.": "Se o Clash pedir um perfil, adicione um em branco. O Clash não faz mais nada com este módulo: o que não vai para 10.7.0.1 segue como antes.",
- "Other VPNs": "Outras VPNs",
- "LocalDevVPN works as before. Surge, Loon, Shadowrocket and Quantumult X work with a rule that hands 10.7.0.1 back (reflect).": "O LocalDevVPN funciona como antes. Surge, Loon, Shadowrocket e Quantumult X funcionam com uma regra que devolve 10.7.0.1 (reflect).",
+ "LocalDevVPN, or another loopback VPN you already have, works too.": "O LocalDevVPN, ou outra VPN loopback que você já tenha, também funciona.",
  "Clash did not open. Get it from the App Store first.": "O Clash não abriu. Obtenha-o primeiro na App Store.",
  "Connect the loopback VPN": "Conecte a VPN loopback",
  "In Clash: Start Clash.": "No Clash: Start Clash.",
@@ -863,6 +862,6 @@
  "Up to {0} photos.": "Até {0} fotos.",
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "Até {0} capturas ou fotos. Elas são copiadas ao continuar, para colar na issue.",
  "Support BariStore": "Apoie o BariStore",
- "BariStore is free, with no ads and no tracking, and made in spare time. If it helps you, a coffee or a sponsorship keeps it going.": "O BariStore é gratuito, sem anúncios nem rastreamento, e feito nas horas vagas. Se ele ajuda você, um café ou um patrocínio o mantém vivo.",
+ "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "O BariStore é gratuito, sem anúncios nem rastreamento. Se ele for útil para você, seu apoio ajuda o desenvolvimento a continuar.",
  "Thank you! Telling a friend about BariStore helps too.": "Obrigado! Contar a um amigo sobre o BariStore também ajuda."
 }

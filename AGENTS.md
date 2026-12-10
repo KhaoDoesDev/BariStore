@@ -132,13 +132,23 @@ alabilmeli"):
   screenshots are the a-Shell page's (Playwright on a running store with the
   real catalog, 390×844 at 2x; the picks and App IDs filled in, as GitHub's
   API and Apple cannot be reached from where they were made; a neutral
-  account and certificate names, no real person's). Since 1.4.0-alpha.4
+  account and certificate names, no real person's), shown as the device
+  shows them (owner, 1.4.0: "a-shell navigator, dynamic island ve ekran
+  kenarlıkları da ekle ... kötü veya kalitesiz durmayacak şekilde"): the
+  page at a-Shell's web view's size (390×738) under the status bar with the
+  Dynamic Island and a-Shell's navigator, the home indicator over its foot,
+  in the device's frame (a black bezel, a titanium rim, the side buttons;
+  the website draws that frame in CSS around `docs/screens/`). Since 1.4.0-alpha.4
   (owner: "her özelliğe dikkat çekecek ... readmede mobilde ekranı
   kaplamasınlar", "Önerilen uygulama ppsspp değil livecontainer"): the
   recommended app in them is LiveContainer (its own source added), and
   README shows eight pictures in `docs/readme/`, a feature's caption over
   its screen on navy, four a row at 24% of the width (two short rows on a
   phone, where 200 px each had filled the screen one under another).
+  The website shorter (owner, 1.4.0: "Kısa ve her şey göz önünde olsun
+  gereksiz ve birden fazla bahsedilen özellikleri vs kaldır"): What's new
+  three cards; What it does rows that open to say more ("tıklandığında
+  detayı açılan özellikler"); no question that another part answers.
   The website's Shortcuts (owner, 2026-12-01, after a drop-down menu that
   was "çok saçma": "bu kartlar kaydırılabilsin, yukarıdan da yan yana duran
   butonlardan seçilebilsin"): the four (Home Screen, Refresh all, Refresh by
@@ -167,7 +177,7 @@ alabilmeli"):
   has them, round cards with no shadow and no blur; What's new (the newest
   features, each with its screen) after the four facts, sideways cards on a
   phone.
-- The page's Options › About › Shortcuts is the website's (owner,
+- The page's Options › Shortcuts is the website's (owner,
   2026-12-02): buttons side by side above cards that scroll sideways.
 - Shortcuts that start at once wait for the loopback VPN (owner,
   2026-12-01): Refresh all and Open an app with JIT are Connect the
@@ -182,7 +192,11 @@ alabilmeli"):
   onda", not Clash Mi) with `docs/loopback.sgmodule` (`[IP Rewrite]
   10.7.0.1 = reflect`, its route in `tun-included-routes`) added in one tap
   (`clash://install-module?url=`); setup's VPN step (No loopback VPN? Set
-  one up) and Options › Loopback VPN show the same.
+  one up) and Options › Loopback VPN (under Install options; owner, 1.4.0)
+  show the same. That LocalDevVPN, or another loopback VPN the user
+  already has, works too is one sentence there, on the website and in
+  README; no other app is named (owner, 1.4.0: "uzun bir açıklama yapmak
+  yerine ... onların da çalışacağını söylememiz yeterli").
   Untested on device: Clash, Karing, any VPN but LocalDevVPN.
 - The pairing code is made when the device sends pair-setup M1 and shown in
   Picture in Picture (a-Shell cannot post notifications) and on the page.
@@ -326,7 +340,10 @@ alabilmeli"):
   was. An iPad's page swipes on its own, its sidebar staying (`paneSwipe`;
   owner, alpha.3: the sidebar moved with it): `touch-action: pan-y` keeps
   WebKit's swipe off the page, and the page under it is drawn beside; the
-  swipe from the screen's edge is WebKit's and cannot be held. A page's bar (‹ and the page it goes back to, its
+  swipe from the screen's edge is WebKit's and cannot be held. The pane's
+  own edge, beside the sidebar, starts it at once as iPadOS's split views
+  do (`#edge`, 22 px under the bar; owner, 1.4.0: a swipe from there did
+  nothing on the device). A page's bar (‹ and the page it goes back to, its
   title once scrolled) is drawn over the page, not in it (`#bar`): in the
   page, WebKit stopped painting it once the page had slid in, though it
   could still be tapped (owner, alpha.1). Lists that grow (My Apps, a
@@ -406,21 +423,28 @@ alabilmeli"):
   `app.ENDS`; owner, alpha.2), Hide leaving a pill above the tab bar,
   setup one full screen a step. Featured's large title keeps one row with
   Search, News, Add IPA and Sources beside it, and is made smaller where a
-  language's does not fit (`fitTitle`; owner, alpha.2: "her dilde sığsın,
+  language's does not fit (`fitText`; owner, alpha.2: "her dilde sığsın,
   sığmadığında da yazıyı küçültelim"). An app's icon on its page and in
   the task's square is a 360 px picture (`icons.BIG`; 120 px looked
   blurred there, owner, alpha.2). BariStore's navy
   (#15337F), very round corners, dark mode as the system's, OLED black
-  option. An app's page: its icon (128 pt) beside its name, a wide navy
+  option. An app's page: its icon (140 pt) beside its name, a wide navy
   Install with a download glyph under them, and under it, small, Install
   to LiveContainer with LiveContainer's own icon (owner, alpha.3, after a
-  picture: the two buttons side by side were out of proportion); the
+  picture: the two buttons side by side were out of proportion), ending
+  where the icon ends (owner, 1.4.0: it was under the icon's bottom; the
+  developer and the version installed share a line), whole on one line in
+  every language, its font smaller where it does not fit (`fitText`); on
+  an iPad the icon and its column centred together, Install as wide as the
+  column (it sat at the column's start under a centred name); a chip's
+  words centred by their capitals (`text-box`; owner, 1.4.0); the
   version, options and App ID in Advanced (closed; the newest stable
   version, a track's when none is). Its screenshots open in a viewer that
   fits each to the screen and scrolls only sideways (it opened too big and
   moved up and down, alpha.3); back closes it. Options' Apple ID shows the
   account's name large, its email under it (owner, alpha.3), and under it
-  Support BariStore (owner, 1.4.0-alpha.5): Buy me a coffee
+  Support BariStore (owner, 1.4.0-alpha.5; its words since 1.4.0: free, no
+  ads, no tracking, support helps its development continue): Buy me a coffee
   (buymeacoffee.com/barismd) and GitHub Sponsors (github.com/sponsors/barismd),
   as README's and the website's Donate are (README's switching note gone for
   it; `.github/FUNDING.yml` for GitHub's Sponsor button). The second
@@ -528,7 +552,9 @@ alabilmeli"):
   address, and adding one the list has says so. A source's row swiped left
   shows a red Delete, as iOS's lists do; swiped all the way, it asks first
   (owner, 1.4.0-alpha.5: a source could only be removed at the end of its
-  apps). A source's apps come 30 at
+  apps). The row follows the finger from where the swipe began, Delete
+  riding its trailing edge, and a row held is lit, not faded (owner, 1.4.0:
+  the swipe was not smooth; a press's fade showed the red through it). A source's apps come 30 at
   a time as it is scrolled, as Featured's (1.3.5-alpha.1, a user: a big
   source lagged and crashed the store; 795 rows drawn at once took 1.26 s
   and 300 ms a frame).
@@ -760,6 +786,29 @@ GitHub's Sponsor button.
 - Say "untested on device" until the owner confirms.
 
 ## On device
+
+1.4.0 (1.4.0-alpha.1 to alpha.5 on the test branch) was released to main
+by the owner (2026-12-10: "Bittiğinde 1.4.0 main'e pushla yeni branch
+açmadan"; "Pushlarken düzelt"), with the changes below after alpha.5, each
+untested on device:
+
+- The donate words (no "spare time", no "sponsorship"; its support helps
+  its development continue), Options › Loopback VPN under Install options,
+  the shorter website (above), Options › Shortcuts named so in
+  docs/shortcut.md and the website.
+- An iPad's Install, the head of an app's page on a phone, the chip's
+  words (above). Checked in Chromium at 375, 390 and 1180 px in all ten
+  languages (Install to LiveContainer at 11 px in Russian and Japanese on
+  a 375 px phone) and in WebKit.
+- The iPad's swipe from the pane's edge (above): checked in Chromium with
+  touches (from the edge and from the page; the sidebar stays; the bar's
+  back still tapped over the strip). Why a swipe on the page did nothing on
+  the owner's iPad is not known; the strip is the device's to prove.
+- The source rows' swipe (above): checked in Chromium (no jump at the
+  start, Delete from its start, ten languages' Delete within 88 px) and in
+  WebKit.
+- The loopback words (above); the screenshots framed as the device shows
+  them (above), README's at 900×1560.
 
 1.4.0-alpha.5 on the test branch (2026-12-10; the owner's notes on
 alpha.4 on their device, and their requests), each from its cause,

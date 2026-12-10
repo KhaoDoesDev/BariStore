@@ -1,7 +1,7 @@
 # BariStore Shortcuts (a-Shell, a-Shell mini)
 
 Made once in the **Shortcuts** app with a-Shell's **Execute Command** action. BariStore shows the same steps in
-Options › About › Shortcuts, with each command ready to copy.
+Options › Shortcuts, with each command ready to copy.
 
 - [BariStore on the Home Screen](#baristore-on-the-home-screen): one tap opens the store.
 - [Refresh all](#refresh-all): renews every app, in the background too.
@@ -57,7 +57,7 @@ Once a day keeps 7-day apps going. Off Wi-Fi it does not refresh: Refresh all's 
 1. **Connect the loopback VPN** (Start Clash)
 2. **Wait**: 3 seconds
 3. **Execute Command** (a-Shell): `baristore openjit` and the app's identifier, Open the app: **Yes**. For example
-   `baristore openjit com.kdt.livecontainer.ABCDE12345`; Options › About › Shortcuts › Open with JIT gives it for
+   `baristore openjit com.kdt.livecontainer.ABCDE12345`; Options › Shortcuts › Open with JIT gives it for
    each app. An app inside LiveContainer: `baristore openjit lc` and its identifier, as My Apps › In
    LiveContainer shows it (`baristore openjit lc com.example.app`): LiveContainer opens it with JIT at once.
 

@@ -788,8 +788,7 @@
  "Add BariStore's module in Clash: Add, then turn it on.": "在 Clash 中加入 BariStore 的模組：點一下 Add，然後將其打開。",
  "Connect Clash.": "連接 Clash。",
  "If Clash asks for a profile, add a blank one. Clash does nothing else with this module: what is not for 10.7.0.1 goes as before.": "如果 Clash 要求設定檔，請加入一個空白設定檔。Clash 用這個模組不做別的事：不發往 10.7.0.1 的流量照常進行。",
- "Other VPNs": "其他 VPN",
- "LocalDevVPN works as before. Surge, Loon, Shadowrocket and Quantumult X work with a rule that hands 10.7.0.1 back (reflect).": "LocalDevVPN 照常可用。Surge、Loon、Shadowrocket 和 Quantumult X 配合一條送回 10.7.0.1 的規則（reflect）即可使用。",
+ "LocalDevVPN, or another loopback VPN you already have, works too.": "LocalDevVPN 或你已有的其他 loopback VPN 同樣可用。",
  "Clash did not open. Get it from the App Store first.": "Clash 未打開。請先從 App Store 取得。",
  "Connect the loopback VPN": "連接 loopback VPN",
  "In Clash: Start Clash.": "Clash 中：Start Clash。",
@@ -803,6 +802,6 @@
  "Up to {0} photos.": "最多 {0} 張照片。",
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "最多 {0} 張螢幕截圖或照片。繼續時會拷貝它們，以便貼上到 issue 中。",
  "Support BariStore": "支援 BariStore",
- "BariStore is free, with no ads and no tracking, and made in spare time. If it helps you, a coffee or a sponsorship keeps it going.": "BariStore 免費、無廣告、無追蹤，利用業餘時間製作。如果它對你有幫助，一杯咖啡或一份贊助能讓它繼續下去。",
+ "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore 免費、無廣告、無追蹤。如果它對你有用，你的支持能幫助它繼續開發。",
  "Thank you! Telling a friend about BariStore helps too.": "謝謝！把 BariStore 告訴朋友也是一種幫助。"
 }

@@ -848,8 +848,7 @@
  "Add BariStore's module in Clash: Add, then turn it on.": "BariStore'un modülünü Clash'e ekleyin: Add, ardından açın.",
  "Connect Clash.": "Clash'i bağlayın.",
  "If Clash asks for a profile, add a blank one. Clash does nothing else with this module: what is not for 10.7.0.1 goes as before.": "Clash bir profil isterse boş bir profil ekleyin. Clash bu modülle başka bir şey yapmaz: 10.7.0.1'e gitmeyen her şey eskisi gibi gider.",
- "Other VPNs": "Diğer VPN'ler",
- "LocalDevVPN works as before. Surge, Loon, Shadowrocket and Quantumult X work with a rule that hands 10.7.0.1 back (reflect).": "LocalDevVPN eskisi gibi çalışır. Surge, Loon, Shadowrocket ve Quantumult X, 10.7.0.1'i geri veren bir kuralla (reflect) çalışır.",
+ "LocalDevVPN, or another loopback VPN you already have, works too.": "LocalDevVPN ya da zaten kullandığınız başka bir loopback VPN de çalışır.",
  "Clash did not open. Get it from the App Store first.": "Clash açılmadı. Önce App Store'dan edinin.",
  "Connect the loopback VPN": "Loopback VPN'e bağlanın",
  "In Clash: Start Clash.": "Clash'te: Start Clash.",
@@ -863,6 +862,6 @@
  "Up to {0} photos.": "En fazla {0} fotoğraf.",
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "En fazla {0} ekran görüntüsü ya da fotoğraf. Devam ettiğinizde kopyalanırlar; issue'ya yapıştırın.",
  "Support BariStore": "BariStore'u destekle",
- "BariStore is free, with no ads and no tracking, and made in spare time. If it helps you, a coffee or a sponsorship keeps it going.": "BariStore ücretsizdir; reklam ve takip yoktur, boş zamanlarda yapılır. İşinize yarıyorsa bir kahve ya da sponsorluk onun sürmesini sağlar.",
+ "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore ücretsizdir; reklam ve takip yoktur. İşinize yarıyorsa desteğiniz geliştirilmesinin sürmesine yardımcı olur.",
  "Thank you! Telling a friend about BariStore helps too.": "Teşekkürler! BariStore'u bir arkadaşınıza anlatmak da yardımcı olur."
 }

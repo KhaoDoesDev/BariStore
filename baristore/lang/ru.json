@@ -888,8 +888,7 @@
  "Add BariStore's module in Clash: Add, then turn it on.": "Добавьте модуль BariStore в Clash: Add, затем включите его.",
  "Connect Clash.": "Подключите Clash.",
  "If Clash asks for a profile, add a blank one. Clash does nothing else with this module: what is not for 10.7.0.1 goes as before.": "Если Clash попросит профиль, добавьте пустой. Больше Clash с этим модулем ничего не делает: всё, что идёт не на 10.7.0.1, идёт как раньше.",
- "Other VPNs": "Другие VPN",
- "LocalDevVPN works as before. Surge, Loon, Shadowrocket and Quantumult X work with a rule that hands 10.7.0.1 back (reflect).": "LocalDevVPN работает как раньше. Surge, Loon, Shadowrocket и Quantumult X работают с правилом, которое возвращает 10.7.0.1 (reflect).",
+ "LocalDevVPN, or another loopback VPN you already have, works too.": "LocalDevVPN или другой loopback VPN, который у вас уже есть, тоже подойдёт.",
  "Clash did not open. Get it from the App Store first.": "Clash не открылся. Сначала загрузите его из App Store.",
  "Connect the loopback VPN": "Подключите loopback VPN",
  "In Clash: Start Clash.": "В Clash: Start Clash.",
@@ -903,6 +902,6 @@
  "Up to {0} photos.": "Не больше {0} фото.",
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "До {0} снимков экрана или фото. Они копируются, когда вы продолжаете, чтобы вставить их в issue.",
  "Support BariStore": "Поддержать BariStore",
- "BariStore is free, with no ads and no tracking, and made in spare time. If it helps you, a coffee or a sponsorship keeps it going.": "BariStore бесплатен, без рекламы и слежки, и делается в свободное время. Если он вам помогает, чашка кофе или спонсорство поддержат его.",
+ "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore бесплатен, без рекламы и слежки. Если он вам полезен, ваша поддержка помогает продолжать его разработку.",
  "Thank you! Telling a friend about BariStore helps too.": "Спасибо! Рассказать о BariStore другу — тоже помощь."
 }

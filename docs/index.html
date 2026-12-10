@@ -37,7 +37,7 @@ p { margin: 0; }
 code { font: 600 .9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left)); }
 .muted { color: var(--muted); }
-section { padding: 80px 0 0; }
+section { padding: 72px 0 0; }
 .head { max-width: 680px; padding: 0 4px; }
 .head p { color: var(--muted); font-size: 18px; margin-top: 10px; }
 .card { background: var(--card); border-radius: 22px; overflow: hidden; }
@@ -92,8 +92,12 @@ section { padding: 80px 0 0; }
 
 /* The phone: a tab shows a screen; swipe or wait for the next */
 .phone-col { display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.phone { position: relative; width: min(300px, 76vw); border-radius: 50px; padding: 10px; background: #0A1328;
-  box-shadow: 0 0 0 1.5px #2B3A66; touch-action: pan-y; }
+.phone { position: relative; width: min(300px, 76vw); border-radius: 50px; padding: 9px; background: #0B0B0E;
+  box-shadow: 0 0 0 2px #3E434E, 0 0 0 3.5px #9AA0AD, 0 0 0 4.5px #5B606B; touch-action: pan-y; }
+/* Its side buttons: the action button and the volume on the left, the side button on the right. */
+.phone::before, .phone::after { content: ""; position: absolute; width: 4px; border-radius: 2px; }
+.phone::before { left: -8px; top: 17%; height: 23%; background: linear-gradient(#8E94A0 0 17%, transparent 17% 30%, #8E94A0 30% 61%, transparent 61% 68%, #8E94A0 68%); }
+.phone::after { right: -8px; top: 27%; height: 11.5%; background: #8E94A0; }
 /* The screen has the screenshots' shape (390×844): a padded phone of that shape left a band under them. */
 .screen { position: relative; aspect-ratio: 390 / 844; border-radius: 40px; overflow: hidden; background: var(--bg); }
 .screen img { position: absolute; inset: 0; width: 100%; height: auto; opacity: 0; transition: opacity .45s ease; }
@@ -107,12 +111,13 @@ section { padding: 80px 0 0; }
 .seg button[aria-selected="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
 .caption { font-size: 15px; color: var(--muted); min-height: 1.5em; text-align: center; }
 
-/* Four facts: one card, four tiles */
+/* Four facts: one card, four tiles, each with its icon */
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 64px; }
-.facts div { padding: 20px; position: relative; }
-.facts div + div::before { content: ""; position: absolute; inset-inline-start: 0; top: 18px; bottom: 18px; width: .5px; background: var(--line); }
+.facts > div { padding: 20px; position: relative; }
+.facts > div + div::before { content: ""; position: absolute; inset-inline-start: 0; top: 18px; bottom: 18px; width: .5px; background: var(--line); }
+.facts .sq { margin-bottom: 12px; }
 .facts b { display: block; font-size: 17px; letter-spacing: -.01em; }
-.facts span { color: var(--muted); font-size: 15px; }
+.facts p { color: var(--muted); font-size: 15px; }
 
 /* What's new: cards, each with its screen rising from the bottom */
 .news { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
@@ -120,17 +125,19 @@ section { padding: 80px 0 0; }
 .new .top { display: flex; gap: 12px; align-items: flex-start; padding: 20px 20px 0; }
 .new .top p { color: var(--muted); font-size: 15px; margin-top: 4px; }
 .new .peek { margin-top: auto; padding: 22px 30px 0; }
-.new .peek div { aspect-ratio: 390 / 470; overflow: hidden; border-radius: 34px 34px 0 0; border: 8px solid #0A1328; border-bottom: 0;
-  background: var(--bg); }
+.new .peek div { aspect-ratio: 390 / 560; overflow: hidden; border-radius: 40px 40px 0 0; border: 8px solid #0B0B0E; border-bottom: 0;
+  background: var(--bg); box-shadow: 0 0 0 2px #3E434E, 0 0 0 3.5px #9AA0AD; clip-path: inset(-4px -4px 0 -4px); }
 .new .peek img { display: block; width: 100%; height: auto; }
 .badge { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; background: var(--btn); border-radius: 999px; padding: 2px 8px;
   margin-inline-start: 6px; vertical-align: 2px; letter-spacing: .02em; }
 
-/* What it does: two grouped lists */
+/* What it does: two grouped lists whose rows open to say more */
 .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; margin-top: 28px; }
-.row { display: flex; gap: 14px; padding: 13px 18px; position: relative; }
-.row + .row::before { content: ""; position: absolute; top: 0; inset-inline-start: 62px; inset-inline-end: 0; height: .5px; background: var(--line); }
-.row p { color: var(--muted); font-size: 15px; margin-top: 2px; }
+.feat summary { display: flex; align-items: center; gap: 14px; padding-block: 12px; }
+.feat summary h3 { font-size: 16px; }
+.feat summary:hover { background: var(--chip); }
+details.feat + details.feat::before { inset-inline-start: 62px; }
+details.feat p { padding-inline-start: 62px; margin-top: -4px; }
 
 /* Install */
 .need { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
@@ -194,7 +201,11 @@ section { padding: 80px 0 0; }
   background: #30B158 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='m9.5 15.5 3.6 3.5L21 11' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .checks li b { color: var(--text); display: block; font-size: 16px; font-weight: 600; }
 .faq { margin-top: 24px; }
+/* A question or a feature opens smoothly where the browser can size it (else at once). */
+:root { interpolate-size: allow-keywords; }
 details { position: relative; }
+details::details-content { block-size: 0; overflow: clip; transition: block-size .32s cubic-bezier(.32,.72,0,1), content-visibility .32s allow-discrete; }
+details[open]::details-content { block-size: auto; }
 details + details::before { content: ""; position: absolute; top: 0; inset-inline-start: 18px; inset-inline-end: 0; height: .5px; background: var(--line); }
 summary { list-style: none; cursor: pointer; padding: 14px 18px; padding-inline-end: 44px; font-weight: 600; position: relative; }
 summary::-webkit-details-marker { display: none; }
@@ -214,19 +225,17 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .screen img { transition: none; }
+  details::details-content { transition: none; }
 }
 
-@media (max-width: 900px) {
-  .news { grid-template-columns: 1fr 1fr; }
-}
 @media (max-width: 860px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 28px; text-align: center; }
   .hero .logo { display: none; }
   .hero .sub { margin-left: auto; margin-right: auto; }
   .cta, .donate { justify-content: center; }
   .facts { grid-template-columns: 1fr 1fr; margin-top: 52px; }
-  .facts div:nth-child(3)::before { display: none; }
-  .facts div:nth-child(n+3)::after { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: .5px; background: var(--line); }
+  .facts > div:nth-child(3)::before { display: none; }
+  .facts > div:nth-child(n+3)::after { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: .5px; background: var(--line); }
   .groups { grid-template-columns: 1fr; }
   .two { grid-template-columns: 1fr; gap: 64px; }
   section { padding-top: 64px; }
@@ -246,7 +255,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
   .bar nav { font-size: 14px; line-height: 1.2; text-align: center; }
   .bar nav .wide { display: none; }
   .cta .btn { flex: 1 1 auto; white-space: nowrap; }
-  .facts div { padding: 16px 14px; }
+  .donate a { padding: 0 13px; font-size: 14px; }
+  .facts > div { padding: 16px 14px; }
   .steps > li { padding: 18px 16px; padding-inline-start: 60px; }
   .steps > li + li::before { inset-inline-start: 60px; }
   .steps > li::after { inset-inline-start: 16px; top: 16px; }
@@ -310,41 +320,29 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
   </div>
 
   <div class="card facts reveal">
-    <div><b data-t>No computer</b><span data-t>Everything happens on the device.</span></div>
-    <div><b data-t>Free Apple ID</b><span data-t>None of your 3 app slots used.</span></div>
-    <div><b data-t>Seconds to refresh</b><span data-t>Apps keep their data.</span></div>
-    <div><b data-t>JIT in one tap</b><span data-t>For emulators and more.</span></div>
+    <div><span class="sq" style="background:#0A84FF"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg></span><b data-t>No computer</b><p data-t>Everything happens on the device.</p></div>
+    <div><span class="sq" style="background:#30B158"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 14v6M14 17h6"/></svg></span><b data-t>Free Apple ID</b><p data-t>None of your 3 app slots used.</p></div>
+    <div><span class="sq" style="background:#FF9500"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></span><b data-t>Seconds to refresh</b><p data-t>Apps keep their data.</p></div>
+    <div><span class="sq" style="background:#F2B300"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b data-t>JIT in one tap</b><p data-t>For emulators and more.</p></div>
   </div>
 
   <section id="new">
     <div class="head reveal">
       <h2><span data-t>What's new</span><span class="badge">1.4</span></h2>
-      <p data-t>LiveContainer's apps with JIT in one tap, your own JIT scripts, and a store drawn anew.</p>
+      <p data-t>Drawn anew, as iOS draws its apps.</p>
     </div>
     <div class="news">
       <div class="card new reveal">
-        <div class="top"><span class="sq" style="background:#0A84FF"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg></span><div><h3 data-t>In LiveContainer</h3><p data-t>LiveContainer's apps, their versions and updates. One tap opens one with JIT, without LiveContainer's JIT screen.</p></div></div>
+        <div class="top"><span class="sq" style="background:#0A84FF"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg></span><div><h3 data-t>In LiveContainer</h3><p data-t>Its apps and their updates. One tap, or a Shortcut, opens one with JIT.</p></div></div>
         <div class="peek"><div><img src="screens/lc-apps.jpg" alt="My Apps › In LiveContainer" loading="lazy" data-ta="alt"></div></div>
       </div>
       <div class="card new reveal">
-        <div class="top"><span class="sq" style="background:#FF3B30"><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span><div><h3 data-t>JIT scripts</h3><p data-t>Each app gets the script it needs, as in StikDebug. Import your own .js and choose it for any app.</p></div></div>
+        <div class="top"><span class="sq" style="background:#FF3B30"><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span><div><h3 data-t>JIT scripts</h3><p data-t>Each app gets the script it needs. Import your own .js, as in StikDebug.</p></div></div>
         <div class="peek"><div><img src="screens/scripts.jpg" alt="Options › JIT scripts" loading="lazy" data-ta="alt"></div></div>
       </div>
       <div class="card new reveal">
-        <div class="top"><span class="sq" style="background:#FF2D55"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></span><div><h3 data-t>A Shortcut for each app</h3><p data-t><code>baristore openjit lc</code> opens an app inside LiveContainer with JIT, from the Home Screen.</p></div></div>
-        <div class="peek"><div><img src="screens/lc-app.jpg" alt="An app in LiveContainer: its JIT script and Shortcut" loading="lazy" data-ta="alt"></div></div>
-      </div>
-      <div class="card new reveal">
-        <div class="top"><span class="sq" style="background:#15337F"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></span><div><h3 data-t>Apple ID or certificate</h3><p data-t>Install asks which: your Apple ID, with its App IDs and apps left, or one of your enterprise certificates.</p></div></div>
+        <div class="top"><span class="sq" style="background:#15337F"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></span><div><h3 data-t>Apple ID or certificate</h3><p data-t>Install asks which to sign with: your Apple ID or an enterprise certificate.</p></div></div>
         <div class="peek"><div><img src="screens/signer.jpg" alt="Install asks which to sign with" loading="lazy" data-ta="alt"></div></div>
-      </div>
-      <div class="card new reveal">
-        <div class="top"><span class="sq" style="background:#FF9500"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5"/></svg></span><div><h3 data-t>News</h3><p data-t>What your sources post, newest first, with a switch for each source.</p></div></div>
-        <div class="peek"><div><img src="screens/news.jpg" alt="News: what your sources post" loading="lazy" data-ta="alt"></div></div>
-      </div>
-      <div class="card new reveal">
-        <div class="top"><span class="sq" style="background:#30B158"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></span><div><h3 data-t>Drawn as iOS draws its apps</h3><p data-t>Grouped lists, large titles, a floating tab bar, and a sidebar on iPad. Light and dark.</p></div></div>
-        <div class="peek"><div><img src="screens/my-apps.jpg" alt="My Apps: installed apps and the days they have left" loading="lazy" data-ta="alt"></div></div>
       </div>
     </div>
   </section>
@@ -356,32 +354,22 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
     </div>
     <div class="groups">
       <div class="card reveal">
-        <div class="row"><span class="sq" style="background:#0A84FF"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg></span>
-          <div><h3 data-t>No computer, no second device</h3><p data-t>Pairing, signing and installing happen on the iPhone or iPad itself.</p></div></div>
-        <div class="row"><span class="sq" style="background:#30B158"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 14v6M14 17h6"/></svg></span>
-          <div><h3 data-t>All 3 app slots stay yours</h3><p data-t>BariStore runs inside a-Shell or a-Shell mini, from the App Store.</p></div></div>
-        <div class="row"><span class="sq" style="background:#FF9500"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></span>
-          <div><h3 data-t>Refresh in seconds</h3><p data-t>Only the profiles are renewed: nothing is signed or sent again.</p></div></div>
-        <div class="row"><span class="sq" style="background:#F2B300"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
-          <div><h3 data-t>JIT with one tap</h3><p data-t>For emulators and other JIT apps, inside LiveContainer too.</p></div></div>
-        <div class="row"><span class="sq" style="background:#5856D6"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
-          <div><h3 data-t>Sources and updates</h3><p data-t>App sources and their news, any IPA from Files, Update all and beta tracks per app.</p></div></div>
-        <div class="row"><span class="sq" style="background:#FF2D55"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9.5" cy="9.5" r="1.5"/><path d="m20 15-4-4-8 8"/></svg></span>
-          <div><h3 data-t>Your icons, your App IDs</h3><p data-t>Any picture as an app's icon, your own App IDs, one App ID for an app and its extensions, Increased Memory Limit.</p></div></div>
+        <details class="feat"><summary><span class="sq" style="background:#5856D6"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><h3 data-t>Sources and updates</h3></summary>
+          <p data-t>App sources and their news, any IPA from Files, Update all and beta tracks per app.</p></details>
+        <details class="feat"><summary><span class="sq" style="background:#0A84FF"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg></span><h3 data-t>Straight into LiveContainer</h3></summary>
+          <p data-t>Send an app or an IPA into it; LiveContainer2 and 3 run more apps at once.</p></details>
+        <details class="feat"><summary><span class="sq" style="background:#FF2D55"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9.5" cy="9.5" r="1.5"/><path d="m20 15-4-4-8 8"/></svg></span><h3 data-t>Your icons, your App IDs</h3></summary>
+          <p data-t>Any picture as an app's icon, your own App IDs, one App ID for an app and its extensions, Increased Memory Limit.</p></details>
+        <details class="feat"><summary><span class="sq" style="background:#8E8E93"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="11" height="15" rx="2.5"/><rect x="15.5" y="3" width="6" height="11" rx="1.8"/><path d="M7 18h2"/></svg></span><h3 data-t>iPhone and iPad, one Apple ID</h3></summary>
+          <p data-t>Export the certificate on one, import it on the other.</p></details>
       </div>
       <div class="card reveal">
-        <div class="row"><span class="sq" style="background:#0A84FF"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg></span>
-          <div><h3 data-t>Straight into LiveContainer</h3><p data-t>Send an app or an IPA into it; LiveContainer2 and 3 run more apps at once.</p></div></div>
-        <div class="row"><span class="sq" style="background:#8E8E93"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="11" height="15" rx="2.5"/><rect x="15.5" y="3" width="6" height="11" rx="1.8"/><path d="M7 18h2"/></svg></span>
-          <div><h3 data-t>iPhone and iPad, one Apple ID</h3><p data-t>Export the certificate on one, import it on the other.</p></div></div>
-        <div class="row"><span class="sq" style="background:#AF52DE"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
-          <div><h3 data-t>Enterprise certificates</h3><p data-t>Sign with your own .p12 and its profile, beside your Apple ID or instead of it: Install asks which.</p></div></div>
-        <div class="row"><span class="sq" style="background:#30A8C2"><svg viewBox="0 0 24 24"><path d="M9 7H6a4 4 0 0 0 0 8h3M15 7h3a4 4 0 0 1 0 8h-3M8 11h8"/></svg></span>
-          <div><h3 data-t>Works with your other tools</h3><p data-t>SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the certificate.</p></div></div>
-        <div class="row"><span class="sq" style="background:#15337F"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></svg></span>
-          <div><h3 data-t>In your language</h3><p data-t>The store and this page speak English, Spanish, Portuguese, French, Turkish, Russian, Arabic, Chinese (Simplified and Traditional) and Japanese.</p></div></div>
-        <div class="row"><span class="sq" style="background:#FF3B30"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.4-5.4A8.5 8.5 0 1 1 21 12z"/><path d="M12 8v4M12 15.5h.01"/></svg></span>
-          <div><h3 data-t>Help from the store</h3><p data-t>Report a problem or suggest something in Options › Help: it opens on GitHub, with the log if you want.</p></div></div>
+        <details class="feat"><summary><span class="sq" style="background:#30A8C2"><svg viewBox="0 0 24 24"><path d="M9 7H6a4 4 0 0 0 0 8h3M15 7h3a4 4 0 0 1 0 8h-3M8 11h8"/></svg></span><h3 data-t>Works with your other tools</h3></summary>
+          <p data-t>SideStore, AltStore, LiveContainer and StikDebug get the pairing file or the certificate.</p></details>
+        <details class="feat"><summary><span class="sq" style="background:#15337F"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></svg></span><h3 data-t>In your language</h3></summary>
+          <p data-t>The store and this page speak English, Spanish, Portuguese, French, Turkish, Russian, Arabic, Chinese (Simplified and Traditional) and Japanese.</p></details>
+        <details class="feat"><summary><span class="sq" style="background:#FF3B30"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.4-5.4A8.5 8.5 0 1 1 21 12z"/><path d="M12 8v4M12 15.5h.01"/></svg></span><h3 data-t>Help from the store</h3></summary>
+          <p data-t>Report a problem or suggest something in Options › Help: it opens on GitHub, with the log and photos if you want.</p></details>
       </div>
     </div>
   </section>
@@ -404,11 +392,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
           <a href="https://apps.apple.com/app/id6794257189"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/></svg>Clash</a>
         </div></li>
       <li id="loopback"><h3 data-t>Make Clash a loopback VPN</h3>
-        <p data-t>BariStore reaches the device through it. Tap Add to Clash, then Add, and connect Clash. If Clash asks for a profile, add a blank one.</p>
+        <p data-t>Tap Add to Clash, then Add, and connect Clash. If it asks for a profile, add a blank one.</p>
         <div class="apps"><a href="clash://install-module?url=https%3A%2F%2Fbarismd.github.io%2FBariStore%2Floopback.sgmodule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span data-t>Add to Clash</span></a></div>
         <p data-t>Or in Clash, Profiles › Modules › Add Module › Link:</p>
         <div class="cmd link"><code id="module" dir="ltr">https://barismd.github.io/<wbr>BariStore/<wbr>loopback.sgmodule</code><button class="copy" type="button" data-copy="module">Copy</button></div>
-        <p data-t>The module changes nothing but 10.7.0.1. LocalDevVPN works as before; so do Surge, Loon, Shadowrocket and Quantumult X with a rule that reflects 10.7.0.1.</p></li>
+        <p class="muted" data-t>LocalDevVPN, or another loopback VPN you already have, works too.</p></li>
       <li><h3 data-t>Paste this line into a-Shell</h3>
         <div class="cmd"><code id="cmd" dir="ltr">curl -fsSL https://barismd.github.io/<wbr>BariStore/<wbr>install.sh | sh</code><button class="copy" type="button" data-copy="cmd">Copy</button></div></li>
       <li><h3 data-t>Type <code>baristore</code></h3>
@@ -466,7 +454,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
       </div>
       <div class="shortcut" id="sc-jit" data-sc="jit">
         <h3 data-t>Open an app with JIT</h3>
-        <p data-t>Starts an app with JIT. Options › About › Shortcuts in BariStore gives the command for each app.</p>
+        <p data-t>Starts an app with JIT. Options › Shortcuts in BariStore gives the command for each app.</p>
         <ol class="actions">
         <li data-t>Connect the loopback VPN: Start Clash</li>
         <li data-t>Wait 3 seconds</li>
@@ -499,18 +487,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: s
             <p data-t>Yes, on a free Apple ID. Refresh all renews every app in seconds and keeps its data; the <a href="#shortcuts" data-sc-go="refresh">Refresh all Shortcut</a> can do it every day by itself.</p></details>
           <details><summary data-t>How many apps can I install?</summary>
             <p data-t>3 at a time on a free Apple ID; BariStore itself does not count. LiveContainer, in Featured, runs many apps inside one.</p></details>
-          <details><summary data-t>Can I use one Apple ID on my iPhone and my iPad?</summary>
-            <p data-t>Yes. Export the certificate on one (Options › Apple ID › Certificates) and import it on the other. A new certificate would stop the other device's apps.</p></details>
           <details><summary data-t>Does it work with a paid developer account?</summary>
             <p data-t>Yes, and the free account's limits (7 days, 3 apps, 10 App IDs) no longer apply.</p></details>
           <details><summary data-t>Does it work on mobile data?</summary>
             <p data-t>Browsing does. Installing and refreshing need Wi-Fi with the loopback VPN connected; JIT works in Airplane Mode too.</p></details>
-          <details><summary data-t>LocalDevVPN left the App Store. What now?</summary>
-            <p data-t>If you have it, it keeps working. If not, <a href="#loopback">Clash with BariStore's module</a> does the same, for SideStore and StikDebug too.</p></details>
           <details><summary data-t>a-Shell or a-Shell mini?</summary>
             <p data-t>Either; BariStore works the same in both. a-Shell mini is smaller.</p></details>
-          <details><summary data-t>Something went wrong. What now?</summary>
-            <p data-t>Options › Help › Report a problem opens an issue on GitHub for you to check and send, with the log if you want: it holds no passwords or keys.</p></details>
           <details><summary data-t>I use BariStore in Open Minis or rootshell.</summary>
             <p data-t>It keeps working, but new features and fixes come only in a-Shell. Options › Switch to a-Shell moves everything in one password-locked file, with no setup again. <a href="https://github.com/barismd/BariStore/blob/main/docs/switching.md">About users on Minis &amp; rootshell</a>.</p></details>
         </div>

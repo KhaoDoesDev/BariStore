@@ -788,8 +788,7 @@
  "Add BariStore's module in Clash: Add, then turn it on.": "ClashにBariStoreのモジュールを追加します：Addをタップしてからオンにします。",
  "Connect Clash.": "Clashを接続します。",
  "If Clash asks for a profile, add a blank one. Clash does nothing else with this module: what is not for 10.7.0.1 goes as before.": "Clashがプロファイルを求めたら、空のものを追加してください。Clashはこのモジュールでほかに何もしません：10.7.0.1宛てでないものはこれまでどおりです。",
- "Other VPNs": "ほかのVPN",
- "LocalDevVPN works as before. Surge, Loon, Shadowrocket and Quantumult X work with a rule that hands 10.7.0.1 back (reflect).": "LocalDevVPNはこれまでどおり使えます。Surge、Loon、Shadowrocket、Quantumult Xは10.7.0.1を戻すルール（reflect）で使えます。",
+ "LocalDevVPN, or another loopback VPN you already have, works too.": "LocalDevVPNや、すでにお持ちの他のloopback VPNでも動作します。",
  "Clash did not open. Get it from the App Store first.": "Clashが開きませんでした。先にApp Storeから入手してください。",
  "Connect the loopback VPN": "loopback VPNを接続",
  "In Clash: Start Clash.": "Clashの場合：Start Clash。",
@@ -803,6 +802,6 @@
  "Up to {0} photos.": "写真は{0}枚までです。",
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "スクリーンショットか写真を{0}枚まで。続けるとコピーされるので、issueにペーストしてください。",
  "Support BariStore": "BariStoreを支援",
- "BariStore is free, with no ads and no tracking, and made in spare time. If it helps you, a coffee or a sponsorship keeps it going.": "BariStoreは無料で、広告もトラッキングもなく、空き時間に作られています。役に立っているなら、コーヒー1杯やスポンサーが続ける力になります。",
+ "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStoreは無料で、広告もトラッキングもありません。役に立っているなら、あなたのサポートが開発を続ける力になります。",
  "Thank you! Telling a friend about BariStore helps too.": "ありがとうございます！友だちにBariStoreを紹介するのも助けになります。"
 }

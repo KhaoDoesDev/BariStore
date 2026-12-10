@@ -67,7 +67,7 @@ body.bare #page, body.bare #bar { max-width: 548px; }
 body.bare #bar { margin: 0 auto; }
 
 /* ---------------------------------------------------------------- titles and bars */
-/* A tab's home: its title on one line beside its buttons, made smaller where it would not fit (`fitTitle`; owner,
+/* A tab's home: its title on one line beside its buttons, made smaller where it would not fit (`fitText`; owner,
    1.4.0-alpha.1: "Öne Çıkanlar" went onto two lines). */
 .large { display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 20px 6px; }
 .large h1 { white-space: nowrap; overflow: hidden; }
@@ -130,8 +130,17 @@ h2.sec .all { margin-inline-start: auto; font-size: 16px; font-weight: 500; colo
 .swipe > .li.dragging { transition: none; }
 .swipe.open > .li { translate: -88px 0; }
 [dir=rtl] .swipe.open > .li { translate: 88px 0; }
-.swipe .del { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 18px;
-  background: var(--bad); color: #fff; font-size: 16px; font-weight: 600; }
+.swipe { --sx: 0px; }
+.swipe.open { --sx: -88px; }
+.swipe .del { position: absolute; inset: 0; background: var(--bad); color: #fff; font-size: 16px; font-weight: 600; visibility: hidden;
+  transition: visibility 0s .35s; }
+.swipe.open .del, .swipe.drag .del { visibility: visible; transition: none; }
+/* Delete rides the row's trailing edge, as iOS's does (it showed clipped from its start). */
+.swipe .del span { position: absolute; top: 0; bottom: 0; width: 88px; inset-inline-start: calc(100% + var(--sx)); display: grid; place-items: center;
+  transition: inset-inline-start .35s var(--ease); }
+.swipe.drag .del span { transition: none; }
+/* Held, a row is lit as iOS's lists light it: a press's fade showed Delete's red through it (owner, 1.4.0). */
+.swipe > .li.tap.press { transform: none; opacity: 1; background: var(--chip); }
 .li .t { font-size: 17px; }
 .li .val { color: var(--muted); font-size: 16px; text-align: end; max-width: 55%; }
 .li.danger .t, .li.danger { color: var(--bad); }
@@ -143,6 +152,8 @@ h2.sec .all { margin-inline-start: auto; font-size: 16px; font-weight: 500; colo
 .tag { font-size: 12px; color: var(--muted); font-weight: 400; margin: 0 6px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { background: var(--chip); border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+/* Its words centred by their capitals, not by the font's line (owner, 1.4.0: "x.x.x installed" sat off centre). */
+@supports (text-box: trim-both cap alphabetic) { .chip { text-box: trim-both cap alphabetic; padding-block: 6px; } }
 .chip.good { color: var(--good); }
 
 /* ---------------------------------------------------------------- controls */
@@ -215,7 +226,7 @@ input.picker { position: fixed; left: -9999px; top: 0; opacity: 0; }
 .i44 { width: 44px; height: 44px; border-radius: 10px; font-size: 18px; }
 .i64 { width: 64px; height: 64px; border-radius: 15px; }
 .i96 { width: 96px; height: 96px; border-radius: 22px; font-size: 36px; }
-.i128 { width: 128px; height: 128px; border-radius: 29px; font-size: 48px; }
+.i140 { width: 140px; height: 140px; border-radius: 32px; font-size: 52px; }
 .i20 { width: 20px; height: 20px; border-radius: 5px; font-size: 9px; }
 /* Pictures fade in once loaded; a spinner turns until then. */
 img.fade { opacity: 0; transition: opacity .3s ease-out; }
@@ -273,14 +284,26 @@ img.fade.ok { opacity: 1; }
 .dhead .col { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; padding: 2px 0; }
 .dhead h1 { font-size: 23px; font-weight: 760; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
 .dhead .sub { color: var(--muted); font-size: 15px; }
+/* The developer and the version installed share a line: Install to LiveContainer ends where the icon ends (owner,
+   1.4.0: it was under the icon's bottom). */
+.dhead .subrow { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
+.dhead .subrow .chip { flex: none; padding-inline: 8px; }
 /* An install page's name and developer centred over Install; larger where Install to LiveContainer is not under it
    (owner, 1.4.0-alpha.3: left-aligned they looked odd, and without the link the gap above Install was too wide). */
 .dhead.ins .col { text-align: center; }
 .dhead.ins.solo h1 { font-size: 27px; }
-.dhead .acts { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 8px; max-width: 320px; }
+.dhead .acts { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 8px; max-width: 320px; }
+/* Wider (an iPad): the icon and its column centred together, Install as wide as the column (owner, 1.4.0: Install
+   sat at the column's start under a name centred far from it). */
+@media (min-width: 700px) {
+  .dhead.ins { justify-content: center; gap: 24px; }
+  .dhead.ins .col { flex: 0 1 320px; }
+  .dhead.ins .acts { max-width: none; }
+  .dhead.ins .btn.dl { min-height: 44px; }
+}
 .dhead .btn.dl { min-height: 40px; padding: 0 12px; gap: 6px; border-radius: 13px; font-size: 16px; }
 .dhead .btn.dl svg.i { width: 20px; height: 20px; stroke-width: 2.1; }
-.lclink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; color: var(--acc); font-size: 13.5px; font-weight: 600; }
+.lclink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 24px; color: var(--acc); font-size: 13.5px; font-weight: 600; }
 .lclink svg.i { width: 18px; height: 18px; }
 .facts { display: flex; margin: 16px 20px 0; padding: 11px 0; border-top: .5px solid var(--line); border-bottom: .5px solid var(--line); }
 .facts > div { flex: 1; min-width: 0; text-align: center; position: relative; padding: 0 4px; }
@@ -453,7 +476,7 @@ body.deep #tabs:not(.sink), body.typing #tabs, body.typing #actbox { visibility:
 #tabs.dragging .lens { transition: none; }
 .badge { position: absolute; top: 3px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-#side { display: none; }
+#side, #edge { display: none; }
 @media (min-width: 900px) {
   #tabs { display: none; }
   body, body.deep { padding-bottom: 40px; padding-inline-start: 290px; }
@@ -480,6 +503,8 @@ body.deep #tabs:not(.sink), body.typing #tabs, body.typing #actbox { visibility:
   #activity, body.deep #activity { bottom: 20px; }
   /* A page is swiped back by itself here (paneStart); WebKit's swipe starts at the screen's edge only. */
   #page { touch-action: pan-y; }
+  body.deep:not(.bare) #edge { display: block; position: fixed; z-index: 25; top: calc(56px + env(safe-area-inset-top)); bottom: 0;
+    inset-inline-start: 290px; width: 22px; touch-action: none; }
   #under { position: fixed; z-index: 0; top: 0; bottom: 0; inset-inline-start: 290px; inset-inline-end: 0; overflow: hidden;
     pointer-events: none; background: var(--bg); }
   body.bare #under { inset-inline-start: 0; }
@@ -651,6 +676,7 @@ body.deep #activity { bottom: calc(16px + env(safe-area-inset-bottom)); }
 <nav id="side" hidden></nav>
 <header id="bar" hidden></header>
 <main id="page"></main>
+<div id="edge"></div>
 <nav id="tabs" hidden></nav>
 <div id="ovl"></div>
 <script>
@@ -811,10 +837,10 @@ function applyTheme(theme) {
 /** A picture's address at BariStore, fitted into 120 px, or 360 px when `big` (icons drawn 64 px and more: 120
  *  enlarged was blurry). */
 function iconUrl(u, big) { return u ? "icon?" + (big ? "s=360&" : "") + "u=" + encodeURIComponent(u) : ""; }
-/** An app's icon (`size`: i20, i30, i44, i64, i96, i128; 56 px without). Its first letter until its picture comes. */
+/** An app's icon (`size`: i20, i30, i44, i64, i96, i140; 56 px without). Its first letter until its picture comes. */
 function iconHtml(app, size = "") {
   const letter = esc((app.name || "?").trim().charAt(0).toUpperCase());
-  const img = iconUrl(app.icon || app.icon_url, ["i64", "i96", "i128"].includes(size));
+  const img = iconUrl(app.icon || app.icon_url, ["i64", "i96", "i140"].includes(size));
   const has = img && !picFailed(img);
   return `<div class="icon ${size}${has && !shownPics.has(img) ? " loading" : ""}">${letter}${has ? pic(img) : ""}</div>`;
 }
@@ -1978,15 +2004,14 @@ async function useEnterprise() {
 const CLASH_APP = "https://apps.apple.com/app/id6794257189";
 VIEWS.loopback = () => {
   const step = (what, button = "") => `<li class="row"><div class="grow">${what}</div>${button}</li>`;
-  return pageHtml(t("Loopback VPN"), `<p class="foot" style="padding-top:0">${t("BariStore reaches the device through a VPN that hands back to it what BariStore sends. Clash does it with BariStore's module.")}</p>
+  return pageHtml(t("Loopback VPN"), `<p class="foot" style="padding-top:0">${t("BariStore reaches the device through a VPN that hands back to it what BariStore sends. Clash does it with BariStore's module.")}
+    ${t("LocalDevVPN, or another loopback VPN you already have, works too.")}</p>
     <div class="card" style="padding:10px"><ol class="actions" style="margin:0">
       ${step(t("Get Clash from the App Store."), `<button class="get" onclick="openOut(CLASH_APP)">${t("GET")}</button>`)}
       ${step(t("Add BariStore's module in Clash: Add, then turn it on."), `<button class="get" onclick="addClashModule()">${t("Add")}</button>`)}
       ${step(t("Connect Clash."))}
     </ol></div>
-    ${foot(t("If Clash asks for a profile, add a blank one. Clash does nothing else with this module: what is not for 10.7.0.1 goes as before."))}
-    ${lab(t("Other VPNs"))}
-    <div class="card"><div class="li"><div class="grow muted small">${t("LocalDevVPN works as before. Surge, Loon, Shadowrocket and Quantumult X work with a rule that hands 10.7.0.1 back (reflect).")}</div></div></div>`);
+    ${foot(t("If Clash asks for a profile, add a blank one. Clash does nothing else with this module: what is not for 10.7.0.1 goes as before."))}`);
 };
 function openOut(url) { act("open_link", { url }).then((r) => { if (!r.ok || !r.message) toast(r.message || "Safari did not open.", true); }); }
 function addClashModule() {
@@ -2210,7 +2235,7 @@ function searched(q) {
 /** Sources: the user's AltSources, those BariStore suggests, one added by its address. */
 VIEWS.sources = () => {
   const rows = C.sources.map((s) => `<div class="swipe${openSwipe === s.url ? " open" : ""}" data-k="${esc(s.url)}">
-      <button class="del" data-url="${esc(s.url)}" data-name="${esc(s.name)}" onclick="removeSource(this.dataset.url, this.dataset.name)">${t("Delete")}</button>
+      <button class="del" data-url="${esc(s.url)}" data-name="${esc(s.name)}" onclick="removeSource(this.dataset.url, this.dataset.name)"><span>${t("Delete")}</span></button>
       <button class="li tap" data-url="${esc(s.url)}" onclick="push({kind:'source',url:this.dataset.url})">
       ${sq("layers", s.error ? COLOURS.orange : COLOURS.indigo)}<div class="grow"><div class="ell" dir="auto">${esc(s.name)}</div>
       <div class="ell muted small">${esc(s.url.replace(/^https?:\/\//, ""))}</div>${s.error ? `<div class="note">${esc(tr(s.error))}</div>` : ""}</div>${chev()}</button></div>`).join("");
@@ -2282,21 +2307,27 @@ document.addEventListener("touchmove", (e) => {
   if (!d.on) {
     if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { rowSwipe = null; return; }
     if (Math.abs(dx) < 8) return;
+    // From where it turned into a swipe: the row does not jump by the slop.
     d.on = true;
+    d.x0 = e.touches[0].clientX;
     d.row.classList.add("dragging");
     d.row.classList.remove("press");
+    d.row.parentNode.classList.add("drag");
   }
   e.preventDefault();
-  const w = d.row.offsetWidth, x = Math.min(0, d.base + dx), full = -x > w * 0.6;
+  const w = d.row.offsetWidth, x = Math.min(0, d.base + (e.touches[0].clientX - d.x0) * sign), full = -x > w * 0.6;
   if (full !== d.full) { d.full = full; if (full) haptic(); }
   d.x = x;
   d.row.style.translate = `${sign * x}px 0`;
+  d.row.parentNode.style.setProperty("--sx", x + "px");
 }, { passive: false });
 const endRowSwipe = () => {
   const d = rowSwipe;
   rowSwipe = null;
   if (!d?.on) return;
   d.row.classList.remove("dragging");
+  d.row.parentNode.classList.remove("drag");
+  d.row.parentNode.style.removeProperty("--sx");
   d.row.style.translate = "";
   d.row.dataset.swiped = Date.now();
   const wrap = d.row.parentNode;
@@ -2617,9 +2648,8 @@ function installHead(app, p, { title, sub, version, lc }) {
   const installed = p.kind === "app" ? copiesOf(app)[0] : null;
   const lcApp = catalogApp("com.kdt.livecontainer");
   const lcLink = hasLiveContainer(app);
-  return `<div class="dhead ins${lcLink ? "" : " solo"}" id="dhead">${iconHtml(app, "i128")}<div class="col"><h1 dir="auto">${esc(title)}</h1>
-      <div class="sub ell" dir="auto">${esc(sub)}</div>
-      ${installed ? `<div><span class="chip good">${t("Installed {0}", esc(installed.version))}</span></div>` : ""}
+  return `<div class="dhead ins${lcLink ? "" : " solo"}" id="dhead">${iconHtml(app, "i140")}<div class="col"><h1 dir="auto">${esc(title)}</h1>
+      <div class="subrow"><span class="sub ell" dir="auto">${esc(sub)}</span>${installed ? `<span class="chip good">${t("Installed {0}", esc(installed.version))}</span>` : ""}</div>
       <div class="acts"><button class="btn dl" onclick="${p.kind === "app" ? "install()" : "installLocal()"}">${ic("dl")}<span class="ell">${label}</span></button>
         ${lcLink ? `<button class="lclink" onclick="${lc}">${lcApp ? iconHtml(lcApp, "i20") : ic("box")}<span class="ell">${t("Install to LiveContainer")}</span></button>` : ""}
       </div></div></div>`;
@@ -3213,9 +3243,9 @@ VIEWS.home_options = () => {
     <div class="card ics" style="margin-top:14px">${navRow("push({kind:'donate'})", sq("heart", COLOURS.pink), t("Support BariStore"))}</div>
     <div class="card ics" style="margin-top:22px">
       ${navRow("push({kind:'pairing'})", sq("link", COLOURS.green), t("Pairing"), st.paired ? esc(st.device_name || t("Paired")) : t("Not paired"))}
-      ${navRow("push({kind:'loopback'})", sq("shield", COLOURS.indigo), t("Loopback VPN"))}
       ${navRow("push({kind:'enterprises'})", sq("cert", COLOURS.purple), t("Enterprise certificates"), st.enterprise.length || t("None"))}
       ${navRow("push({kind:'install'})", sq("sliders", COLOURS.orange), t("Install options"))}
+      ${navRow("push({kind:'loopback'})", sq("shield", COLOURS.indigo), t("Loopback VPN"))}
       ${navRow("push({kind:'scripts'})", sq("code", COLOURS.red), t("JIT scripts"), (S.scripts || []).length || "")}</div>
     <div class="card ics">
       ${navRow("push({kind:'appearance'})", sq("moon", COLOURS.indigo), t("Appearance"), t(THEMES[set.theme || "system"]))}
@@ -3614,7 +3644,7 @@ async function quit() {
 const DONATE = { coffee: "https://buymeacoffee.com/barismd", sponsors: "https://github.com/sponsors/barismd" };
 VIEWS.donate = () => pageHtml(t("Support BariStore"), `<div class="card"><div class="li" style="padding-top:16px;padding-bottom:16px">
       <img src="logo.png" alt="" width="52" height="52" style="border-radius:13px;flex:none">
-      <div class="grow small" style="line-height:1.45">${t("BariStore is free, with no ads and no tracking, and made in spare time. If it helps you, a coffee or a sponsorship keeps it going.")}</div></div></div>
+      <div class="grow small" style="line-height:1.45">${t("BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.")}</div></div></div>
     <div class="card ics" style="margin-top:22px">
       ${navRow(`openOut('${DONATE.coffee}')`, sq("cup", COLOURS.orange), "Buy me a coffee")}
       ${navRow(`openOut('${DONATE.sponsors}')`, sq("heart", COLOURS.pink), "GitHub Sponsors")}</div>
@@ -3646,7 +3676,7 @@ function render() {
     const p = cur(), view = p.kind === "home" ? VIEWS["home_" + tab] : VIEWS[p.kind];
     barHtml = "";
     const html = view ? view(p) : "";
-    if (drawn.get(page) !== html) { morph(page, html); fitTitle(); }
+    if (drawn.get(page) !== html) { morph(page, html); fitText(); }
     if (drawn.get(bar) !== barHtml) morph(bar, barHtml);
     bar.hidden = !barHtml;
     // The tab bar is the tabs' homes' only (owner, 1.4.0-alpha.1); it comes back with the page slid in, at once after
@@ -3708,11 +3738,18 @@ function makeChrome() {
   placeLens();
 }
 /** A tab's title, smaller until it fits on its line beside the buttons. */
-function fitTitle() {
+function fitText() {
   const h = $("#page .large h1");
-  if (!h) return;
-  h.style.fontSize = "";
-  for (let px = 31; px >= 20 && h.scrollWidth > h.clientWidth; px--) h.style.fontSize = px + "px";
+  if (h) {
+    h.style.fontSize = "";
+    for (let px = 31; px >= 20 && h.scrollWidth > h.clientWidth; px--) h.style.fontSize = px + "px";
+  }
+  // Install to LiveContainer whole on one line, in every language and on every screen (owner, 1.4.0).
+  const l = $("#dhead .lclink .ell");
+  if (l) {
+    l.style.fontSize = "";
+    for (let px = 13; px >= 9 && l.scrollWidth > l.clientWidth; px -= .5) l.style.fontSize = px + "px";
+  }
 }
 /** The lens under the tab that is on: it moves by its transform alone. */
 let lensX = null;
@@ -3727,8 +3764,8 @@ function placeLens() {
   if (lensX === null) { void lens.offsetWidth; lens.style.transition = ""; }
   lensX = x;
 }
-addEventListener("resize", () => { lensX = null; placeLens(); fitTitle(); });
-document.fonts?.ready.then(() => { placeLens(); fitTitle(); });
+addEventListener("resize", () => { lensX = null; placeLens(); fitText(); });
+document.fonts?.ready.then(() => { placeLens(); fitText(); });
 // The lens can be held and slid to another tab; a tap still taps its button. Where the bar and its tabs are is
 // measured once, when the slide starts; each frame it closes on the finger by a part of the way (by time, at any
 // frame rate): touches come unevenly, and a lens that followed each one jerked.
@@ -3777,23 +3814,28 @@ $("#tabs").addEventListener("pointerup", endLensDrag);
 $("#tabs").addEventListener("pointercancel", endLensDrag);
 // An iPad's page is swiped back by itself and its sidebar stays (owner, 1.4.0-alpha.2: WebKit's swipe slid the whole
 // window): the page it goes back to is drawn under it for the swipe. WebKit's own swipe is left to the screen's edge
-// there (touch-action, CSS).
+// there (touch-action, CSS). The pane's own edge, beside the sidebar, starts it at once, as iPadOS's split views do
+// (#edge; owner, 1.4.0: a swipe from there did nothing on the device); elsewhere on the page a sideways swipe does.
 let paneSwipe = null;
-$("#page").addEventListener("touchstart", (e) => {
+function paneTouch(e) {
   paneSwipe = null;
   if (!wide.matches || e.touches.length !== 1 || stack().length < 2 || moving || document.body.classList.contains("locked")) return;
-  if (e.target.closest("input, textarea, select, .carousel, .shelf, .shots, .chiprow, .sctabs, .sccards, .swipe")) return;
+  const edge = e.currentTarget.id === "edge";
+  if (!edge && e.target.closest("input, textarea, select, .carousel, .shelf, .shots, .chiprow, .sctabs, .sccards, .swipe")) return;
   const t = e.touches[0];
-  paneSwipe = { x0: t.clientX, y0: t.clientY, dx: 0, v: 0, at: performance.now(), on: false, frame: 0 };
-}, { passive: true });
-$("#page").addEventListener("touchmove", (e) => {
+  paneSwipe = { x0: t.clientX, y0: t.clientY, dx: 0, v: 0, at: performance.now(), on: false, frame: 0, edge };
+}
+function paneDrag(e) {
   const d = paneSwipe;
   if (!d || e.touches.length !== 1) return;
   const t = e.touches[0], dx = (t.clientX - d.x0) * (document.dir === "rtl" ? -1 : 1), dy = t.clientY - d.y0;
   if (!d.on) {
-    if (Math.abs(dy) > 10 && Math.abs(dy) > dx) { paneSwipe = null; return; }
-    if (dx > Math.abs(dy)) e.preventDefault();
-    if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
+    if (d.edge) { if (dx < 4) return; }
+    else {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > dx) { paneSwipe = null; return; }
+      if (dx > Math.abs(dy)) e.preventDefault();
+      if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
+    }
     paneStart(d);
   }
   e.preventDefault();
@@ -3802,9 +3844,13 @@ $("#page").addEventListener("touchmove", (e) => {
   d.dx = x;
   d.at = now;
   if (!d.frame) d.frame = requestAnimationFrame(() => { d.frame = 0; paneMove(d, d.dx); });
-});
-$("#page").addEventListener("touchend", paneEnd);
-$("#page").addEventListener("touchcancel", paneEnd);
+}
+for (const el of [$("#page"), $("#edge")]) {
+  el.addEventListener("touchstart", paneTouch, { passive: true });
+  el.addEventListener("touchmove", paneDrag, { passive: false });
+  el.addEventListener("touchend", paneEnd);
+  el.addEventListener("touchcancel", paneEnd);
+}
 function paneStart(d) {
   d.on = true;
   letFocusGo();
@@ -3816,6 +3862,8 @@ function paneStart(d) {
   under.id = "under";
   under.innerHTML = `<div class="upage" style="transform:translateY(${-(p.scroll || 0)}px)">${html}</div>${barHtml ? `<div class="ubar">${barHtml}</div>` : ""}`;
   barHtml = bar;
+  // Its pictures shown before come from the browser's cache at once (the loader fills only the page's).
+  under.querySelectorAll("img[data-src]").forEach((i) => { if (shownPics.has(i.dataset.src)) i.src = i.dataset.src; });
   document.body.append(under);
   const page = $("#page");
   d.under = under;

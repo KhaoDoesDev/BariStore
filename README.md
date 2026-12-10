@@ -34,7 +34,8 @@ On an iPhone or iPad with iOS 27 or newer:
    [Clash](https://apps.apple.com/app/id6794257189), from the App Store.
 2. Make Clash a loopback VPN: on the [website](https://barismd.github.io/BariStore/#loopback), tap
    **Add to Clash**, then **Add**, and connect Clash. Or in Clash, **Profiles › Modules › Add Module › Link**:
-   `https://barismd.github.io/BariStore/loopback.sgmodule`. LocalDevVPN works as before.
+   `https://barismd.github.io/BariStore/loopback.sgmodule`. LocalDevVPN, or another loopback VPN you already
+   have, works too.
 3. Paste this line into a-Shell:
 
    ```sh
