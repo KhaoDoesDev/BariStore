@@ -57,7 +57,8 @@ def report(app, checks):
     vpn = info.get("vpn")
     add("VPN", "%s on %s" % (vpn["addr"], vpn["iface"]) if vpn else "no tunnel seen")
     why = session.route()
-    add("connection", "Wi-Fi and the loopback VPN" if why is None else why)
+    add("connection", why or ("Wi-Fi and the loopback relay (%s)" % session.relay_host() if session.relay_host()
+                             else "Wi-Fi and the loopback VPN"))
     add("device port", "%s" % (session._saved_port() or "%d (none saved)" % session.PAIRING_PORT))
     if checks and why is None:
         try:

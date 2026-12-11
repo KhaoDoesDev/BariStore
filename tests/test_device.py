@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import helpers  # noqa: E402,F401  (a scratch BARISTORE_HOME)
 import mock_pairing_device  # noqa: E402
-from baristore import awake, crypto  # noqa: E402
+from baristore import awake, crypto, state  # noqa: E402
 from baristore.device import jit, rppairing, session, tls_psk, xpc  # noqa: E402
 from baristore.pairing import identity, tlv8  # noqa: E402
 
@@ -745,6 +745,37 @@ class Finding(unittest.TestCase):
         with self.assertRaises(session.NoRoute) as e:
             session._Search()._find()
         self.assertEqual((str(e.exception), knocked), (session.OFF_WIFI, [50321, session.PAIRING_PORT]))
+
+    def test_relay_is_the_target_and_needs_no_loopback_vpn(self):
+        os.environ.pop("BARISTORE_DEVICE", None)
+        real = (state.settings, session.netinfo.wifi_joined, session.udp_echo, session.tcp_echo)
+        self.addCleanup(lambda: (setattr(state, "settings", real[0]), setattr(session.netinfo, "wifi_joined", real[1]),
+                                  setattr(session, "udp_echo", real[2]), setattr(session, "tcp_echo", real[3])))
+        session.netinfo.wifi_joined = lambda: True
+        session.udp_echo = session.tcp_echo = lambda *a: False
+        state.settings = lambda: {"loopback_relay": ""}
+        self.assertEqual(session.target_host(), session.LOOPBACK)
+        self.assertEqual(session.route(), session.NO_VPN)
+        state.settings = lambda: {"loopback_relay": "127.0.0.1"}
+        self.assertEqual(session.target_host(), "127.0.0.1")
+        self.assertIsNone(session.route(), "a relay is a remote peer: no loopback VPN to wait for")
+        state.settings = lambda: {"loopback_relay": "localhost"}
+        self.assertEqual(session.target_host(), "127.0.0.1", "a hostname is resolved")
+        state.settings = lambda: {"loopback_relay": "not a host/"}
+        self.assertEqual(session.relay_host(), "")
+
+    def test_find_uses_the_relay_and_skips_mdns(self):
+        os.environ.pop("BARISTORE_DEVICE", None)
+        knocked = []
+        real = (state.settings, session.knock, session.advertised_ports)
+        self.addCleanup(lambda: (setattr(state, "settings", real[0]), setattr(session, "knock", real[1]),
+                                  setattr(session, "advertised_ports", real[2]), session._forget_port()))
+        state.settings = lambda: {"loopback_relay": "127.0.0.1"}
+        session.knock = lambda host, port, answer: knocked.append((host, port)) or (
+            session.ANSWERED if port == session.PAIRING_PORT else session.CLOSED)
+        session.advertised_ports = lambda: self.fail("mDNSResponder asked for a relay host")
+        self.assertEqual(session._Search()._find(), ("127.0.0.1", session.PAIRING_PORT))
+        self.assertEqual(knocked, [("127.0.0.1", session.PAIRING_PORT)])
 
     def test_a_loopback_that_hands_back_tcp_alone(self):
         # sing-box's and mihomo's loopback-address (Karing, Clash Mi) hands back TCP and no datagram: the check asks

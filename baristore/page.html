@@ -2039,8 +2039,19 @@ VIEWS.loopback = (p) => {
       ${p.manual ? `<div class="open"><p>${t("In Clash, Profiles › Modules › Add Module › Link:")}</p>
         <div class="cmd"><code dir="ltr">${CLASH_MODULE.replace(/([^/])\/(?=[^/])/g, "$1/<wbr>")}</code><button class="get" onclick="copyText(CLASH_MODULE)">${t("Copy")}</button></div>
         <p class="muted">${t("LocalDevVPN, or another loopback VPN you already have, works too.")}</p></div>` : ""}</div>
-    ${foot(t("Clash does nothing else with this module: what is not for 10.7.0.1 goes as before."))}`);
+    ${foot(t("Clash does nothing else with this module: what is not for 10.7.0.1 goes as before."))}
+    ${lab(t("Loopback Relay"))}<div class="card"><input class="field" id="relay" type="text" autocapitalize="none" autocorrect="off" spellcheck="false"
+      placeholder="100.64.0.1" value="${esc(S.settings.loopback_relay || "")}" onkeydown="if(event.key==='Enter')saveRelay()"></div>
+    <p class="muted" style="padding:0 16px">${t("A relay on your network (for example a tailnet address) that hands your connection back to this device, so no loopback VPN is needed. Leave blank to use 10.7.0.1 through a loopback VPN.")}</p>
+    <div class="btns"><button class="btn sec" onclick="saveRelay()">${t("Done")}</button></div>`);
 };
+async function saveRelay() {
+  const v = (document.getElementById("relay")?.value || "").trim();
+  S.settings.loopback_relay = v;
+  const r = await act("settings", { settings: { loopback_relay: v } });
+  if (!r.ok) { toast(r.message, true); return; }
+  render();
+}
 function openOut(url) { act("open_link", { url }).then((r) => { if (!r.ok || !r.message) toast(r.message || "Safari did not open.", true); }); }
 function addClashModule() {
   act("clash_module").then((r) => { if (!r.ok || !r.message) toast(r.message || "Clash did not open. Get it from the App Store first.", true); });
@@ -3276,7 +3287,7 @@ VIEWS.home_options = () => {
       ${navRow("push({kind:'pairing'})", sq("link", COLOURS.green), t("Pairing"), st.paired ? esc(st.device_name || t("Paired")) : t("Not paired"))}
       ${navRow("push({kind:'enterprises'})", sq("cert", COLOURS.purple), t("Enterprise certificates"), st.enterprise.length || t("None"))}
       ${navRow("push({kind:'install'})", sq("sliders", COLOURS.orange), t("Install options"))}
-      ${navRow("push({kind:'loopback'})", sq("shield", COLOURS.indigo), t("Loopback VPN"))}
+      ${navRow("push({kind:'loopback'})", sq("shield", COLOURS.indigo), t("Loopback VPN"), set.loopback_relay ? t("Loopback Relay") + ": " + esc(set.loopback_relay) : "")}
       ${navRow("push({kind:'scripts'})", sq("code", COLOURS.red), t("JIT scripts"), (S.scripts || []).length || "")}</div>
     <div class="card ics">
       ${navRow("push({kind:'appearance'})", sq("moon", COLOURS.indigo), t("Appearance"), t(THEMES[set.theme || "system"]))}

@@ -88,7 +88,7 @@ def read_text(name, default=""):
 # anisette servers the user added, and the sources whose news is off.
 DEFAULTS = {"theme": "system", "language": "", "oled": False, "increased_memory": False, "remove_extensions": False,
             "main_profile": True, "setup_done": False, "anisette": "", "anisette_servers": [], "jit_scripts": {},
-            "news_off": []}
+            "news_off": [], "loopback_relay": ""}
 
 _settings_lock = threading.Lock()
 

@@ -905,5 +905,7 @@
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "До {0} снимков экрана или фото. Они копируются, когда вы продолжаете, чтобы вставить их в issue.",
  "Support BariStore": "Поддержать BariStore",
  "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore бесплатен, без рекламы и слежки. Если он вам полезен, ваша поддержка помогает продолжать его разработку.",
- "Thank you! Telling a friend about BariStore helps too.": "Спасибо! Рассказать о BariStore другу — тоже помощь."
+ "Thank you! Telling a friend about BariStore helps too.": "Спасибо! Рассказать о BariStore другу — тоже помощь.",
+ "Loopback Relay": "Loopback Relay",
+ "A relay on your network (for example a tailnet address) that hands your connection back to this device, so no loopback VPN is needed. Leave blank to use 10.7.0.1 through a loopback VPN.": "Релейное устройство в вашей сети (например, адрес tailnet), которое возвращает ваше подключение на это устройство, поэтому loopback VPN не нужен. Оставьте пустым, чтобы использовать 10.7.0.1 через loopback VPN."
 }

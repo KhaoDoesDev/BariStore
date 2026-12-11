@@ -905,5 +905,7 @@
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "حتى {0} لقطات شاشة أو صور. تُنسخ عند المتابعة لتلصقها في المشكلة (issue).",
  "Support BariStore": "ادعم BariStore",
  "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore مجاني، بلا إعلانات ولا تتبّع. إن كان مفيدًا لك، فدعمك يساعد على استمرار تطويره.",
- "Thank you! Telling a friend about BariStore helps too.": "شكرًا! إخبار صديق عن BariStore يساعد أيضًا."
+ "Thank you! Telling a friend about BariStore helps too.": "شكرًا! إخبار صديق عن BariStore يساعد أيضًا.",
+ "Loopback Relay": "مرحل Loopback",
+ "A relay on your network (for example a tailnet address) that hands your connection back to this device, so no loopback VPN is needed. Leave blank to use 10.7.0.1 through a loopback VPN.": "مرحل على شبكتك (مثل عنوان tailnet) يعيد اتصالك إلى هذا الجهاز، فلا حاجة إلى VPN loopback. اتركه فارغًا لاستخدام 10.7.0.1 عبر VPN loopback."
 }

@@ -805,5 +805,7 @@
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "スクリーンショットか写真を{0}枚まで。続けるとコピーされるので、issueにペーストしてください。",
  "Support BariStore": "BariStoreを支援",
  "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStoreは無料で、広告もトラッキングもありません。役に立っているなら、あなたのサポートが開発を続ける力になります。",
- "Thank you! Telling a friend about BariStore helps too.": "ありがとうございます！友だちにBariStoreを紹介するのも助けになります。"
+ "Thank you! Telling a friend about BariStore helps too.": "ありがとうございます！友だちにBariStoreを紹介するのも助けになります。",
+ "Loopback Relay": "ループバックリレー",
+ "A relay on your network (for example a tailnet address) that hands your connection back to this device, so no loopback VPN is needed. Leave blank to use 10.7.0.1 through a loopback VPN.": "ネットワーク上のリレー（tailnetアドレスなど）が接続をこのデバイスへ戻すため、ループバックVPNは不要です。空欄にすると、ループバックVPN経由で10.7.0.1を使います。"
 }

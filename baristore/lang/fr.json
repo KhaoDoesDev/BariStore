@@ -865,5 +865,7 @@
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "Jusqu’à {0} captures ou photos. Elles sont copiées quand vous continuez, à coller dans l’issue.",
  "Support BariStore": "Soutenir BariStore",
  "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore est gratuit, sans pub ni pistage. S’il vous est utile, votre soutien aide son développement à continuer.",
- "Thank you! Telling a friend about BariStore helps too.": "Merci ! Parler de BariStore à un ami aide aussi."
+ "Thank you! Telling a friend about BariStore helps too.": "Merci ! Parler de BariStore à un ami aide aussi.",
+ "Loopback Relay": "Relais loopback",
+ "A relay on your network (for example a tailnet address) that hands your connection back to this device, so no loopback VPN is needed. Leave blank to use 10.7.0.1 through a loopback VPN.": "Un relais sur votre réseau (par exemple une adresse tailnet) qui renvoie votre connexion à cet appareil, sans VPN loopback. Laissez vide pour utiliser 10.7.0.1 via un VPN loopback."
 }

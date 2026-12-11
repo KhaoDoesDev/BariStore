@@ -865,5 +865,7 @@
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "En fazla {0} ekran görüntüsü ya da fotoğraf. Devam ettiğinizde kopyalanırlar; issue'ya yapıştırın.",
  "Support BariStore": "BariStore'u destekle",
  "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore ücretsizdir; reklam ve takip yoktur. İşinize yarıyorsa desteğiniz geliştirilmesinin sürmesine yardımcı olur.",
- "Thank you! Telling a friend about BariStore helps too.": "Teşekkürler! BariStore'u bir arkadaşınıza anlatmak da yardımcı olur."
+ "Thank you! Telling a friend about BariStore helps too.": "Teşekkürler! BariStore'u bir arkadaşınıza anlatmak da yardımcı olur.",
+ "Loopback Relay": "Loopback Relay",
+ "A relay on your network (for example a tailnet address) that hands your connection back to this device, so no loopback VPN is needed. Leave blank to use 10.7.0.1 through a loopback VPN.": "Ağınızdaki (örneğin bir tailnet adresi) bir röle, bağlantınızı bu cihaza geri aktarır; böylece loopback VPN gerekmez. Boş bırakırsanız 10.7.0.1, bir loopback VPN üzerinden kullanılır."
 }

@@ -805,5 +805,7 @@
  "Up to {0} screenshots or photos. They are copied as you continue, to paste in the issue.": "最多 {0} 张截屏或照片。继续时会拷贝它们，以便粘贴到 issue 中。",
  "Support BariStore": "支持 BariStore",
  "BariStore is free, with no ads and no tracking. If you find it useful, your support helps its development continue.": "BariStore 免费、无广告、无跟踪。如果它对你有用，你的支持能帮助它继续开发。",
- "Thank you! Telling a friend about BariStore helps too.": "谢谢！把 BariStore 告诉朋友也是一种帮助。"
+ "Thank you! Telling a friend about BariStore helps too.": "谢谢！把 BariStore 告诉朋友也是一种帮助。",
+ "Loopback Relay": "Loopback Relay",
+ "A relay on your network (for example a tailnet address) that hands your connection back to this device, so no loopback VPN is needed. Leave blank to use 10.7.0.1 through a loopback VPN.": "网络上的中继（例如 tailnet 地址），它会把连接转回这台设备，因此无需 loopback VPN。留空则通过 loopback VPN 使用 10.7.0.1。"
 }

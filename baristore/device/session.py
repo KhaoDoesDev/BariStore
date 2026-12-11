@@ -74,6 +74,33 @@ def host_uuid():
         return u.bytes
 
 
+def relay_host():
+    """The loopback relay from settings ("" = none): a host on another network
+    (say a tailnet peer) that hands what is sent to it straight back to this
+    device, so remotepairingd sees a foreign peer and no loopback VPN is
+    needed. Anything with a space or a slash in it is not a host: ignored."""
+    v = str(state.settings().get("loopback_relay") or "").strip()
+    return v if v and not any(c.isspace() or c == "/" for c in v) else ""
+
+
+def target_host():
+    """Where connections to the device's own services are sent: the relay when
+    one is set (a numeric address as-is, a hostname resolved), else the
+    loopback VPN's 10.7.0.1 exactly as before."""
+    v = relay_host()
+    if not v:
+        return LOOPBACK
+    try:
+        socket.inet_pton(socket.AF_INET, v)
+        return v
+    except OSError:
+        pass
+    try:
+        return socket.getaddrinfo(v, None, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+    except (OSError, IndexError):
+        return v  # unresolved here: the connect itself resolves (or fails) later
+
+
 def override_endpoint():
     """BARISTORE_DEVICE=host:port points at a mock device in tests."""
     v = os.environ.get("BARISTORE_DEVICE", "")
@@ -208,6 +235,10 @@ def route(airplane=False):
     if netinfo.wifi_joined() is False and not (airplane and netinfo.cellular_up() is False):
         log("device: not on Wi-Fi (no en interface has an IPv4 address)%s" % (", and mobile data is on" if airplane else ""))
         return NO_WIFI_JIT if airplane else NO_WIFI
+    if relay_host():
+        # The relay is a remote peer, not this device: nothing has to come back
+        # through a loopback VPN, so setup's first step passes on Wi-Fi alone.
+        return None
     # Two tries: back in the foreground, the first can go nowhere while
     # the VPN comes back (the owner's log, 1.1.0).
     for _ in range(2):
@@ -355,40 +386,43 @@ class _Search:
             self.done.set()
 
     def _find(self):
+        host, relay = target_host(), bool(relay_host())
         tried, saved = [], _saved_port()
         for port in [p for p in (saved, PAIRING_PORT) if p]:
-            k = knock(LOOPBACK, port, 5)
+            k = knock(host, port, 5)
             if k == ANSWERED:
                 if port == PAIRING_PORT and saved:
                     _forget_port()
-                return LOOPBACK, port
+                return host, port
             if k == SILENT:
                 raise NoRoute(NO_ROUTE)
             log("device: port %d refused" % port)
             tried.append(port)
-        if netinfo.wifi_joined() is False:
+        if netinfo.wifi_joined() is False and not relay:
             # In Airplane Mode (JIT) mDNSResponder cannot be asked (its question
             # goes to the Wi-Fi address) and the ports are not searched: the port
             # the device had is the one it has, unless it was restarted.
             log("device: not on Wi-Fi; the device refused on %s" % ", ".join(map(str, tried)))
             raise NoRoute(OFF_WIFI)
-        for port in advertised_ports():
-            if port not in tried and knock(LOOPBACK, port, 5) == ANSWERED:
+        # With a relay the ports mDNSResponder advertises are this device's own,
+        # not the relay's: skip that lookup and sweep the relay instead.
+        for port in [] if relay else advertised_ports():
+            if port not in tried and knock(host, port, 5) == ANSWERED:
                 log("device: the pairing service answers on %d (mDNS)" % port)
                 _save_port(port)
-                return LOOPBACK, port
+                return host, port
             tried.append(port)
         log("device: %d is not the pairing service; searching the other dynamic ports" % PAIRING_PORT)
         started = time.monotonic()
         ports = [p for p in range(PAIRING_PORT + 1, 65536) if p != 62078 and p not in tried]
         self.pct = 0
-        found = _sweep(ports, self._progress)
+        found = _sweep(ports, self._progress, host=host)
         log("device: searched %d ports in %.0f s" % (len(ports), time.monotonic() - started))
         if found is None:
             raise OpenError(NOT_FOUND)
         log("device: the pairing service answers on %d" % found)
         _save_port(found)
-        return LOOPBACK, found
+        return host, found
 
     def _progress(self, pct):
         self.pct = pct
@@ -435,7 +469,7 @@ def searching():
     return s.pct if s is not None and not s.done.is_set() else None
 
 
-def _sweep(ports, progress, window=64, rate=250, wait=2.0):
+def _sweep(ports, progress, window=64, rate=250, wait=2.0, host=None):
     """The first of `ports` (on 10.7.0.1) that answers as the RemotePairing
     service, or None. Connections are opened without waiting for each,
     `window` at a time and at most `rate` a second (iOS answers at most a few
@@ -446,12 +480,13 @@ def _sweep(ports, progress, window=64, rate=250, wait=2.0):
     most of them (a user's log: the search ended with "Join Wi-Fi and connect
     LocalDevVPN" though both were on)."""
     total, answered = len(ports), [False]
+    host = host or target_host()
 
     def accepted(batch, window, rate, offset):
         silent = []
         for port in _connects(batch, window, rate, wait, silent, answered,
-                              lambda n: progress(min(99, (offset + n) * 100 // max(total, 1)))):
-            if knock(LOOPBACK, port, 3) == ANSWERED:
+                              lambda n: progress(min(99, (offset + n) * 100 // max(total, 1))), host):
+            if knock(host, port, 3) == ANSWERED:
                 return port, silent
         return None, silent
 
@@ -464,7 +499,8 @@ def _sweep(ports, progress, window=64, rate=250, wait=2.0):
     return found
 
 
-def _connects(ports, window, rate, wait, silent, answered, done):
+def _connects(ports, window, rate, wait, silent, answered, done, host=None):
+    host = host or target_host()
     """Yields the ports that accept a connection; `silent` gets those that
     did not answer, `answered[0]` turns True when any did."""
     sel = selectors.DefaultSelector()
@@ -483,7 +519,7 @@ def _connects(ports, window, rate, wait, silent, answered, done):
                 started += 1
                 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 s.setblocking(False)
-                err = s.connect_ex((LOOPBACK, port))
+                err = s.connect_ex((host, port))
                 if err not in (0, errno.EINPROGRESS, errno.EAGAIN, errno.EWOULDBLOCK):
                     s.close()
                     finished += 1
