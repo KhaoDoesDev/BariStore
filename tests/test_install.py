@@ -119,7 +119,7 @@ class Install(unittest.TestCase):
         self.assertEqual(os.listdir(self.docs), [])
         r = subprocess.run(["sh", "-c", open(os.path.join(ROOT, "docs", "install.sh")).read()], capture_output=True,
                            env=self.env(TERM_PROGRAM="rootshell"), cwd=self.docs, timeout=60)
-        self.assertIn("curl -fsSL https://barismd.github.io/BariStore/install.sh | sh", r.stdout.decode())
+        self.assertIn("curl -fsSL https://raw.githubusercontent.com/KhaoDoesDev/BariStore/loopback-relay/docs/install.sh | sh", r.stdout.decode())
         self.assertEqual(os.listdir(self.docs), [])
 
     def test_failed_download_keeps_the_install(self):

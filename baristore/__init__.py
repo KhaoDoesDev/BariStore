@@ -6,5 +6,5 @@ VERSION = "1.4.1"
 
 # Where this build is published: the branch `baristore update` and the
 # install line take it from.
-REPOSITORY = "barismd/BariStore"
-BRANCH = "main"
+REPOSITORY = "KhaoDoesDev/BariStore"
+BRANCH = "loopback-relay"

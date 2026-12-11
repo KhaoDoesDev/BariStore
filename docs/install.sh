@@ -1,6 +1,6 @@
 #!/bin/sh
-# BariStore for a-Shell and a-Shell mini (the website's install line, https://barismd.github.io/BariStore/):
-#   curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
+# BariStore fork (loopback-relay branch) for a-Shell and a-Shell mini:
+#   curl -fsSL https://raw.githubusercontent.com/KhaoDoesDev/BariStore/loopback-relay/docs/install.sh | sh
 # Puts BariStore in Documents/.baristore/app and the `baristore` command in
 # Documents/bin (a-Shell looks for commands there). Run it again to install
 # the newest build; `baristore update` does the same from BariStore.
@@ -21,14 +21,14 @@
 if [ "$TERM_PROGRAM" != "a-Shell" ]; then
   echo "BariStore now runs in a-Shell or a-Shell mini (free on the App Store)."
   echo "Open one of them and run this line there:"
-  echo "  curl -fsSL https://barismd.github.io/BariStore/install.sh | sh"
+  echo "  curl -fsSL https://raw.githubusercontent.com/KhaoDoesDev/BariStore/loopback-relay/docs/install.sh | sh"
   echo "BariStore already on Open Minis or rootshell? It keeps working and updating."
   echo "Its Options > Switch to a-Shell takes everything along: no setup again."
   exit 0
 fi
 
 DOCS="$HOME/Documents"
-TARBALL="${BARISTORE_TARBALL:-https://codeload.github.com/barismd/BariStore/tar.gz/refs/heads/main}"
+TARBALL="${BARISTORE_TARBALL:-https://codeload.github.com/KhaoDoesDev/BariStore/tar.gz/refs/heads/loopback-relay}"
 APP="$DOCS/.baristore/app"
 WORK="$DOCS/.baristore/install"
 

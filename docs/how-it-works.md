@@ -45,7 +45,7 @@ reads and sizes the icon you choose with `png.py` (its own PNG code). It names t
 ## Install and start
 
 ```sh
-curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/KhaoDoesDev/BariStore/loopback-relay/docs/install.sh | sh
 ```
 
 `docs/install.sh` (the website serves it) downloads main's tarball, puts the `baristore` package in

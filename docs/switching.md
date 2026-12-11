@@ -31,7 +31,7 @@ to do again, and your apps keep running.
    [a-Shell mini](https://apps.apple.com/app/id1543537943) from the App Store, open it and run:
 
    ```sh
-   curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
+   curl -fsSL https://raw.githubusercontent.com/KhaoDoesDev/BariStore/loopback-relay/docs/install.sh | sh
    ```
 
 5. Type `baristore`. At the bottom of the setup page tap **Switching from another version?** The file saved in
